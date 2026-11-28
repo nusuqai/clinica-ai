@@ -24,6 +24,7 @@ import { getPatientHealthProfile, listAnswerRevisions } from "@/server/services/
 import EditPatientModal from "./_components/edit-patient-modal";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Alert } from "@/components/ui/alert";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import PatientPackagesSection from "@/components/packages/patient-packages-section";
 import { listPatientPackages, listPackages } from "@/server/services/packages";
@@ -35,10 +36,29 @@ import NewOperationButton from "@/components/operations/new-operation-button";
 
 interface PageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ added?: string }>;
 }
 
-export default async function UserDetailPage({ params }: PageProps) {
+// Shown once after "إضافة مريض" lands here (see AddPatientModal).
+const ADDED_NOTICE: Record<string, { variant: "success" | "warning"; text: string }> = {
+  created: { variant: "success", text: "تمت إضافة المريض. يمكنه التواصل والحجز عبر واتساب برقمه." },
+  invited: {
+    variant: "success",
+    text: "تمت إضافة المريض وأُرسل إلى بريده رابط لتعيين كلمة المرور، وبعدها يدخل إلى الموقع بنفس الحساب.",
+  },
+  linked: {
+    variant: "success",
+    text: "هذا الرقم له حساب مسبق على المنصة، فتم ربطه بالعيادة كمريض دون تغيير بيانات حسابه.",
+  },
+  emailError: {
+    variant: "warning",
+    text: "تمت إضافة المريض لكن تعذّر ربط البريد الإلكتروني. أضِفه من «تعديل».",
+  },
+};
+
+export default async function UserDetailPage({ params, searchParams }: PageProps) {
   const { id } = await params;
+  const notice = ADDED_NOTICE[(await searchParams).added ?? ""];
   const ctx = await requirePermission("patients");
   const { clinic } = ctx;
 
@@ -106,6 +126,12 @@ export default async function UserDetailPage({ params }: PageProps) {
         العودة إلى المرضى
       </Link>
 
+      {notice && (
+        <Alert variant={notice.variant} className="mb-4">
+          {notice.text}
+        </Alert>
+      )}
+
       <Card className="p-6">
         <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
           <Avatar className="h-16 w-16 rounded-2xl">
@@ -126,7 +152,7 @@ export default async function UserDetailPage({ params }: PageProps) {
               ) : (
                 <Badge variant="warning">
                   <ShieldAlert className="h-3 w-3" />
-                  عبر واتساب (لم يُفعّل الدخول للموقع)
+                  لم يُفعّل الدخول للموقع
                 </Badge>
               )}
             </div>

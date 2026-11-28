@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/table";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import AddPatientModal from "./_components/add-patient-modal";
 
 // The clinic's patients only. Team members (admins + staff) live on /admin/team
 // and doctors on /admin/doctors.
@@ -22,7 +23,11 @@ export default async function AdminPatientsPage() {
 
   return (
     <div>
-      <PageHeader title="المرضى" subtitle={`${patients.length} مريض مسجّل`} />
+      <PageHeader
+        title="المرضى"
+        subtitle={`${patients.length} مريض مسجّل`}
+        action={<AddPatientModal />}
+      />
 
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">

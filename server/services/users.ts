@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { findAuthUserIdByEmail, authEmailsByIds } from "@/lib/supabase/auth-users";
 import { paginate, mapPage, type PageRequest, type Paginated } from "@/lib/pagination";
-import { isSyntheticEmail } from "@/server/services/patients";
+import { attachLoginEmail, isSyntheticEmail } from "@/server/services/patients";
 import { sendEmailChange } from "@/lib/email/send-auth-email";
 import { normalizePhone, isValidPhone } from "@/lib/phone";
 import { ok, err, type Result } from "./_result";
@@ -176,7 +176,7 @@ export async function changePatientEmail(
   userId: string,
   clinicId: string,
   newEmailRaw: string
-): Promise<Result<void>> {
+): Promise<Result<{ invited: boolean }>> {
   // PATIENT members only — changing a login email is an account takeover vector
   // if it could ever be pointed at a team member (see updatePatientProfile).
   const member = await prisma.clinicMember.findFirst({
@@ -200,6 +200,16 @@ export async function changePatientEmail(
     return err("هذا البريد مستخدم بحساب آخر");
   }
 
+  // Never-claimed account (WhatsApp / added by the team): there is no real old
+  // address and no password yet, so the email_change link would leave it unable
+  // to log in. Set the email directly and send a set-password link instead.
+  if (isSyntheticEmail(currentEmail)) {
+    const res = await attachLoginEmail({ profileId: userId, email: newEmail, clinicId });
+    if (!res.ok) return err(res.error);
+    if (!res.invited) return err("تم حفظ البريد لكن تعذّر إرسال رابط تعيين كلمة المرور");
+    return ok({ invited: true });
+  }
+
   try {
     await sendEmailChange({
       currentEmail,
@@ -208,7 +218,7 @@ export async function changePatientEmail(
       // The patient confirms on their own clinic's host.
       clinicSlug: member.clinic.slug,
     });
-    return ok(undefined);
+    return ok({ invited: false });
   } catch (e) {
     return err(e instanceof Error ? e.message : "تعذّر إرسال رابط التأكيد");
   }

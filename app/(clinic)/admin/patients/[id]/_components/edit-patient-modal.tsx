@@ -61,7 +61,11 @@ export default function EditPatientModal({ userId, fullName, phone, email, claim
     setInfo(null);
     startEmail(async () => {
       const res = await changePatientEmailAction(userId, toFormData(values));
-      if (res?.error) setError(res.error);
+      if ("error" in res && res.error) setError(res.error);
+      else if ("invited" in res && res.invited)
+        setInfo(
+          "تم حفظ البريد وأُرسل إليه رابط لتعيين كلمة المرور. بعد تعيينها يستطيع المريض الدخول إلى الموقع."
+        );
       else
         setInfo(
           "تم إرسال رابط التأكيد إلى البريد الجديد. لن يتغيّر البريد حتى يضغط المريض الرابط."
@@ -126,11 +130,11 @@ export default function EditPatientModal({ userId, fullName, phone, email, claim
             hint={
               claimed
                 ? "سيُرسل رابط تأكيد إلى البريد الجديد، ولن يتغيّر قبل الضغط عليه."
-                : "هذا الحساب لم يُفعّل بريدَه بعد (مُسجّل عبر واتساب). أدخل بريداً لإرسال رابط التأكيد."
+                : "هذا الحساب لم يُفعّل الدخول للموقع بعد. أدخل بريد المريض ليصله رابط لتعيين كلمة المرور."
             }
           />
           <Button type="submit" variant="outline" loading={savingEmail} className="font-semibold">
-            تغيير البريد (بتأكيد)
+            {claimed ? "تغيير البريد (بتأكيد)" : "تفعيل الدخول للموقع"}
           </Button>
         </form>
       </Modal>

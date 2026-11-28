@@ -69,11 +69,25 @@ export const patientProfileSchema = z.object({
 });
 export type PatientProfileInput = z.input<typeof patientProfileSchema>;
 
-export const patientEmailSchema = z.object({
-  email: z
+export const newPatientSchema = z.object({
+  fullName: z.string().trim().min(1, "أدخل اسم المريض."),
+  phone: z
     .string()
-    .trim()
-    .min(1, "أدخل البريد الإلكتروني.")
-    .pipe(z.email("أدخل بريداً إلكترونياً صحيحاً.")),
+    .transform(normalizePhone)
+    .refine(isValidPhone, `رقم الهاتف غير صالح — بادئة الدولة ثم الرقم، مثال: ${PHONE_EXAMPLE}`),
+  // Optional, like a WhatsApp-created account; when given it turns on web login.
+  email: z.union([
+    z.literal(""),
+    z.string().trim().pipe(z.email("أدخل بريداً إلكترونياً صحيحاً.")),
+  ]),
+});
+export type NewPatientInput = z.input<typeof newPatientSchema>;
+
+export const patientEmailSchema = z.object({
+  // Optional, like a WhatsApp-created account; when given it turns on web login.
+  email: z.union([
+    z.literal(""),
+    z.string().trim().pipe(z.email("أدخل بريداً إلكترونياً صحيحاً.")),
+  ]),
 });
 export type PatientEmailValues = z.infer<typeof patientEmailSchema>;

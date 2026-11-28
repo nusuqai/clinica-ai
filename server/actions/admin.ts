@@ -20,6 +20,7 @@ import { prisma } from "@/lib/prisma";
 import * as KnowledgeService from "@/server/services/knowledge";
 import { expectedTimeAfter, minutesAhead } from "@/lib/availability/queue-time";
 import { bookOnBehalf } from "@/server/services/bookOnBehalf";
+import { createClinicPatient } from "@/server/services/patients";
 import { pageRequest, offsetRequest } from "@/lib/pagination";
 import type { BranchScope } from "@/lib/branch-scope";
 import * as Scope from "@/server/services/branchScope";
@@ -285,7 +286,29 @@ export async function changePatientEmailAction(userId: string, formData: FormDat
     (formData.get("email") as string) ?? ""
   );
   if (!result.ok) return { error: result.error };
-  return { success: true as const };
+  revalidatePath("/admin/patients/[id]", "page");
+  revalidatePath("/admin/patients", "page");
+  return { success: true as const, invited: result.data.invited };
+}
+
+/** The team adds a patient by hand (name + phone, optional email for web login). */
+export async function createPatientAction(formData: FormData) {
+  const clinicId = await requirePerm("patients");
+  const result = await createClinicPatient({
+    clinicId,
+    fullName: (formData.get("fullName") as string) ?? "",
+    phone: (formData.get("phone") as string) ?? "",
+    email: (formData.get("email") as string) || null,
+  });
+  if (!result.ok) return { error: result.error, existingPatientId: result.existingPatientId };
+  revalidatePath("/admin/patients", "page");
+  return {
+    success: true as const,
+    patientId: result.profileId,
+    linked: !result.created,
+    invited: result.invited,
+    emailError: result.emailError,
+  };
 }
 
 // ─── Appointment actions ──────────────────────────────────────────────────────

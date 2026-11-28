@@ -1,7 +1,8 @@
 import "server-only";
 import { notifyPatientCancelled } from "@/server/services/staff/notifications";
 import { z } from "zod";
-import { AppointmentStatus } from "@prisma/client";
+import { AppointmentStatus, Prisma } from "@prisma/client";
+import { phoneFromChat } from "@/lib/phone";
 import type { DynamicStructuredTool } from "@langchain/core/tools";
 import { prisma } from "@/lib/prisma";
 import * as AppointmentService from "@/server/services/appointments";
@@ -570,23 +571,47 @@ export function patientTools(ctx: AgentContext): DynamicStructuredTool[] {
     jsonTool(
       {
         name: "update_my_profile",
-        description: "حدّث اسم أو رقم هاتف المريض الحالي.",
+        description:
+          "حدّث اسم المريض الحالي أو رقم هاتفه عندما يطلب ذلك. مرّر الرقم كما كتبه (يُقبل 01xxxxxxxxx أو الصيغة الدولية). إذا أعادت error فاشرحه للمريض كما هو.",
         schema: z.object({
-          fullName: z.string().nullable(),
-          phone: z.string().nullable(),
+          fullName: z.string().nullable().describe("الاسم الجديد، أو null بدون تغيير"),
+          phone: z.string().nullable().describe("رقم الهاتف الجديد، أو null بدون تغيير"),
         }),
       },
       async ({ fullName, phone }) => {
         // #38: intentionally NOT clinic-scoped — a Profile is one global identity
         // (name/phone) shared across every clinic the patient belongs to.
-        await prisma.profile.update({
-          where: { id: patientId },
-          data: {
-            ...(fullName !== null && { fullName: fullName.trim() }),
-            ...(phone !== null && { phone: phone.trim() || null }),
-          },
-        });
-        return { updated: true, fullName, phone };
+        const data: { fullName?: string; phone?: string } = {};
+        if (fullName !== null) {
+          if (!fullName.trim()) return { error: "الاسم لا يمكن أن يكون فارغاً." };
+          data.fullName = fullName.trim();
+        }
+        if (phone !== null) {
+          // Same wa_id format everywhere, or WhatsApp lookups would miss it.
+          const normalized = phoneFromChat(phone);
+          if (!normalized)
+            return { error: "رقم الهاتف غير صالح. اكتبه مثل 01012345678 أو بالصيغة الدولية 201012345678." };
+          // On WhatsApp with a visible number, that number IS how we recognize
+          // the patient: moving the profile to another number would detach this
+          // chat and create a fresh empty account on their next message.
+          if (ctx.contactPhone && normalized !== ctx.contactPhone)
+            return {
+              error:
+                "رقم الهاتف في حسابك هو رقم الواتساب الذي تراسلنا منه ولا يمكن تغييره من هنا. لاستخدام رقم آخر راسلنا من ذلك الرقم.",
+            };
+          data.phone = normalized;
+        }
+        if (!Object.keys(data).length) return { error: "لم يُحدَّد ما يجب تغييره." };
+        try {
+          await prisma.profile.update({ where: { id: patientId }, data });
+        } catch (e) {
+          if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")
+            return {
+              error: "هذا الرقم مسجّل بحساب آخر لدينا. إن كان رقمك فيمكن لفريق العيادة مساعدتك في دمج الحسابين.",
+            };
+          throw e;
+        }
+        return { updated: true, ...data };
       },
     ),
     jsonTool(

@@ -9,6 +9,8 @@ import * as QueueService from "@/server/services/queue";
 import * as Scope from "@/server/services/branchScope";
 import * as UserService from "@/server/services/users";
 import { bookOnBehalf } from "@/server/services/bookOnBehalf";
+import { createClinicPatient } from "@/server/services/patients";
+import { phoneFromChat } from "@/lib/phone";
 import { assignConversationAs, isInboxTeammate } from "@/server/services/inbox";
 import { formatSlotDate, formatSlotTime } from "@/lib/slot-time";
 import { normalizeHHMM } from "@/lib/availability/modes";
@@ -467,7 +469,166 @@ const assign: WriteAction<typeof assignSchema> = {
 };
 
 /** Every write action an ADMIN / STAFF member can be offered. */
+const createPatientSchema = z.object({
+  fullName: z.string().describe("الاسم الكامل للمريض"),
+  phone: z.string().describe("رقم الهاتف (رقم واتساب المريض) بصيغة دولية مثل 201014443991"),
+  email: z
+    .string()
+    .nullable()
+    .describe(
+      "اختياري — فقط إن ذكره عضو الفريق (لا تطلبه ولا تخمّنه). يصل المريضَ عليه رابط تعيين كلمة المرور للدخول إلى الموقع"
+    ),
+});
+
+const createPatient: WriteAction<typeof createPatientSchema> = {
+  name: "create_patient",
+  description:
+    "أضِف مريضاً جديداً لسجل العيادة دون حجز موعد. المطلوب فقط الاسم الكامل ورقم الهاتف؛ البريد اختياري لتفعيل دخوله للموقع. ابحث أولاً بـ search_patients للتأكد أنه غير مسجّل. للحجز لمريض جديد مباشرةً استخدم book_appointment_for_patient بدلاً من ذلك.",
+  schema: createPatientSchema,
+  allowed: (a) => can(a, "patients", "appointments"),
+  async prepare(ctx, { fullName, phone, email }) {
+    const number = phoneFromChat(phone);
+    if (!fullName.trim()) return { error: "اسم المريض مطلوب" };
+    if (!number) return { error: "رقم الهاتف غير صالح — اكتبه بصيغة دولية مثل 201014443991" };
+    const mailAddr = email?.trim().toLowerCase() || null;
+    if (mailAddr && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mailAddr))
+      return { error: "البريد الإلكتروني غير صالح" };
+    const existing = await prisma.profile.findUnique({
+      where: { phone: number },
+      select: {
+        id: true,
+        fullName: true,
+        clinicMemberships: { where: { clinicId: ctx.clinicId }, select: { role: true } },
+      },
+    });
+    const role = existing?.clinicMemberships[0]?.role;
+    if (role === "PATIENT")
+      return { error: `الرقم مسجّل بالفعل للمريض «${existing!.fullName}» (patientId: ${existing!.id})` };
+    if (role) return { error: "هذا الرقم مسجّل لعضو في فريق العيادة" };
+    const mail = mailAddr ? ` — مع تفعيل الدخول للموقع على ${mailAddr}` : "";
+    return { summary: `إضافة مريض جديد: ${fullName.trim()} (${number})${mail}` };
+  },
+  async execute(ctx, { fullName, phone, email }) {
+    const res = await createClinicPatient({
+      clinicId: ctx.clinicId,
+      fullName,
+      phone: phoneFromChat(phone) ?? phone,
+      email,
+    });
+    if (!res.ok) throw new Error(res.error);
+    return {
+      patientId: res.profileId,
+      linkedExistingAccount: !res.created,
+      webLoginInviteSent: res.invited,
+      ...(res.emailError ? { emailError: res.emailError } : {}),
+    };
+  },
+};
+
+const updatePatientSchema = z.object({
+  patientId: z.string().describe("المريض (من search_patients)"),
+  fullName: z.string().nullable().describe("الاسم الجديد، أو null بدون تغيير"),
+  phone: z
+    .string()
+    .nullable()
+    .describe("رقم الهاتف الجديد كما كتبه المستخدم (01xxxxxxxxx أو دولي)، أو null بدون تغيير"),
+  email: z
+    .string()
+    .nullable()
+    .describe("البريد الإلكتروني الجديد للدخول إلى الموقع، أو null بدون تغيير"),
+});
+type UpdatePatientArgs = z.infer<typeof updatePatientSchema>;
+
+type PatientUpdatePlan =
+  | { error: string }
+  | {
+      current: { fullName: string; phone: string | null };
+      fullName: string | null;
+      phone: string | null;
+      email: string | null;
+      changes: string[];
+    };
+
+/** Validates the requested changes against the patient's current data. */
+async function planPatientUpdate(
+  ctx: StaffToolContext,
+  args: UpdatePatientArgs
+): Promise<PatientUpdatePlan> {
+  if (!(await UserService.isClinicPatient(args.patientId, ctx.clinicId)))
+    return { error: "المريض غير موجود في هذه العيادة" };
+  const current = await prisma.profile.findUnique({
+    where: { id: args.patientId },
+    select: { fullName: true, phone: true },
+  });
+  if (!current) return { error: "المريض غير موجود في هذه العيادة" };
+
+  const fullName = args.fullName?.trim() || null;
+  let phone: string | null = null;
+  if (args.phone?.trim()) {
+    phone = phoneFromChat(args.phone);
+    if (!phone) return { error: "رقم الهاتف غير صالح — اكتبه مثل 01012345678 أو 201012345678" };
+    if (phone !== current.phone) {
+      const taken = await prisma.profile.findUnique({ where: { phone }, select: { id: true } });
+      if (taken && taken.id !== args.patientId)
+        return { error: "هذا الرقم مسجّل بحساب آخر" };
+    }
+  }
+  const email = args.email?.trim().toLowerCase() || null;
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+    return { error: "البريد الإلكتروني غير صالح" };
+
+  const changes: string[] = [];
+  if (fullName && fullName !== current.fullName)
+    changes.push(`الاسم: «${current.fullName}» ← «${fullName}»`);
+  if (phone && phone !== current.phone)
+    changes.push(`الهاتف: ${current.phone ?? "—"} ← ${phone}`);
+  if (email) changes.push(`البريد: ${email}`);
+  if (!changes.length) return { error: "لا توجد تغييرات — البيانات كما هي" };
+  return { current, fullName, phone, email, changes };
+}
+
+const updatePatient: WriteAction<typeof updatePatientSchema> = {
+  name: "update_patient_info",
+  description:
+    "عدّل بيانات مريض في العيادة: الاسم، رقم الهاتف، أو البريد الإلكتروني (لتفعيل/تغيير دخوله للموقع). مرّر فقط ما يريد المستخدم تغييره والباقي null. احصل على patientId من search_patients أولاً. تنبيه: رقم الهاتف هو ما نتعرّف به على المريض في واتساب.",
+  schema: updatePatientSchema,
+  allowed: (a) => can(a, "patients"),
+  async prepare(ctx, args) {
+    const plan = await planPatientUpdate(ctx, args);
+    if ("error" in plan) return { error: plan.error };
+    return { summary: `تعديل بيانات المريض «${plan.current.fullName}»: ${plan.changes.join("، ")}` };
+  },
+  async execute(ctx, args) {
+    const plan = await planPatientUpdate(ctx, args);
+    if ("error" in plan) throw new Error(plan.error);
+    const profileChanges = {
+      ...(plan.fullName && plan.fullName !== plan.current.fullName && { fullName: plan.fullName }),
+      ...(plan.phone && plan.phone !== plan.current.phone && { phone: plan.phone }),
+    };
+    if (Object.keys(profileChanges).length) {
+      const res = await UserService.updatePatientProfile(args.patientId, ctx.clinicId, profileChanges);
+      if (!res.ok) throw new Error(res.error);
+    }
+    let email: { status: string } | undefined;
+    if (plan.email) {
+      const res = await UserService.changePatientEmail(args.patientId, ctx.clinicId, plan.email);
+      if (!res.ok) {
+        // The name/phone part (if any) is already saved — say so rather than fail it all.
+        return { patientId: args.patientId, updated: profileChanges, emailError: res.error };
+      }
+      email = {
+        status: res.data.invited
+          ? "تم حفظ البريد وأُرسل إليه رابط تعيين كلمة المرور للدخول إلى الموقع"
+          : "أُرسل رابط تأكيد إلى البريد الجديد؛ لن يتغيّر حتى يضغطه المريض",
+      };
+    }
+    return { patientId: args.patientId, updated: profileChanges, ...(email && { email }) };
+  },
+};
+
 export const STAFF_WRITE_ACTIONS: WriteAction[] = [
+  createPatient,
+  updatePatient,
   updateStatus,
   reschedule,
   checkInAction("staff"),
