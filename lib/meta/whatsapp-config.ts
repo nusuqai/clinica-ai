@@ -4,6 +4,7 @@ import { WhatsappProvider } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { encryptSecret, decryptSecret } from "@/lib/crypto/secret-box";
 import { deletePatientMediaObject } from "@/lib/supabase/storage";
+import { fetchDisplayPhoneNumber } from "@/lib/meta/whatsapp";
 
 /**
  * A clinic's WhatsApp numbers (`WhatsappConfig` rows): at most one official
@@ -34,6 +35,8 @@ export interface ClinicWhatsappCredentials {
 export interface WebhookConfig extends ClinicWhatsappCredentials {
   /** The verify token to echo the GET handshake against. */
   verifyToken: string;
+  /** The number's stored phone (digits), null until known. */
+  phone: string | null;
 }
 
 /** Non-secret view for the admin settings UI. The webhook token + verify token
@@ -108,7 +111,37 @@ export async function getWebhookConfigByToken(webhookToken: string): Promise<Web
   const row = await prisma.whatsappConfig.findUnique({ where: { webhookToken } });
   const creds = row ? toCredentials(row) : null;
   if (!row || !creds || !row.verifyToken) return null;
-  return { ...creds, verifyToken: row.verifyToken };
+  return { ...creds, verifyToken: row.verifyToken, phone: row.phone };
+}
+
+/**
+ * Records the official number's own phone. A WhatsApp Web number learns it when
+ * the phone links; an official one only knows its Meta ids, so the phone comes
+ * from Meta — on save, and from `metadata.display_phone_number` on every
+ * webhook. Pages that list the clinic's numbers (e.g. "My WhatsApp" linking)
+ * skip numbers without a phone.
+ */
+export async function recordOfficialPhone(configId: string, phone: string): Promise<void> {
+  const digits = phone.replace(/\D/g, "");
+  if (!digits) return;
+  await prisma.whatsappConfig.updateMany({
+    where: { id: configId, provider: WhatsappProvider.META_CLOUD, NOT: { phone: digits } },
+    data: { phone: digits },
+  });
+}
+
+/** Asks Meta for the official number's phone and stores it — best effort: a
+ *  failure leaves the phone to be filled by the next webhook. */
+async function syncOfficialPhone(configId: string): Promise<void> {
+  const row = await prisma.whatsappConfig.findUnique({ where: { id: configId } });
+  const creds = row ? toCredentials(row) : null;
+  if (!creds) return;
+  try {
+    const phone = await fetchDisplayPhoneNumber(creds);
+    if (phone) await recordOfficialPhone(configId, phone);
+  } catch (e) {
+    console.error("[meta-whatsapp] could not fetch the number's phone from Meta:", e);
+  }
 }
 
 /** Every number of the clinic (main first, then oldest), non-secret. */
@@ -213,7 +246,7 @@ export async function saveWhatsappConfig(
 
   const existing = await prisma.whatsappConfig.findFirst({
     where: { clinicId, provider: WhatsappProvider.META_CLOUD },
-    select: { id: true, webhookToken: true, verifyToken: true },
+    select: { id: true, webhookToken: true, verifyToken: true, phoneNumberId: true },
   });
 
   if (!existing && !token) {
@@ -227,8 +260,11 @@ export async function saveWhatsappConfig(
         phoneNumberId,
         wabaId,
         ...(token ? { accessTokenCipher: encryptSecret(token) } : {}),
+        // A different number id is a different number — its phone is re-learned.
+        ...(existing.phoneNumberId !== phoneNumberId ? { phone: null } : {}),
       },
     });
+    await syncOfficialPhone(existing.id);
     // A META_CLOUD row always carries a verify token (set on creation).
     return { webhookToken: existing.webhookToken, verifyToken: existing.verifyToken ?? "" };
   }
@@ -236,7 +272,7 @@ export async function saveWhatsappConfig(
   const webhookToken = generateWebhookToken();
   const verifyToken = generateVerifyToken();
   const hasNumbers = await prisma.whatsappConfig.count({ where: { clinicId, unlinkedAt: null } });
-  await prisma.whatsappConfig.create({
+  const created = await prisma.whatsappConfig.create({
     data: {
       clinicId,
       provider: WhatsappProvider.META_CLOUD,
@@ -248,7 +284,9 @@ export async function saveWhatsappConfig(
       webhookToken,
       verifyToken,
     },
+    select: { id: true },
   });
+  await syncOfficialPhone(created.id);
   return { webhookToken, verifyToken };
 }
 

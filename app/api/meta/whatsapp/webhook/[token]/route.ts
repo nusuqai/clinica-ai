@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { handleVerification } from "@/lib/meta/webhook";
-import { parseWebhookPayload, extractPhoneNumberId } from "@/lib/meta/whatsapp-inbound";
-import { getWebhookConfigByToken } from "@/lib/meta/whatsapp-config";
+import {
+  parseWebhookPayload,
+  extractPhoneNumberId,
+  extractDisplayPhoneNumber,
+} from "@/lib/meta/whatsapp-inbound";
+import { getWebhookConfigByToken, recordOfficialPhone } from "@/lib/meta/whatsapp-config";
 import { processInboundWhatsApp } from "@/server/services/whatsappIngest";
 
 export const runtime = "nodejs";
@@ -69,6 +73,15 @@ export async function POST(
       `[wa-debug] DROP: phone_number_id mismatch — entire payload discarded (got ${phoneNumberId}, expected ${creds.phoneNumberId})`
     );
     return NextResponse.json({ ok: true });
+  }
+
+  // Learn the number's own phone (Meta sends it on every event) — "My WhatsApp"
+  // linking and the number picker need it. Best effort.
+  const displayPhone = extractDisplayPhoneNumber(payload);
+  if (displayPhone && displayPhone !== creds.phone) {
+    await recordOfficialPhone(creds.configId, displayPhone).catch((e) =>
+      console.error("[meta-whatsapp] could not store the number's phone:", e)
+    );
   }
 
   const envelopes = parseWebhookPayload(payload);

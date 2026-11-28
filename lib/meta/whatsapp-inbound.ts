@@ -105,6 +105,24 @@ export function extractPhoneNumberId(payload: Record<string, unknown>): string |
   return undefined;
 }
 
+/** The receiving number's own phone (`metadata.display_phone_number`), digits only. */
+export function extractDisplayPhoneNumber(payload: Record<string, unknown>): string | undefined {
+  const entries = Array.isArray(payload.entry) ? payload.entry : [];
+  for (const entry of entries) {
+    const changes = (entry as Record<string, unknown>)?.changes;
+    if (!Array.isArray(changes)) continue;
+    for (const change of changes) {
+      const value = (change as Record<string, unknown>)?.value as
+        Record<string, unknown> | undefined;
+      const raw = (value?.metadata as { display_phone_number?: string } | undefined)
+        ?.display_phone_number;
+      const digits = typeof raw === "string" ? raw.replace(/\D/g, "") : "";
+      if (digits) return digits;
+    }
+  }
+  return undefined;
+}
+
 export interface InboundEnvelope {
   /**
    * Sender's number, digits only — matches `Conversation.whatsappPhone`. Null

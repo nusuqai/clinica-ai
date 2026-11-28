@@ -113,6 +113,21 @@ async function graphFetch({
   return json;
 }
 
+/**
+ * The official number's own phone (digits, with country code), as Meta shows
+ * it on the number — `display_phone_number`. Null when Meta has none.
+ */
+export async function fetchDisplayPhoneNumber(creds: WhatsAppCredentials): Promise<string | null> {
+  const json = await graphFetch({
+    path: creds.phoneNumberId,
+    accessToken: creds.accessToken,
+    method: "GET",
+    query: { fields: "display_phone_number" },
+  });
+  const raw = typeof json.display_phone_number === "string" ? json.display_phone_number : "";
+  return normalisePhone(raw) || null;
+}
+
 /** POSTs to the sender's `/messages` endpoint. */
 function sendMessage(
   creds: WhatsAppCredentials,
