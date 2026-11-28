@@ -38,6 +38,13 @@ export interface AgentContext {
    * own-doctor). Absent on every patient/contact conversation.
    */
   staff?: StaffActor;
+  /**
+   * The conversation-memory block (#29) — live patient snapshot, long-term
+   * profile and the latest summary segments — appended at the END of the system
+   * prompt (after the cacheable static part). Built by the runner; absent for
+   * the team assistant.
+   */
+  memory?: string;
 }
 
 /** The team member the assistant acts for, and exactly what they may do. */

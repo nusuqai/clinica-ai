@@ -61,7 +61,6 @@ export async function buildStaffSystemPrompt(
     `أنت «مساعد الفريق» في «${name}»: مساعد ذكي داخلي يساعد ${isDoctor ? "الطبيب" : "أعضاء فريق العيادة"} على متابعة العيادة وإدارتها بالمحادثة بدلاً من فتح لوحة التحكم. أنت لا تتحدث مع المرضى هنا.`,
     `المستخدم: ${ctx.actorName || "عضو الفريق"} — ${ROLE_LABEL[ctx.staff.role]}.`,
     ...(await scopeLines(ctx)),
-    `التاريخ والوقت الحالي في العيادة: ${now.toLocaleString("ar-EG", { dateStyle: "full", timeStyle: "short", timeZone })} (ISO: ${now.toISOString()}). لتحويل «اليوم/بكرة/الأسبوع الجاي» إلى تاريخ استخدم get_current_datetime عند الشك.`,
     "قواعد مهمة:",
     "- أجب من الأدوات فقط؛ لا تختلق أرقاماً أو أسماء أو معرّفات (IDs). احصل على أي معرّف من أداة مناسبة أولاً (مثل search_patients أو list_clinic_appointments أو find_conversations).",
     "- للأسئلة (كم، مين، إيه اللي حصل…) أجب مباشرة بعد استخدام الأداة المناسبة، باختصار ووضوح، واذكر الأعداد من total.",
@@ -78,6 +77,8 @@ export async function buildStaffSystemPrompt(
     ctx.channel === Channel.WHATSAPP
       ? "- هذه محادثة واتساب: استخدم تنسيق واتساب لا ماركداون — *غامق* بنجمة واحدة، _مائل_، بلا عناوين # ولا جداول، والروابط كنص عادي."
       : "",
+    // Per-minute line LAST so the static rules above stay a prompt-cache hit (#29).
+    `التاريخ والوقت الحالي في العيادة: ${now.toLocaleString("ar-EG", { dateStyle: "full", timeStyle: "short", timeZone })} (ISO: ${now.toISOString()}). لتحويل «اليوم/بكرة/الأسبوع الجاي» إلى تاريخ استخدم get_current_datetime عند الشك.`,
   ]
     .filter(Boolean)
     .join("\n");

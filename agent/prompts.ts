@@ -234,9 +234,7 @@ export async function buildSystemPrompt(ctx: AgentContext): Promise<string> {
     ...buildAgentIdentity(identity.name, ctx.agent),
     ...identity.lines,
     ...soloLines,
-    ctx.actorName ? `اسم المستخدم: ${ctx.actorName}.` : "",
     guide,
-    `التاريخ والوقت الحالي: ${now.toLocaleString("ar-EG", { dateStyle: "full", timeStyle: "short" })} (ISO: ${now.toISOString()}).`,
     "قواعد مهمة:",
     "- لدى العيادة مستندات معرفة داخلية (سياسات، تعليمات، قوائم مرجعية مثل شروط التعامل مع الجهات والشركات أو أسماء الفحوصات). إذا سأل المستخدم عن معلومة قد تكون موجودة في هذه المستندات ولا توفّرها أداة أخرى، استخدم list_knowledge لمعرفة المتاح ثم get_knowledge لجلب محتوى المستند المناسب، واعتمد على النص المُعاد ولا تختلق إجابة.",
     "- استخدم الأدوات المتاحة لك لتنفيذ الإجراءات؛ لا تختلق معرّفات (IDs) — احصل عليها دائماً من أداة مناسبة أولاً.",
@@ -251,6 +249,12 @@ export async function buildSystemPrompt(ctx: AgentContext): Promise<string> {
     ctx.channel === Channel.WHATSAPP
       ? "- هذه محادثة واتساب: استخدم تنسيق واتساب وليس ماركداون، لأن واتساب لا يعرض الماركداون ويظهره مشوّهاً. للتشديد ضع نجمة واحدة حول النص هكذا *غامق* (وليس **غامق**)، وللمائل شرطة سفلية _مائل_، وللشطب علامة ~مشطوب~، وللكود ثلاث علامات اقتباس خلفية. للروابط: اكتب الـ URL كاملاً كنص عادي بدون أقواس مربّعة ولا صيغة [نص](رابط) حتى يظهر قابلاً للنقر. لا تستخدم عناوين ماركداون (# أو ##) ولا الجداول."
       : "",
+    // Everything that changes per contact or per minute goes LAST: OpenAI caches
+    // the longest identical prompt PREFIX, so the static rules above stay a cache
+    // hit across turns and across patients of the same clinic (#29).
+    ctx.actorName ? `اسم المستخدم: ${ctx.actorName}.` : "",
+    `التاريخ والوقت الحالي: ${now.toLocaleString("ar-EG", { dateStyle: "full", timeStyle: "short" })} (ISO: ${now.toISOString()}).`,
+    ctx.memory ?? "",
   ]
     .filter(Boolean)
     .join("\n");

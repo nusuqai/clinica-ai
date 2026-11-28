@@ -566,6 +566,41 @@ export async function chargeExtraction(args: {
   });
 }
 
+/**
+ * Usage row for one conversation-memory summarization (#29, kind MEMORY).
+ * Never costs the clinic a unit — the platform absorbs it — but it's logged per
+ * clinic so cost analytics show what memory costs. Written inside the caller's
+ * transaction (with the summary row) so a summary and its cost land together.
+ * `messageId` is the last message the segment covers: (messageId, MEMORY) is
+ * unique, so the same segment can't be logged twice.
+ */
+export async function logMemoryUsage(
+  tx: Prisma.TransactionClient,
+  args: { clinicId: string; sessionId: string | null; messageId: string; usage: TokenUsage }
+): Promise<void> {
+  const { clinicId, sessionId, messageId, usage } = args;
+  const { rawCost, inputRatePerM, cachedInputRatePerM, outputRatePerM, cachedInputTokens } =
+    computeCost(usage);
+  await tx.aiUsageLog.create({
+    data: {
+      clinicId,
+      sessionId,
+      messageId,
+      kind: AiUsageKind.MEMORY,
+      model: usage.model,
+      promptTokens: usage.promptTokens,
+      completionTokens: usage.completionTokens,
+      cachedInputTokens,
+      totalTokens: usage.totalTokens,
+      inputRatePerM,
+      cachedInputRatePerM,
+      outputRatePerM,
+      rawCost,
+      unitsCharged: 0,
+    },
+  });
+}
+
 /** True when the thrown error is a duplicate-messageId charge (already applied). */
 export function isDuplicateChargeError(err: unknown): boolean {
   return err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";

@@ -7,9 +7,9 @@ import type { AgentMessageMetadata } from "@/agent/types";
  * Session window in minutes, measured from the session's first message.
  * Configurable via the SESSION_MINUTES env var; defaults to 30.
  *
- * Note: a new session starts the agent "cold" — `getSessionMessages` only loads
- * the current session — until session compaction (a summary of the previous
- * session fed into the next) lands. See #29.
+ * The session only scopes the AI toggle, escalations and usage grouping — the
+ * agent's context is built per CONVERSATION (agentMemory.ts, #29), so a new
+ * session no longer starts the agent cold.
  */
 const envSessionMinutes = Number(process.env.SESSION_MINUTES);
 export const SESSION_MINUTES =
@@ -22,6 +22,7 @@ export interface SessionMessage {
   metadata: AgentMessageMetadata | null;
   createdAt: Date;
   clinicId: string;
+  sessionId: string | null;
   /** The earlier message this one quotes — may sit in an older session, which
    *  is exactly when the agent needs it spelled out. */
   replyTo?: {
@@ -87,22 +88,21 @@ export async function isSessionAiEnabled(sessionId: string): Promise<boolean> {
   return session?.aiEnabled ?? true;
 }
 
-/** Prior messages of a session, oldest first, for LLM context. */
-export async function getSessionMessages(sessionId: string): Promise<SessionMessage[]> {
-  const messages = await prisma.message.findMany({
-    where: { sessionId },
-    orderBy: { createdAt: "asc" },
-    include: {
-      replyTo: { select: { id: true, content: true, senderType: true, metadata: true } },
-    },
-  });
-  return messages.map((m) => ({
+const MESSAGE_INCLUDE = {
+  replyTo: { select: { id: true, content: true, senderType: true, metadata: true } },
+} satisfies Prisma.MessageInclude;
+
+type MessageRow = Prisma.MessageGetPayload<{ include: typeof MESSAGE_INCLUDE }>;
+
+function toSessionMessage(m: MessageRow): SessionMessage {
+  return {
     id: m.id,
     content: m.content,
     senderType: m.senderType as SessionMessage["senderType"],
     metadata: (m.metadata as AgentMessageMetadata | null) ?? null,
     createdAt: m.createdAt,
     clinicId: m.clinicId,
+    sessionId: m.sessionId,
     replyTo: m.replyTo
       ? {
           id: m.replyTo.id,
@@ -111,7 +111,38 @@ export async function getSessionMessages(sessionId: string): Promise<SessionMess
           metadata: (m.replyTo.metadata as AgentMessageMetadata | null) ?? null,
         }
       : null,
-  }));
+  };
+}
+
+/** Prior messages of a session, oldest first, for LLM context. */
+export async function getSessionMessages(sessionId: string): Promise<SessionMessage[]> {
+  const messages = await prisma.message.findMany({
+    where: { sessionId },
+    orderBy: { createdAt: "asc" },
+    include: MESSAGE_INCLUDE,
+  });
+  return messages.map(toSessionMessage);
+}
+
+/**
+ * The newest `take` messages of a conversation in a time window, returned
+ * oldest first — across sessions (agent memory, #29). `after` is exclusive,
+ * `upTo` inclusive.
+ */
+export async function getConversationMessages(
+  conversationId: string,
+  window: { after?: Date | null; upTo?: Date | null; take: number }
+): Promise<SessionMessage[]> {
+  const createdAt: Prisma.DateTimeFilter = {};
+  if (window.after) createdAt.gt = window.after;
+  if (window.upTo) createdAt.lte = window.upTo;
+  const rows = await prisma.message.findMany({
+    where: { conversationId, ...(Object.keys(createdAt).length && { createdAt }) },
+    orderBy: { createdAt: "desc" },
+    take: window.take,
+    include: MESSAGE_INCLUDE,
+  });
+  return rows.reverse().map(toSessionMessage);
 }
 
 export async function persistUserMessage(
@@ -152,6 +183,7 @@ export async function persistUserMessage(
     metadata,
     createdAt: m.createdAt,
     clinicId: m.clinicId,
+    sessionId: m.sessionId,
   };
 }
 
@@ -197,6 +229,7 @@ export async function persistAgentMessage(
     metadata,
     createdAt: m.createdAt,
     clinicId: m.clinicId,
+    sessionId: m.sessionId,
   };
 }
 

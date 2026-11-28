@@ -85,6 +85,10 @@ enum AiUsageKind {
   // from WhatsApp or the dashboard bubble. Costs one unit like REPLY; its own
   // kind so usage reports can split patient replies from staff ones.
   STAFF_REPLY
+  // Conversation memory (#29): summarizing a closed segment of a patient
+  // conversation + refreshing its long-term profile. Never costs a unit — the
+  // platform absorbs it — but logged per clinic for cost analytics.
+  MEMORY
 }
 
 // Phone-number kinds shown on clinic/branch contact info.
@@ -290,6 +294,7 @@ model Clinic {
   availabilityRule          AvailabilityRule[]
   slot                      Slot[]
   chatSession               ChatSession[]
+  conversationSummaries     ConversationSummary[]
   branchPhone               BranchPhone[]
   dayQueues                 DoctorDayQueue[]
   appointmentTemplates      ClinicAppointmentTemplate[]
@@ -1126,40 +1131,40 @@ model Category {
 }
 
 model Service {
-  id                   String      @id @default(uuid()) @db.Uuid
-  clinicId             String      @db.Uuid
-  categoryId           String      @db.Uuid
-  name                 String
-  description          String? // public
-  prepInstructions     String? // public: before/after the visit
-  agentNotes           String? // AI agent only — never shown to patients
-  kind                 ServiceKind
-  pricingType          PricingType
+  id                  String      @id @default(uuid()) @db.Uuid
+  clinicId            String      @db.Uuid
+  categoryId          String      @db.Uuid
+  name                String
+  description         String? // public
+  prepInstructions    String? // public: before/after the visit
+  agentNotes          String? // AI agent only — never shown to patients
+  kind                ServiceKind
+  pricingType         PricingType
   // FIXED / STARTING_FROM: the price. PER_UNIT: the unit price. Null when the
   // price only comes from doctor/branch overrides or is decided later.
-  price                Decimal?    @db.Decimal(10, 2)
-  unitLabel            String? // PER_UNIT / TIERED: "نبضة", "وحدة", "سن", "مل"
-  durationMin          Int? // null → the rule's slot / estimated duration
-  bookable             Boolean     @default(true)
-  isActive             Boolean     @default(true)
+  price               Decimal?    @db.Decimal(10, 2)
+  unitLabel           String? // PER_UNIT / TIERED: "نبضة", "وحدة", "سن", "مل"
+  durationMin         Int? // null → the rule's slot / estimated duration
+  bookable            Boolean     @default(true)
+  isActive            Boolean     @default(true)
   // OPERATION services only: the pre-op checklist copied into every new case of
   // this operation (labs, imaging, consent…), and the after-care text.
   // prepInstructions above is the pre-op instructions text.
-  operationChecklist   String[]    @default([])
-  postOpInstructions   String?
+  operationChecklist  String[]    @default([])
+  postOpInstructions  String?
   // Pre-check: another service (e.g. a كشف) that must be done first; the
   // practitioner then approves or declines this one at the visit. Declined →
   // only the pre-check is charged. Once approved, the patient never needs the
   // pre-check for this service again. preCheckFeeDeducted = when approved, the
   // pre-check itself is not charged.
-  preCheckServiceId    String?     @db.Uuid
-  preCheckFeeDeducted  Boolean     @default(false)
+  preCheckServiceId   String?     @db.Uuid
+  preCheckFeeDeducted Boolean     @default(false)
   // true = offered in every branch (ServiceBranch rows only override price);
   // false = offered only in branches that have a ServiceBranch row.
-  allBranches          Boolean     @default(true)
-  sortOrder            Int         @default(0)
-  createdAt            DateTime    @default(now())
-  updatedAt            DateTime    @updatedAt
+  allBranches         Boolean     @default(true)
+  sortOrder           Int         @default(0)
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
 
   clinic           Clinic               @relation(fields: [clinicId], references: [id], onDelete: Cascade)
   category         Category             @relation(fields: [categoryId], references: [id], onDelete: Restrict)
@@ -1533,28 +1538,33 @@ model AppointmentAttachment {
 }
 
 model Conversation {
-  id             String           @id @default(uuid()) @db.Uuid
-  clinicId       String           @db.Uuid
-  userId         String?          @db.Uuid
-  whatsappPhone  String?
+  id                     String           @id @default(uuid()) @db.Uuid
+  clinicId               String           @db.Uuid
+  userId                 String?          @db.Uuid
+  whatsappPhone          String?
   // Meta Business-Scoped User ID (BSUID). Since the WhatsApp usernames rollout,
   // contacts messaging with a username hidden phone arrive with only this id
   // (format "CC.alphanumeric") and no phone — so it, not the phone, is the
   // stable per-clinic key for those threads. Null for web + legacy WhatsApp rows.
-  whatsappUserId String?
-  whatsappName   String?
-  channel        Channel
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
+  whatsappUserId         String?
+  whatsappName           String?
+  channel                Channel
+  createdAt              DateTime         @default(now())
+  updatedAt              DateTime         @updatedAt
   // The team member this conversation is assigned to (clinic-wide, everyone
   // sees it). Null = unassigned. Assigning does NOT pause the AI.
-  assignedToId   String?          @db.Uuid
-  assignedById   String?          @db.Uuid
-  assignedAt     DateTime?
+  assignedToId           String?          @db.Uuid
+  assignedById           String?          @db.Uuid
+  assignedAt             DateTime?
   // CUSTOMER = a patient/contact thread (the inbox). STAFF_ASSISTANT = a team
   // member's own chat with the team assistant (#89) — never shown in the inbox,
   // never escalated, billed as STAFF_REPLY.
-  kind           ConversationKind @default(CUSTOMER)
+  kind                   ConversationKind @default(CUSTOMER)
+  // Agent long-term memory (#29): lasting facts about this contact (preferences,
+  // recurring concerns, things to avoid), refreshed from every new summary
+  // segment. Null until the first segment is summarized.
+  memoryProfile          String?          @db.Text
+  memoryProfileUpdatedAt DateTime?
 
   clinic         Clinic                  @relation(fields: [clinicId], references: [id], onDelete: Cascade)
   user           Profile?                @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1562,6 +1572,7 @@ model Conversation {
   assignedBy     Profile?                @relation("ConversationAssigner", fields: [assignedById], references: [id], onDelete: SetNull)
   messages       Message[]
   sessions       ChatSession[]
+  summaries      ConversationSummary[]
   escalations    Escalation[]
   processing     ConversationProcessing?
   pins           ConversationPin[]
@@ -1584,6 +1595,35 @@ model Conversation {
 
 // A bounded chat window (fixed 30-min from its first message) used to scope
 // LLM context and to group messages with dividers in the admin inbox.
+// One summarized segment of a conversation (#29 agent memory). Segments close at
+// a session's end or when a live session grows past the size limit; each row is
+// immutable and covers the messages (fromAt..toAt] — the agent gets the latest
+// few plus Conversation.memoryProfile, so context stays bounded however long
+// the conversation runs. Everything after the newest toAt is "unsummarized" and
+// goes to the agent verbatim.
+model ConversationSummary {
+  id             String   @id @default(uuid()) @db.Uuid
+  conversationId String   @db.Uuid
+  clinicId       String   @db.Uuid
+  fromMessageId  String   @db.Uuid
+  toMessageId    String   @db.Uuid
+  fromAt         DateTime
+  // createdAt of the last message covered — the boundary for "unsummarized".
+  toAt           DateTime
+  messageCount   Int
+  content        String   @db.Text
+  model          String
+  createdAt      DateTime @default(now())
+
+  clinic       Clinic       @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, toMessageId])
+  @@index([conversationId, toAt])
+  @@index([clinicId])
+  @@map("conversation_summaries")
+}
+
 model ChatSession {
   id             String    @id @default(uuid()) @db.Uuid
   conversationId String    @db.Uuid
@@ -1700,6 +1740,7 @@ model Message {
   staffAlerts    StaffAlert[]
 
   @@index([conversationId])
+  @@index([conversationId, createdAt])
   @@index([sessionId])
   @@index([clinicId, createdAt])
   @@index([conversationId, whatsappMessageId])

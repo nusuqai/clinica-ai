@@ -10,6 +10,8 @@ export interface ChatMessage {
   id: string;
   role: "user" | "agent" | "admin";
   content: string;
+  /** ISO time — drives the date dividers between visits. */
+  createdAt?: string;
   toolCalls?: ClientToolCall[];
   streaming?: boolean;
   error?: boolean;
