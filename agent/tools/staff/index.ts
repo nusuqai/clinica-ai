@@ -20,7 +20,6 @@ const TEAM_INFO_TOOLS = new Set([
   "get_current_datetime",
   "list_doctors",
   "list_specialties",
-  "search_doctors_by_specialty",
   "get_doctor_working_hours",
   "get_doctor_availability",
   "list_branches",

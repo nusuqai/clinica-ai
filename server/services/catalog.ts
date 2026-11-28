@@ -1,5 +1,6 @@
 import "server-only";
 import { Prisma, type PricingType, type ServiceKind } from "@prisma/client";
+import { termsMatcher } from "@/lib/search-text";
 import { prisma } from "@/lib/prisma";
 import { doctorBranchFilter, type BranchScope } from "@/lib/branch-scope";
 import type { DoctorServicesInput, ServiceInput } from "@/lib/validations/catalog";
@@ -629,12 +630,22 @@ export async function listPublicServices(
   clinicId: string,
   filter: {
     query?: string | null;
+    /** Several search terms, matched with OR (e.g. Arabic + English names). */
+    queries?: string[] | null;
     categoryId?: string | null;
+    categoryIds?: string[] | null;
     branchId?: string | null;
     ids?: string[];
+    /** Only services this practitioner provides. */
+    doctorId?: string | null;
   } = {}
 ): Promise<PublicService[]> {
-  const q = filter.query?.trim();
+  const terms = [filter.query, ...(filter.queries ?? [])]
+    .map((t) => t?.trim())
+    .filter((t): t is string => !!t);
+  const categoryIds = [filter.categoryId, ...(filter.categoryIds ?? [])].filter(
+    (c): c is string => !!c
+  );
   const [rows, branches] = await Promise.all([
     prisma.service.findMany({
       where: {
@@ -642,23 +653,13 @@ export async function listPublicServices(
         isActive: true,
         category: { isActive: true },
         ...(filter.ids ? { id: { in: filter.ids } } : {}),
-        ...(filter.categoryId ? { categoryId: filter.categoryId } : {}),
-        // Two independent OR groups (text match, branch availability) — kept in
-        // AND so one never overwrites the other.
-        AND: [
-          q
-            ? {
-                OR: [
-                  { name: { contains: q, mode: "insensitive" } },
-                  { description: { contains: q, mode: "insensitive" } },
-                  { category: { name: { contains: q, mode: "insensitive" } } },
-                ],
-              }
-            : {},
-          filter.branchId
-            ? { OR: [{ allBranches: true }, { branches: { some: { branchId: filter.branchId } } }] }
-            : {},
-        ],
+        ...(categoryIds.length ? { categoryId: { in: categoryIds } } : {}),
+        ...(filter.doctorId ? { doctors: { some: { doctorId: filter.doctorId } } } : {}),
+        // The text match runs below, in code (word-based, Arabic-normalized —
+        // see lib/search-text.ts): a clinic's catalog is small.
+        ...(filter.branchId
+          ? { OR: [{ allBranches: true }, { branches: { some: { branchId: filter.branchId } } }] }
+          : {}),
       },
       include: {
         category: { select: { name: true, sortOrder: true } },
@@ -677,60 +678,63 @@ export async function listPublicServices(
   ]);
   const { loadLiveOffers, offerForItem } = await import("./offers");
   const offers = await loadLiveOffers(clinicId, filter.branchId ?? null);
+  const matches = terms.length ? termsMatcher(terms) : null;
 
-  return rows.map((s) => {
-    const branchRow = filter.branchId
-      ? s.branches.find((b) => b.branchId === filter.branchId)
-      : null;
-    const price = dec(branchRow?.price ?? null) ?? dec(s.price);
-    const tiers = s.tiers.map((t) => ({
-      minQty: t.minQty,
-      maxQty: t.maxQty,
-      price: Number(t.price),
-    }));
-    const match = offerForItem(offers, { serviceId: s.id, categoryId: s.categoryId }, price);
-    const offered = s.allBranches
-      ? branches
-      : branches.filter((b) => s.branches.some((r) => r.branchId === b.id));
-    return {
-      id: s.id,
-      name: s.name,
-      categoryId: s.categoryId,
-      categoryName: s.category.name,
-      kind: s.kind,
-      pricingType: s.pricingType,
-      unitLabel: s.unitLabel,
-      description: s.description,
-      prepInstructions: s.prepInstructions,
-      agentNotes: s.agentNotes,
-      durationMin: s.durationMin,
-      bookable: s.bookable,
-      price,
-      offer: match
-        ? {
-            id: match.offer.id,
-            label: match.offer.label,
-            type: match.offer.type,
-            price: match.offer.type === "BUY_X_GET_Y" ? null : match.price,
-            endsAt: match.offer.endsAt,
-          }
-        : null,
-      tiers,
-      branches: offered.map((b) => ({
-        id: b.id,
-        name: b.name,
-        price: dec(s.branches.find((r) => r.branchId === b.id)?.price ?? null) ?? dec(s.price),
-      })),
-      providerCount: s._count.doctors,
-      preCheck: s.preCheckService
-        ? {
-            serviceId: s.preCheckService.id,
-            serviceName: s.preCheckService.name,
-            feeDeducted: s.preCheckFeeDeducted,
-          }
-        : null,
-    };
-  });
+  return rows
+    .filter((s) => !matches || matches(`${s.name} ${s.category.name} ${s.description ?? ""}`))
+    .map((s) => {
+      const branchRow = filter.branchId
+        ? s.branches.find((b) => b.branchId === filter.branchId)
+        : null;
+      const price = dec(branchRow?.price ?? null) ?? dec(s.price);
+      const tiers = s.tiers.map((t) => ({
+        minQty: t.minQty,
+        maxQty: t.maxQty,
+        price: Number(t.price),
+      }));
+      const match = offerForItem(offers, { serviceId: s.id, categoryId: s.categoryId }, price);
+      const offered = s.allBranches
+        ? branches
+        : branches.filter((b) => s.branches.some((r) => r.branchId === b.id));
+      return {
+        id: s.id,
+        name: s.name,
+        categoryId: s.categoryId,
+        categoryName: s.category.name,
+        kind: s.kind,
+        pricingType: s.pricingType,
+        unitLabel: s.unitLabel,
+        description: s.description,
+        prepInstructions: s.prepInstructions,
+        agentNotes: s.agentNotes,
+        durationMin: s.durationMin,
+        bookable: s.bookable,
+        price,
+        offer: match
+          ? {
+              id: match.offer.id,
+              label: match.offer.label,
+              type: match.offer.type,
+              price: match.offer.type === "BUY_X_GET_Y" ? null : match.price,
+              endsAt: match.offer.endsAt,
+            }
+          : null,
+        tiers,
+        branches: offered.map((b) => ({
+          id: b.id,
+          name: b.name,
+          price: dec(s.branches.find((r) => r.branchId === b.id)?.price ?? null) ?? dec(s.price),
+        })),
+        providerCount: s._count.doctors,
+        preCheck: s.preCheckService
+          ? {
+              serviceId: s.preCheckService.id,
+              serviceName: s.preCheckService.name,
+              feeDeducted: s.preCheckFeeDeducted,
+            }
+          : null,
+      };
+    });
 }
 
 /** Practitioners who provide a service (optionally working in a branch that offers it). */

@@ -511,9 +511,20 @@ function FilterChoicesCard({ result }: { result: R }) {
 
 const REGISTRY: Record<string, (r: R) => React.ReactNode> = {
   list_doctors: (r) => <DoctorListCard result={r} />,
+  // Retired tool — kept so older messages still render.
   search_doctors_by_specialty: (r) => <DoctorListCard result={r} />,
   list_all_doctors: (r) => <DoctorListCard result={r} />,
-  get_doctor_availability: (r) => <SlotsCard result={r} />,
+  // Several doctors / days come back as `results`, one SlotsCard-shaped entry each.
+  get_doctor_availability: (r) =>
+    Array.isArray(r.results) ? (
+      <>
+        {(r.results as R[]).slice(0, 3).map((x, i) => (
+          <SlotsCard key={i} result={x} />
+        ))}
+      </>
+    ) : (
+      <SlotsCard result={r} />
+    ),
   book_appointment: (r) => <AppointmentCard result={r} />,
   book_order_appointment: (r) => <AppointmentCard result={r} />,
   reschedule_appointment: (r) => <AppointmentCard result={r} />,

@@ -33,6 +33,7 @@ import {
   showAllField,
   shouldAskForFilter,
   askForFilter,
+  ymdField,
 } from "./shared";
 
 /**
@@ -386,24 +387,33 @@ export function patientTools(ctx: AgentContext): DynamicStructuredTool[] {
       {
         name: "list_my_appointments",
         description:
-          `اعرض مواعيد المريض الحالي (القادمة أو كلها). استخدمها أيضاً (مع upcoming=true) عندما يسأل المريض «ما هو دوري؟» أو «كم رقمي؟» أو «موعدي القادم». لكل موعد: bookingType (slot موعد بوقت ثابت، order نظام الدور، arrival أسبقية الحضور، day حجز يوم فقط — scheduledTime هو الوقت الذي حدده فريق العيادة، وإن كان فارغاً فالفريق سيتواصل معه لتحديده)، وorderNumber، وarrived. في أسبقية الحضور (arrival): إن كان arrived=false فلا رقم بعد — أخبر المريض أنه سيحصل على رقم دوره عند وصوله للعيادة حسب أسبقية الحضور؛ وإن كان arrived=true فاذكر رقمه (orderNumber)، ومع تفعيل التتبّع اذكر الدور الجاري الآن (currentOrder) ومدة الانتظار التقديرية (estimatedWaitMin). القادمة تُعرض الأقرب أولاً، والسابقة الأحدث أولاً (٢٠ في الصفحة)؛ يمكن التصفية بالطبيب (doctorId) أو الحالة أو اليوم (YYYY-MM-DD). ${LIST_HINT}`,
+          `اعرض مواعيد المريض الحالي (القادمة أو كلها). استخدمها أيضاً (مع upcoming=true) عندما يسأل المريض «ما هو دوري؟» أو «كم رقمي؟» أو «موعدي القادم». لكل موعد: bookingType (slot موعد بوقت ثابت، order نظام الدور، arrival أسبقية الحضور، day حجز يوم فقط — scheduledTime هو الوقت الذي حدده فريق العيادة، وإن كان فارغاً فالفريق سيتواصل معه لتحديده)، وorderNumber، وarrived. في أسبقية الحضور (arrival): إن كان arrived=false فلا رقم بعد — أخبر المريض أنه سيحصل على رقم دوره عند وصوله للعيادة حسب أسبقية الحضور؛ وإن كان arrived=true فاذكر رقمه (orderNumber)، ومع تفعيل التتبّع اذكر الدور الجاري الآن (currentOrder) ومدة الانتظار التقديرية (estimatedWaitMin). القادمة تُعرض الأقرب أولاً، والسابقة الأحدث أولاً (٢٠ في الصفحة)؛ يمكن التصفية بالطبيب (doctorId) أو الحالة أو اليوم (date) أو فترة (dateFrom/dateTo) أو الفرع أو الخدمة — كلها معاً في استدعاء واحد. ${LIST_HINT}`,
         schema: z.object({
           upcoming: z.boolean().nullable().describe("true للمواعيد القادمة فقط"),
           doctorId: z.string().nullable().describe("معرّف الطبيب (اختياري)"),
           status: z.nativeEnum(AppointmentStatus).nullable(),
-          date: z
-            .string()
-            .regex(/^\d{4}-\d{2}-\d{2}$/, "يجب أن يكون التاريخ بصيغة YYYY-MM-DD")
-            .nullable(),
+          date: ymdField.describe("يوم واحد YYYY-MM-DD"),
+          dateFrom: ymdField.describe("من تاريخ (ضمناً)"),
+          dateTo: ymdField.describe("إلى تاريخ (ضمناً)"),
+          branchId: z.string().nullable().describe("الفرع (اختياري)"),
+          serviceId: z.string().nullable().describe("مواعيد تشمل هذه الخدمة (اختياري)"),
           showAll: showAllField,
           page: pageField,
         }),
       },
       async (input) => {
-        const { upcoming, doctorId, status, date, page } = input;
+        const { upcoming, doctorId, status, date, dateFrom, dateTo, branchId, serviceId, page } = input;
         const fetchPage = (
           s: AppointmentStatus | undefined,
-          f: { upcoming?: boolean; doctorId?: string; date?: string },
+          f: {
+            upcoming?: boolean;
+            doctorId?: string;
+            date?: string;
+            dateFrom?: string;
+            dateTo?: string;
+            branchId?: string;
+            serviceId?: string;
+          },
           size: number,
         ) =>
           AppointmentService.getPatientAppointmentsPage(
@@ -419,10 +429,14 @@ export function patientTools(ctx: AgentContext): DynamicStructuredTool[] {
             upcoming: upcoming ?? false,
             doctorId: doctorId ?? undefined,
             date: date ?? undefined,
+            dateFrom: dateFrom ?? undefined,
+            dateTo: dateTo ?? undefined,
+            branchId: branchId ?? undefined,
+            serviceId: serviceId ?? undefined,
           },
           20,
         );
-        const filtered = !!(upcoming || doctorId || status || date);
+        const filtered = !!(upcoming || doctorId || status || date || dateFrom || dateTo || branchId || serviceId);
         if (shouldAskForFilter(filtered, input, appts.total)) {
           // Size-1 pages: only their totals are read.
           const [next, done, cancelled] = await Promise.all([

@@ -226,7 +226,10 @@ export async function getPatientAppointmentsPage(
   patientId: string,
   clinicId: string,
   status: AppointmentStatus | undefined,
-  filters: Pick<AppointmentFilters, "doctorId" | "date" | "upcoming">,
+  filters: Pick<
+    AppointmentFilters,
+    "doctorId" | "date" | "dateFrom" | "dateTo" | "branchId" | "serviceId" | "upcoming"
+  >,
   req: PageRequest
 ): Promise<Paginated<PatientAppointment>> {
   const where = appointmentWhere(clinicId, { ...filters, patientId, status });
@@ -321,6 +324,11 @@ export interface AppointmentFilters {
   patientQuery?: string;
   /** "YYYY-MM-DD": the visit day — slot date, or booking date for queue bookings. */
   date?: string;
+  /** "YYYY-MM-DD" inclusive visit-day range (either end optional). */
+  dateFrom?: string;
+  dateTo?: string;
+  /** Only appointments that include this service. */
+  serviceId?: string;
   /** Only open (pending/confirmed) appointments that haven't happened yet. */
   upcoming?: boolean;
   /** Branch scope of the acting staff member (null/undefined = every branch).
@@ -336,11 +344,16 @@ function filterWhere(f: Omit<AppointmentFilters, "doctorId">): Prisma.Appointmen
   const day = f.date && /^\d{4}-\d{2}-\d{2}$/.test(f.date) ? new Date(f.date) : null;
   const status = f.status && f.status in AppointmentStatus ? f.status : undefined;
   const patient = personSearch(f.patientQuery);
+  const ymd = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(v) : undefined);
+  const from = ymd(f.dateFrom);
+  const to = ymd(f.dateTo);
+  const range = from || to ? { ...(from && { gte: from }), ...(to && { lte: to }) } : null;
   // Both the day and "upcoming" are OR conditions, so they're ANDed rather than
   // spread — spreading would let one overwrite the other's OR.
   const and: Prisma.AppointmentWhereInput[] = [
     // The visit day: the slot's date, or the booking date for queue bookings.
     ...(day ? [{ OR: [{ slot: { date: day } }, { bookingDate: day }] }] : []),
+    ...(range ? [{ OR: [{ slot: { date: range } }, { bookingDate: range }] }] : []),
     ...(f.upcoming ? [upcomingAppointmentWhere()] : []),
   ];
   return {
@@ -348,6 +361,8 @@ function filterWhere(f: Omit<AppointmentFilters, "doctorId">): Prisma.Appointmen
     ...(f.patientId && UUID_RE.test(f.patientId) && { patientId: f.patientId }),
     ...(f.branchId && UUID_RE.test(f.branchId) && { branchId: f.branchId }),
     ...(patient && { patient }),
+    ...(f.serviceId &&
+      UUID_RE.test(f.serviceId) && { items: { some: { serviceId: f.serviceId } } }),
     ...(and.length > 0 && { AND: and }),
   };
 }

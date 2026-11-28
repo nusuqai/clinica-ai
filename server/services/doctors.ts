@@ -431,6 +431,9 @@ export interface DoctorFilters {
   /** "active" | "inactive"; anything else = both. */
   status?: string;
   acceptsChildren?: boolean;
+  /** Only practitioners who provide this service. */
+  serviceId?: string;
+  sex?: "MALE" | "FEMALE";
   /** Branch scope of the acting staff member (null/undefined = every branch):
    *  only doctors who work at one of those branches. Set server-side. */
   branchScope?: BranchScope;
@@ -450,6 +453,9 @@ function doctorWhere(clinicId: string, f: DoctorFilters): Prisma.DoctorWhereInpu
       specialty: { name: { contains: specialtyName, mode: "insensitive" as const } },
     }),
     ...(typeof f.acceptsChildren === "boolean" && { acceptsChildren: f.acceptsChildren }),
+    ...(f.serviceId &&
+      UUID_RE.test(f.serviceId) && { services: { some: { serviceId: f.serviceId } } }),
+    ...((f.sex === "MALE" || f.sex === "FEMALE") && { sex: f.sex }),
     // The picked branch and the staff scope are separate conditions on the same
     // relation, so they are ANDed — the picker can only narrow the scope.
     AND: [
