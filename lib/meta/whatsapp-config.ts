@@ -125,7 +125,9 @@ export async function recordOfficialPhone(configId: string, phone: string): Prom
   const digits = phone.replace(/\D/g, "");
   if (!digits) return;
   await prisma.whatsappConfig.updateMany({
-    where: { id: configId, provider: WhatsappProvider.META_CLOUD, NOT: { phone: digits } },
+    // No "phone differs" filter here: SQL `NOT (phone = x)` is never true for a
+    // NULL phone, which is exactly the row this exists to fill.
+    where: { id: configId, provider: WhatsappProvider.META_CLOUD },
     data: { phone: digits },
   });
 }
