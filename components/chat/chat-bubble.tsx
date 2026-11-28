@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { MessageCircle, X, Send, Headset, Mic, Square, Trash2 } from "lucide-react";
 import ChatMessageView from "./chat-message";
 import { Button } from "@/components/ui/button";
@@ -58,6 +58,36 @@ function replyToFrom(m: WebChatMessage): ChatMessage["replyTo"] {
   return m.replyTo
     ? { id: m.replyTo.id, role: roleOf(m.replyTo.senderType), snippet: m.replyTo.snippet }
     : undefined;
+}
+
+/** A gap this long between two messages starts a new visit — shown as a date
+ *  divider (matches the default session window). */
+const DIVIDER_GAP_MS = 30 * 60_000;
+
+/** "اليوم · ١٠:٣٠" / "أمس · …" / "٥ نوفمبر · …" (year only when not this year). */
+function dividerLabel(iso: string): string {
+  const d = new Date(iso);
+  const now = new Date();
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  const time = d.toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" });
+  if (d.toDateString() === now.toDateString()) return `اليوم · ${time}`;
+  if (d.toDateString() === yesterday.toDateString()) return `أمس · ${time}`;
+  const date = d.toLocaleDateString("ar-EG", {
+    day: "numeric",
+    month: "long",
+    ...(d.getFullYear() !== now.getFullYear() && { year: "numeric" }),
+  });
+  return `${date} · ${time}`;
+}
+
+/** Whether message i opens a new visit (first message, or after a long gap). */
+function startsVisit(messages: ChatMessage[], i: number): boolean {
+  const at = messages[i].createdAt;
+  if (!at) return false;
+  if (i === 0) return true;
+  const prev = messages[i - 1].createdAt;
+  return !!prev && new Date(at).getTime() - new Date(prev).getTime() > DIVIDER_GAP_MS;
 }
 
 // A guest's conversation isn't tied to an account, so its id is the browser's
@@ -142,7 +172,7 @@ export default function ChatBubble({
     });
   }, [guest, loadMemberChat]);
 
-  // Load the active session's history the first time the panel is opened.
+  // Load the recent history (across sessions) the first time the panel is opened.
   useEffect(() => {
     if (!open || loaded) return;
     setLoaded(true);
@@ -155,6 +185,7 @@ export default function ChatBubble({
             id: m.id,
             role: roleOf(m.senderType),
             content: m.content,
+            createdAt: m.createdAt,
             toolCalls: (m.metadata?.toolCalls as ClientToolCall[] | undefined) ?? undefined,
             replyTo: replyToFrom(m),
           }))
@@ -170,6 +201,7 @@ export default function ChatBubble({
           id: m.id,
           role: roleOf(m.senderType),
           content: m.content,
+          createdAt: m.createdAt,
           replyTo: replyToFrom(m),
           toolCalls: (m.metadata?.toolCalls as ClientToolCall[] | undefined) ?? undefined,
           // Replay a stored voice note after reload via the owner-scoped
@@ -204,6 +236,7 @@ export default function ChatBubble({
             id: m.id,
             role: "admin" as const,
             content: m.content,
+            createdAt: m.createdAt,
             media: mediaFrom(m.id, m.metadata),
             replyTo: replyToFrom(m),
           }));
@@ -237,11 +270,12 @@ export default function ChatBubble({
     const agentId = nextId();
     setMessages((prev) => [
       ...prev,
-      { id: nextId(), role: "user", content: text },
+      { id: nextId(), role: "user", content: text, createdAt: new Date().toISOString() },
       {
         id: agentId,
         role: "agent",
         content: "",
+        createdAt: new Date().toISOString(),
         streaming: true,
         toolCalls: [],
       },
@@ -320,8 +354,15 @@ export default function ChatBubble({
     const audioUrl = URL.createObjectURL(blob);
     setMessages((prev) => [
       ...prev,
-      { id: userMsgId, role: "user", content: "", audioUrl },
-      { id: agentId, role: "agent", content: "", streaming: true, toolCalls: [] },
+      { id: userMsgId, role: "user", content: "", audioUrl, createdAt: new Date().toISOString() },
+      {
+        id: agentId,
+        role: "agent",
+        content: "",
+        createdAt: new Date().toISOString(),
+        streaming: true,
+        toolCalls: [],
+      },
     ]);
 
     try {
@@ -416,8 +457,17 @@ export default function ChatBubble({
                 <p className="font-sans text-xs">{v.empty}</p>
               </div>
             )}
-            {messages.map((m) => (
-              <ChatMessageView key={m.id} message={m} />
+            {messages.map((m, i) => (
+              <Fragment key={m.id}>
+                {startsVisit(messages, i) && (
+                  <div className="flex justify-center py-1">
+                    <span className="rounded-full bg-muted px-3 py-1 font-sans text-[11px] text-muted-foreground">
+                      {dividerLabel(m.createdAt!)}
+                    </span>
+                  </div>
+                )}
+                <ChatMessageView message={m} />
+              </Fragment>
             ))}
             <div ref={bottomRef} />
           </div>

@@ -54,8 +54,8 @@ const QUOTE_AUTHOR: Record<ChatMessage["role"], string> = {
   admin: "أحد الموظفين",
 };
 
-/** Scrolls to the quoted message and flashes it. The widget only loads the live
- *  session, so an older quote has nothing to jump to — the preview still reads. */
+/** Scrolls to the quoted message and flashes it. The widget loads only the recent
+ *  history, so an older quote may have nothing to jump to — the preview still reads. */
 function jumpTo(id: string) {
   const el = document.getElementById(`chat-msg-${id}`);
   if (!el) return;

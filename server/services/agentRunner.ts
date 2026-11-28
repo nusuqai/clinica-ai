@@ -29,6 +29,7 @@ import type {
 } from "@/agent/types";
 import { showTypingIndicator } from "./whatsappTyping";
 import { runAgentToText, DEFAULT_MODEL, type AgentContext, type PriorMessage } from "@/agent";
+import { loadAgentMemory } from "@/server/services/agentMemory";
 import type { ToolCallRecord } from "@/agent/types";
 import {
   resolveActiveSession,
@@ -115,7 +116,13 @@ function quotePreamble(replyTo: SessionMessage["replyTo"]): string {
 }
 
 function toPrior(messages: SessionMessage[]): PriorMessage[] {
-  return messages.map((m) => {
+  // Only the latest tool-calling turn is replayed in full — the patient's next
+  // message usually answers it. Older tool results go compact (agent/history).
+  let lastToolTurn = -1;
+  messages.forEach((m, i) => {
+    if (m.metadata?.toolCalls?.length) lastToolTurn = i;
+  });
+  return messages.map((m, i) => {
     // An image the agent was allowed to read was described once and the text
     // stored on the message; inject it here so the agent "sees" the image on the
     // arrival turn AND reuses the same description on every later turn — the image
@@ -129,6 +136,7 @@ function toPrior(messages: SessionMessage[]): PriorMessage[] {
       senderType: m.senderType,
       content,
       toolCalls: m.metadata?.toolCalls,
+      compactTools: i !== lastToolTurn,
     };
   });
 }
@@ -435,9 +443,14 @@ export async function generateAgentReply(ctx: AgentContext): Promise<AgentReply>
     await ensureOpenEscalation(clinicId, conversationId, sessionId, capReached);
     return { kind: "skipped", reason: capReached };
   }
-  const prior = await getSessionMessages(sessionId);
+  // Conversation memory (#29): summaries + profile + live snapshot in the system
+  // prompt, then the conversation's recent history across sessions.
+  const memory = await loadAgentMemory(ctx);
   // Throws on agent failure → caller decides (web surfaces an error; push retries).
-  const { text, toolCalls, usage } = await runAgentToText({ ...ctx, agent }, toPrior(prior));
+  const { text, toolCalls, usage } = await runAgentToText(
+    { ...ctx, agent, memory: memory.block },
+    toPrior(memory.history)
+  );
   return {
     aiAgentId: agent.id,
     usageKind: AiUsageKind.REPLY,

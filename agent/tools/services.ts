@@ -9,7 +9,10 @@ import { SERVICE_KIND_LABEL, durationText, servicePriceText, tierRangeLabel } fr
 import { creditLineText } from "@/lib/packages";
 import { practitionerName, doctorSexLabel, doctorTitleLabel } from "@/lib/doctor-title";
 import { formatFee } from "@/lib/currency";
-import { askForFilter, jsonTool, shouldAskForFilter, showAllField } from "./shared";
+import { askForFilter, capIds, idListField, jsonTool, shouldAskForFilter, showAllField } from "./shared";
+import { termsMatcher } from "@/lib/search-text";
+import {
+  MAX_RANGE_DAYS, dayFilterFields, findSchedule, hasDayFilter, hoursEntry, resolveDays } from "./schedule";
 
 // The service catalog for the agent (every caller): what the clinic offers,
 // at what price in which branch, with which live offer, who provides it, and
@@ -151,15 +154,15 @@ export function serviceTools(clinicId: string): DynamicStructuredTool[] {
       {
         name: "search_services",
         description:
-          "ابحث في خدمات العيادة (كشف، جلسات، إجراءات، تحاليل…) بالاسم أو الوصف أو التصنيف، مع سعرها في الفرع والعرض الساري فيه. استخدمها كلما ذكر المستخدم خدمة أو سأل عن سعر أو «عندكم إيه في …». مرّر branchId دائماً: الأسعار والعروض والخدمات المتاحة تختلف من فرع لآخر. إن لم تعرف الفرع فاستدعها بدونه وستعيد needsBranch=true مع الفروع كخيارات — اسأل المريض عن فرعه ثم أعد الطلب. عند طلب عام بلا بحث تُعيد التصنيفات كخيارات.",
+          "ابحث في خدمات العيادة (كشف، جلسات، إجراءات، تحاليل…) مع سعرها في الفرع والعرض الساري فيه. ضع كل الكلمات في queries في استدعاء واحد: عدة خدمات معاً («كشف وتقشير وليزر» ← [\"كشف\",\"تقشير\",\"ليزر\"]) ومعها مقابلها الإنجليزي لأن أسماء الخدمات قد تكون بالإنجليزية (مثل [\"ليزر\",\"Laser\"]، [\"شعر\",\"Hair\"]) — لا تعد البحث كلمةً كلمة. صفِّ أيضاً بالتصنيفات، أو بطبيب (doctorId: ما يقدّمه)، أو onlyWithOffer=true لسؤال «العروض». مرّر branchId دائماً: الأسعار والعروض والخدمات تختلف من فرع لآخر؛ بدونه تعود needsBranch=true مع الفروع كخيارات. عند طلب عام بلا بحث تُعيد التصنيفات كخيارات.",
         schema: z.object({
-          query: z
-            .string()
+          queries: z
+            .array(z.string())
             .nullable()
-            .describe(
-              "اسم الخدمة أو جزء منه أو اسم التصنيف (اختياري). قد تكون أسماء الخدمات والتصنيفات بالإنجليزية (مثل Laser، Botox، Filler، Half Legs)؛ إن لم تجد نتيجة بالكلمة العربية فأعد البحث بمقابلها الإنجليزي"
-            ),
-          categoryId: z.string().nullable().describe("معرّف التصنيف (اختياري)"),
+            .describe("كلمة بحث أو أكثر (أسماء خدمات أو تصنيفات، بالعربي والإنجليزي)"),
+          categoryIds: idListField.describe("تصنيف أو أكثر (اختياري)"),
+          doctorId: z.string().nullable().describe("فقط الخدمات التي يقدّمها هذا الطبيب (اختياري)"),
+          onlyWithOffer: z.boolean().nullable().describe("true للخدمات التي عليها عرض ساري فقط"),
           branchId: z.string().nullable().describe("معرّف الفرع من list_branches (اختياري)"),
           showAll: showAllField,
         }),
@@ -168,12 +171,16 @@ export function serviceTools(clinicId: string): DynamicStructuredTool[] {
         const branch = await resolveBranch(input.branchId);
         if ("ask" in branch) return branch.ask;
         if ("error" in branch) return branch;
-        const services = await Catalog.listPublicServices(clinicId, {
-          query: input.query,
-          categoryId: input.categoryId,
+        const queries = capIds(input.queries, 12);
+        const categoryIds = capIds(input.categoryIds, 10);
+        let services = await Catalog.listPublicServices(clinicId, {
+          queries,
+          categoryIds,
+          doctorId: input.doctorId,
           branchId: branch.branchId,
         });
-        const filtered = !!(input.query?.trim() || input.categoryId);
+        if (input.onlyWithOffer) services = services.filter((s) => !!s.offer);
+        const filtered = !!(queries.length || categoryIds.length || input.doctorId || input.onlyWithOffer);
         if (shouldAskForFilter(filtered, input, services.length) && services.length > 12) {
           const categories = await listCategories(clinicId);
           return askForFilter(
@@ -183,21 +190,37 @@ export function serviceTools(clinicId: string): DynamicStructuredTool[] {
               .filter((c) => c.isActive && services.some((s) => s.categoryId === c.id))
               .map((c) => ({
                 label: c.name,
-                args: { categoryId: c.id, branchId: branch.branchId },
+                args: { categoryIds: [c.id], branchId: branch.branchId },
                 count: services.filter((s) => s.categoryId === c.id).length,
               }))
           );
         }
         const packages = await Packages.listPackages(clinicId, null);
+        // Which words found nothing, so the agent doesn't keep retrying synonyms.
+        const noMatchFor =
+          queries.length > 1
+            ? queries.filter(
+                (q) =>
+                  !services.some((x) => termsMatcher([q])(`${x.name} ${x.categoryName} ${x.description ?? ""}`)),
+              )
+            : [];
         return {
           branchId: branch.branchId,
           total: services.length,
+          ...(noMatchFor.length && {
+            noMatchFor,
+            noMatchNote:
+              "هذه الكلمات لم تطابق أي خدمة في هذا الفرع. إن جرّبت مقابلها العربي والإنجليزي فأخبر المريض أنها غير متاحة في هذا الفرع (أو اعرض أقرب بديل من النتائج) بدل إعادة البحث.",
+          }),
           services: services.slice(0, SERVICES_LIMIT).map((s) => ({
             ...serviceForAgent(s, { withNotes: false }),
             savingsAvailable: savingsFlag(s, packages, branch.branchId),
           })),
           ...(services.length > SERVICES_LIMIT && {
             note: "النتائج كثيرة — اطلب من المستخدم تحديد الخدمة أو التصنيف.",
+          }),
+          ...(services.length === 0 && {
+            note: "لا نتائج — جرّب كلمات أخرى أو مرادفات بالإنجليزية في queries، أو تصفّح التصنيفات بدون queries.",
           }),
         };
       }
@@ -206,26 +229,37 @@ export function serviceTools(clinicId: string): DynamicStructuredTool[] {
       {
         name: "get_service",
         description:
-          "تفاصيل خدمة واحدة: السعر في كل فرع، شرائح الأسعار، العرض الساري، المدة، تعليمات قبل/بعد الزيارة، وملاحظات داخلية من العيادة لك (agentNotes: اتبعها ولا تقتبسها للمريض).",
+          "تفاصيل خدمة أو أكثر (حتى ١٠ في استدعاء واحد — لا تستدعها مرة لكل خدمة): السعر في كل فرع، شرائح الأسعار، العرض الساري، المدة، تعليمات قبل/بعد الزيارة، وملاحظات داخلية من العيادة لك (agentNotes: اتبعها ولا تقتبسها للمريض).",
         schema: z.object({
-          serviceId: z.string(),
+          serviceIds: z.array(z.string()).describe("خدمة أو أكثر من search_services"),
           branchId: z
             .string()
             .nullable()
             .describe("الفرع: السعر والعرض يختلفان من فرع لآخر (بدونه تُعاد الفروع لتسأل المريض)"),
         }),
       },
-      async ({ serviceId, branchId: given }) => {
-        const branch = await resolveBranch(given);
+      async ({ serviceIds: given, branchId: givenBranch }) => {
+        const ids = capIds(given, 10);
+        if (!ids.length) return { error: "مرّر serviceIds" };
+        const branch = await resolveBranch(givenBranch);
         if ("ask" in branch) return branch.ask;
         if ("error" in branch) return branch;
         const branchId = branch.branchId;
-        const [s] = await Catalog.listPublicServices(clinicId, { ids: [serviceId], branchId });
-        if (!s) return { error: "الخدمة غير موجودة أو غير متاحة في هذا الفرع" };
-        const packages = await Packages.listPackages(clinicId, null);
-        return {
+        const [rows, packages] = await Promise.all([
+          Catalog.listPublicServices(clinicId, { ids, branchId }),
+          Packages.listPackages(clinicId, null),
+        ]);
+        if (!rows.length) return { error: "الخدمة غير موجودة أو غير متاحة في هذا الفرع" };
+        const out = rows.map((s) => ({
           ...serviceForAgent(s, { withNotes: true }),
           savingsAvailable: savingsFlag(s, packages, branchId),
+        }));
+        if (ids.length === 1) return out[0];
+        const missing = ids.filter((id) => !rows.some((s) => s.id === id));
+        return {
+          branchId,
+          services: out,
+          ...(missing.length && { notAvailableHere: missing }),
         };
       }
     ),
@@ -233,37 +267,128 @@ export function serviceTools(clinicId: string): DynamicStructuredTool[] {
       {
         name: "list_service_providers",
         description:
-          "من يقدّم خدمة معيّنة من الفريق الطبي (أطباء، أخصائيون، فنيون، تمريض) وفي أي فروع، مع السعر الخاص بكل منهم إن اختلف. استخدمها بعد اختيار الخدمة لعرض الخيارات أو اقتراح «أول موعد متاح»، أو للتأكد أن طبيباً بعينه يقدّمها. مرّر branchId لتعرف أيضاً savingsAvailable (هل يوجد عرض أو باقات لهذه الخدمة في الفرع).",
+          "من يقدّم خدمة أو أكثر من الفريق الطبي (أطباء، أخصائيون، فنيون، تمريض) وفي أي فروع، مع السعر الخاص بكل منهم إن اختلف — في استدعاء واحد. لعدة خدمات: mustProvideAll=true (الافتراضي) يعيد فقط من يقدّمها كلها. لسؤال «مين بيعمل الخدمة دي يوم كذا/بكرا/بعد الساعة كذا؟» مرّر date أو days أو timeFrom/timeTo: يُعاد فقط من يعمل في ذلك اليوم/الوقت ومعه ساعات عمله فيه (hours) — لا تحتاج get_doctor_working_hours لكل واحد. مرّر branchId لتعرف أيضاً savingsAvailable.",
         schema: z.object({
-          serviceId: z.string(),
+          serviceIds: z.array(z.string()).describe("خدمة أو أكثر من search_services"),
+          mustProvideAll: z
+            .boolean()
+            .nullable()
+            .describe("لعدة خدمات: true (الافتراضي) من يقدّمها كلها، false من يقدّم أياً منها"),
           branchId: z.string().nullable().describe("فقط من يعمل في هذا الفرع (اختياري)"),
+          sex: z.enum(["MALE", "FEMALE"]).nullable().describe("FEMALE طبيبة / MALE طبيب (اختياري)"),
+          ...dayFilterFields,
         }),
       },
-      async ({ serviceId, branchId }) => {
-        const providers = await Catalog.listServiceProviders(clinicId, serviceId, branchId);
-        if (!providers) return { error: "الخدمة غير موجودة" };
-        let savingsAvailable: ReturnType<typeof savingsFlag>;
+      async (input) => {
+        const ids = capIds(input.serviceIds, 10);
+        if (!ids.length) return { error: "مرّر serviceIds" };
+        let all = input.mustProvideAll !== false;
+        const branchId = input.branchId ?? null;
+        const lists = await Promise.all(ids.map((id) => Catalog.listServiceProviders(clinicId, id, branchId)));
+        if (lists.every((l) => !l)) return { error: "الخدمة غير موجودة" };
+
+        // Merge per practitioner: which of the asked services they provide, and at what price.
+        type Provider = NonNullable<(typeof lists)[number]>[number];
+        interface Merged {
+          p: Provider;
+          services: { serviceId: string; price: string | null; duration: string | null }[];
+          /** Branch id → name, per provided service. */
+          branchSets: Map<string, string>[];
+        }
+        const merged = new Map<string, Merged>();
+        lists.forEach((list, k) => {
+          for (const p of list ?? []) {
+            const m = merged.get(p.doctorId) ?? { p, services: [], branchSets: [] };
+            m.services.push({
+              serviceId: ids[k],
+              // null = the service's own price (search_services / get_service).
+              price: p.priceOverride != null ? formatFee(p.priceOverride) : null,
+              duration: durationText(p.durationMin),
+            });
+            m.branchSets.push(new Map(p.branches.map((b) => [b.id, b.name])));
+            merged.set(p.doctorId, m);
+          }
+        });
+        // "all": branches where every asked service is offered; "any": where any is.
+        const branchesOf = (m: Merged, requireAll: boolean) => {
+          const out = new Map<string, string>();
+          for (const set of m.branchSets) {
+            for (const [id, name] of set) {
+              if (!requireAll || m.branchSets.every((x) => x.has(id))) out.set(id, name);
+            }
+          }
+          return out;
+        };
+        const eligible = (requireAll: boolean) =>
+          [...merged.values()].filter(
+            (m) =>
+              (!requireAll || m.services.length === ids.length) &&
+              branchesOf(m, requireAll).size > 0 &&
+              (!input.sex || m.p.sex === input.sex),
+          );
+        let providers = eligible(all);
+        // Several alternatives passed (e.g. every laser area) and no one does
+        // them all: unless "all" was asked explicitly, answer "any" instead of
+        // making the agent call again.
+        let fellBackToAny = false;
+        if (all && !providers.length && ids.length > 1 && input.mustProvideAll == null) {
+          all = false;
+          fellBackToAny = true;
+          providers = eligible(false);
+        }
+
+        // Day / hour filter: keep only who works then, with those hours.
+        let hours: Map<string, ReturnType<typeof hoursEntry>[]> | null = null;
+        let truncated = false;
+        if (hasDayFilter(input) && providers.length) {
+          const days = resolveDays(input);
+          if ("error" in days) return days;
+          truncated = days.truncated;
+          const rows = await findSchedule({
+            clinicId,
+            doctorIds: providers.map((m) => m.p.doctorId),
+            serviceIds: ids,
+            serviceMatch: all ? "all" : "any",
+            branchId,
+            days,
+          });
+          hours = new Map();
+          for (const r of rows) hours.set(r.doctorId, [...(hours.get(r.doctorId) ?? []), hoursEntry(r, days)]);
+          providers = providers.filter((m) => hours!.has(m.p.doctorId));
+        }
+
+        let savingsAvailable: Record<string, ReturnType<typeof savingsFlag>> | undefined;
         if (branchId) {
-          const [[service], packages] = await Promise.all([
-            Catalog.listPublicServices(clinicId, { ids: [serviceId], branchId }),
+          const [services, packages] = await Promise.all([
+            Catalog.listPublicServices(clinicId, { ids, branchId }),
             Packages.listPackages(clinicId, null),
           ]);
-          if (service) savingsAvailable = savingsFlag(service, packages, branchId);
+          savingsAvailable = Object.fromEntries(services.map((s) => [s.id, savingsFlag(s, packages, branchId)]));
         }
+        const one = ids.length === 1;
         return {
-          serviceId,
-          savingsAvailable,
-          providers: providers.map((p) => ({
+          ...(one ? { serviceId: ids[0] } : { serviceIds: ids }),
+          ...(fellBackToAny && {
+            matched: "any",
+            note: "لا يوجد من يقدّم كل هذه الخدمات معاً — هذه قائمة من يقدّم أياً منها (services لكل واحد).",
+          }),
+          savingsAvailable: one ? savingsAvailable?.[ids[0]] : savingsAvailable,
+          ...(truncated && { note: `تم الاقتصار على أول ${MAX_RANGE_DAYS} يوماً` }),
+          providers: providers.map((m) => ({ ...m, branches: branchesOf(m, all) })).map(({ p, services, branches }) => ({
             doctorId: p.doctorId,
             name: practitionerName(p.fullName, p.title),
             title: doctorTitleLabel(p.title, p.sex),
             sex: doctorSexLabel(p.sex),
             specialty: p.specialty,
-            // null = the service's own price (search_services / get_service).
-            price: p.priceOverride != null ? formatFee(p.priceOverride) : null,
-            duration: durationText(p.durationMin),
-            branches: p.branches.map((b) => ({ branchId: b.id, branch: b.name })),
+            ...(one
+              ? { price: services[0].price, duration: services[0].duration }
+              : { services }),
+            branches: [...branches].map(([id, name]) => ({ branchId: id, branch: name })),
+            ...(hours && { hours: hours.get(p.doctorId) }),
           })),
+          ...(hours && providers.length === 0 && {
+            note: "لا يوجد من يقدّم الخدمة في هذا اليوم/الوقت — جرّب يوماً آخر أو أزل مرشح الوقت.",
+          }),
         };
       }
     ),
@@ -271,49 +396,62 @@ export function serviceTools(clinicId: string): DynamicStructuredTool[] {
       {
         name: "get_service_savings",
         description:
-          "تفاصيل العرض الساري والباقات المعروضة للبيع التي تشمل خدمة معيّنة في فرع: الاسم والسعر والسعر بعد العرض والصلاحية والشروط. استدعها فقط عندما يريد المريض معرفة العروض أو الباقات لخدمة اختارها (أي خدمة لديها savingsAvailable).",
+          "تفاصيل العرض الساري والباقات المعروضة للبيع التي تشمل خدمة أو أكثر في فرع: الاسم والسعر والسعر بعد العرض والصلاحية والشروط. استدعها فقط عندما يريد المريض معرفة العروض أو الباقات لخدمات اختارها (لها savingsAvailable) — كلها في استدعاء واحد.",
         schema: z.object({
-          serviceId: z.string(),
+          serviceIds: z.array(z.string()).describe("خدمة أو أكثر"),
           branchId: z.string().nullable().describe("الفرع: العروض والباقات تختلف من فرع لآخر"),
         }),
       },
-      async ({ serviceId, branchId: given }) => {
-        const branch = await resolveBranch(given);
+      async ({ serviceIds: given, branchId: givenBranch }) => {
+        const ids = capIds(given, 10);
+        if (!ids.length) return { error: "مرّر serviceIds" };
+        const branch = await resolveBranch(givenBranch);
         if ("ask" in branch) return branch.ask;
         if ("error" in branch) return branch;
         const branchId = branch.branchId;
-        const [[service], packages] = await Promise.all([
-          Catalog.listPublicServices(clinicId, { ids: [serviceId], branchId }),
+        const [services, packages] = await Promise.all([
+          Catalog.listPublicServices(clinicId, { ids, branchId }),
           Packages.listPackages(clinicId, null),
         ]);
-        if (!service) return { error: "الخدمة غير موجودة أو غير متاحة في هذا الفرع" };
+        if (!services.length) return { error: "الخدمة غير موجودة أو غير متاحة في هذا الفرع" };
+        // A package covering several of the asked services is quoted once.
+        const quoted = new Map<string, unknown>();
+        const quote = async (p: Packages.PackageView) => {
+          if (!quoted.has(p.id)) {
+            const q = await Packages.quotePackage(clinicId, p.id, branchId);
+            quoted.set(p.id, {
+              packageId: p.id,
+              name: p.name,
+              price: formatFee(q.ok ? q.data.basePrice : p.price),
+              offer:
+                q.ok && q.data.offerLabel
+                  ? {
+                      label: q.data.offerLabel,
+                      priceAfterOffer: formatFee(q.data.price),
+                      bonusUnits: q.data.bonusUnits || undefined,
+                    }
+                  : null,
+              validityDays: p.validityDays,
+              description: p.description,
+              terms: p.terms,
+              agentNotes: p.agentNotes,
+            });
+            return quoted.get(p.id);
+          }
+          return { packageId: p.id, seeAbove: true };
+        };
         const out = [];
-        for (const p of packagesCovering(packages, service, branchId)) {
-          const quote = await Packages.quotePackage(clinicId, p.id, branchId);
+        for (const service of services) {
+          const pkgs = [];
+          for (const p of packagesCovering(packages, service, branchId)) pkgs.push(await quote(p));
           out.push({
-            packageId: p.id,
-            name: p.name,
-            price: formatFee(quote.ok ? quote.data.basePrice : p.price),
-            offer:
-              quote.ok && quote.data.offerLabel
-                ? {
-                    label: quote.data.offerLabel,
-                    priceAfterOffer: formatFee(quote.data.price),
-                    bonusUnits: quote.data.bonusUnits || undefined,
-                  }
-                : null,
-            validityDays: p.validityDays,
-            description: p.description,
-            terms: p.terms,
-            agentNotes: p.agentNotes,
+            serviceId: service.id,
+            service: service.name,
+            serviceOffer: serviceForAgent(service, { withNotes: false }).offer,
+            packages: pkgs,
           });
         }
-        return {
-          service: service.name,
-          branchId,
-          serviceOffer: serviceForAgent(service, { withNotes: false }).offer,
-          packages: out,
-        };
+        return out.length === 1 ? { branchId, ...out[0] } : { branchId, services: out };
       }
     ),
     jsonTool(

@@ -48,9 +48,12 @@ export function staffReadTools(ctx: StaffToolContext): DynamicStructuredTool[] {
         {
           name: "list_clinic_appointments",
           description:
-            "اعرض مواعيد العيادة (ضمن فروع المستخدم) مع إمكانية التصفية بيوم محدد أو طبيب أو فرع أو حالة أو اسم/هاتف المريض، أو المواعيد القادمة فقط. يعيد total للعدّ المباشر.",
+            "اعرض مواعيد العيادة (ضمن فروع المستخدم) مع التصفية بيوم (date) أو فترة (dateFrom/dateTo مثل «الأسبوع ده») أو طبيب أو فرع أو خدمة أو حالة أو اسم/هاتف المريض، أو القادمة فقط — اجمع المرشحات في استدعاء واحد ولا تستدعها لكل يوم على حدة. يعيد total للعدّ المباشر.",
           schema: z.object({
             date: dateField.nullable().describe("يوم الزيارة YYYY-MM-DD"),
+            dateFrom: dateField.nullable().describe("من يوم (ضمناً)"),
+            dateTo: dateField.nullable().describe("إلى يوم (ضمناً)"),
+            serviceId: z.string().nullable().describe("مواعيد تشمل هذه الخدمة"),
             upcoming: z.boolean().nullable().describe("المواعيد القادمة المفتوحة فقط"),
             status: statusField,
             doctorId: z.string().nullable(),
@@ -64,6 +67,9 @@ export function staffReadTools(ctx: StaffToolContext): DynamicStructuredTool[] {
             clinicId,
             {
               date: input.date ?? undefined,
+              dateFrom: input.dateFrom ?? undefined,
+              dateTo: input.dateTo ?? undefined,
+              serviceId: input.serviceId ?? undefined,
               upcoming: input.upcoming ?? undefined,
               status: input.status ?? undefined,
               doctorId: input.doctorId ?? undefined,
@@ -86,43 +92,65 @@ export function staffReadTools(ctx: StaffToolContext): DynamicStructuredTool[] {
         {
           name: "appointments_day_summary",
           description:
-            "ملخص مواعيد يوم محدد: العدد حسب الحالة وحسب الطبيب (ضمن فروع المستخدم). استخدمه لأسئلة مثل «كم موعد عندنا بكرة؟».",
+            "ملخص المواعيد ليوم (date) أو لفترة (dateFrom/dateTo حتى ٣١ يوماً): العدد حسب الحالة وحسب الطبيب، ومع الفترة حسب اليوم أيضاً (ضمن فروع المستخدم). لأسئلة مثل «كم موعد عندنا بكرة؟» أو «كام موعد الأسبوع ده لكل دكتور؟» — استدعاء واحد للفترة كلها.",
           schema: z.object({
-            date: dateField,
+            date: dateField.nullable().describe("يوم واحد YYYY-MM-DD"),
+            dateFrom: dateField.nullable().describe("بداية الفترة"),
+            dateTo: dateField.nullable().describe("نهاية الفترة"),
             branchId: z.string().nullable(),
             doctorId: z.string().nullable(),
           }),
         },
-        async ({ date, branchId, doctorId }) => {
-          const day = new Date(date);
+        async ({ date, dateFrom, dateTo, branchId, doctorId }) => {
+          const from = date ?? dateFrom;
+          const to = date ?? dateTo ?? dateFrom;
+          if (!from || !to) return { error: "حدّد اليوم (date) أو الفترة (dateFrom/dateTo)" };
+          if (to < from) return { error: "dateTo قبل dateFrom" };
+          const spanDays = (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
+          if (spanDays > 31) return { error: "الفترة أطول من ٣١ يوماً — قسّمها أو استخدم export_patient_data" };
+          const range = { gte: new Date(from), lte: new Date(to) };
           const where: Prisma.AppointmentWhereInput = {
             clinicId,
-            OR: [{ slot: { date: day } }, { bookingDate: day }],
+            OR: [{ slot: { date: range } }, { bookingDate: range }],
             ...(doctorId ? { doctorId } : {}),
             AND: [branchIdFilter(scope), ...(branchId ? [{ branchId }] : [])],
           };
-          const [byStatus, byDoctor] = await Promise.all([
-            prisma.appointment.groupBy({ by: ["status"], where, _count: { _all: true } }),
-            prisma.appointment.groupBy({ by: ["doctorId"], where, _count: { _all: true } }),
-          ]);
+          const rows = await prisma.appointment.findMany({
+            where,
+            select: { status: true, doctorId: true, bookingDate: true, slot: { select: { date: true } } },
+          });
+          const count = <K extends string>(key: (r: (typeof rows)[number]) => K) => {
+            const m = new Map<K, number>();
+            for (const r of rows) m.set(key(r), (m.get(key(r)) ?? 0) + 1);
+            return m;
+          };
+          const byStatus = count((r) => r.status);
+          const byDoctor = count((r) => r.doctorId);
           const doctors = await prisma.doctor.findMany({
-            where: { id: { in: byDoctor.map((d) => d.doctorId) } },
+            where: { id: { in: [...byDoctor.keys()] } },
             select: { id: true, fullName: true },
           });
           const names = new Map(doctors.map((d) => [d.id, d.fullName]));
+          const byDay =
+            from === to
+              ? null
+              : [...count((r) => (r.slot?.date ?? r.bookingDate ?? new Date(0)).toISOString().slice(0, 10))]
+                  .sort(([a], [b]) => a.localeCompare(b))
+                  .map(([day, n]) => ({ date: day, count: n }));
           return {
-            date,
-            total: byStatus.reduce((n, r) => n + r._count._all, 0),
-            byStatus: byStatus.map((r) => ({
-              status: r.status,
-              label: statusLabel(r.status),
-              count: r._count._all,
+            ...(from === to ? { date: from } : { dateFrom: from, dateTo: to }),
+            total: rows.length,
+            byStatus: [...byStatus].map(([status, n]) => ({
+              status,
+              label: statusLabel(status),
+              count: n,
             })),
-            byDoctor: byDoctor.map((r) => ({
-              doctorId: r.doctorId,
-              doctor: names.get(r.doctorId) ?? "",
-              count: r._count._all,
+            byDoctor: [...byDoctor].map(([id, n]) => ({
+              doctorId: id,
+              doctor: names.get(id) ?? "",
+              count: n,
             })),
+            ...(byDay && { byDay }),
           };
         }
       ),
@@ -148,19 +176,30 @@ export function staffReadTools(ctx: StaffToolContext): DynamicStructuredTool[] {
       jsonTool(
         {
           name: "search_patients",
-          description: "ابحث عن مرضى العيادة بالاسم أو رقم الهاتف. يعيد المعرّف (patientId) والاسم والهاتف.",
-          schema: z.object({ query: z.string() }),
+          description:
+            "ابحث عن مرضى العيادة بالاسم أو رقم الهاتف. مرّر كل الصيغ في queries في استدعاء واحد (مثل الاسم بالعربي والإنجليزي، أو الاسم والرقم). يعيد المعرّف (patientId) والاسم والهاتف.",
+          schema: z.object({
+            queries: z.array(z.string()).describe("اسم أو رقم أو أكثر (حتى ٥)"),
+          }),
         },
-        async ({ query }) => {
-          if (!query.trim()) return { error: "اكتب اسماً أو رقماً للبحث" };
-          const res = await UserService.listUsers(
-            clinicId,
-            { query, role: Role.PATIENT },
-            pageRequest(1, 10)
+        async ({ queries }) => {
+          const terms = [...new Set(queries.map((q) => q.trim()).filter(Boolean))].slice(0, 5);
+          if (!terms.length) return { error: "اكتب اسماً أو رقماً للبحث" };
+          const pages = await Promise.all(
+            terms.map((query) => UserService.listUsers(clinicId, { query, role: Role.PATIENT }, pageRequest(1, 10)))
           );
+          const seen = new Map<string, { patientId: string; name: string; phone: string | null }>();
+          for (const page of pages) {
+            for (const u of page.items) {
+              if (!seen.has(u.id)) seen.set(u.id, { patientId: u.id, name: u.fullName, phone: u.phone });
+            }
+          }
           return {
-            total: res.total,
-            patients: res.items.map((u) => ({ patientId: u.id, name: u.fullName, phone: u.phone })),
+            total: seen.size,
+            patients: [...seen.values()].slice(0, 15),
+            ...(terms.length > 1 && {
+              noMatchFor: terms.filter((_, k) => pages[k].total === 0),
+            }),
           };
         }
       )

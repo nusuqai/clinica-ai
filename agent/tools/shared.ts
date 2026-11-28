@@ -83,3 +83,24 @@ export function pageInfo(p: { total: number; page: number; hasMore: boolean }) {
 export const money = (v: unknown) => (v == null ? null : Number(v));
 export const timeStr = (d: Date) => formatSlotTime(d);
 export const dateStr = (d: Date) => new Date(d).toISOString().slice(0, 10);
+
+/** An optional "YYYY-MM-DD" argument. */
+export const ymdField = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "يجب أن يكون التاريخ بصيغة YYYY-MM-DD")
+  .nullable();
+
+/** An optional "HH:MM" (24h) argument. */
+export const hhmmField = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "يجب أن يكون الوقت بصيغة HH:MM (24 ساعة)")
+  .nullable();
+
+/** An optional list of ids. Callers cap it themselves (`capIds`): array-length
+ *  constraints aren't reliably honoured in tool schemas. */
+export const idListField = z.array(z.string()).nullable();
+
+/** Distinct non-empty ids, at most `max`. */
+export function capIds(ids: readonly (string | null | undefined)[] | null | undefined, max: number): string[] {
+  return [...new Set((ids ?? []).filter((x): x is string => !!x && !!x.trim()))].slice(0, max);
+}

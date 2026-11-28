@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import {
   getOrCreateWebConversation,
+  getConversationMessages,
   getSessionMessages,
   type SessionMessage,
 } from "@/server/services/agentSession";
@@ -42,15 +43,22 @@ function toWebChatMessage(m: SessionMessage): WebChatMessage {
   };
 }
 
+/**
+ * How many recent messages the patient/guest widget shows, across sessions. The
+ * agent remembers the whole conversation (#29), so the screen shows its recent
+ * history too — not just the live session, which read as "empty chat, yet the
+ * assistant knows what I said".
+ */
+const HISTORY_LIMIT = 50;
+
 export interface WebChatState {
   conversationId: string;
   messages: WebChatMessage[];
 }
 
 /**
- * Loads the caller's WEB conversation id (for realtime) and the messages of the
- * currently-active session (empty if the last session has expired — a new one
- * begins on the next message).
+ * Loads the caller's WEB conversation id (for realtime) and its recent messages
+ * across sessions (HISTORY_LIMIT).
  */
 export async function getWebChatMessages(): Promise<WebChatState | null> {
   const supabase = await createClient();
@@ -67,14 +75,7 @@ export async function getWebChatMessages(): Promise<WebChatState | null> {
   if (!membership) return null;
 
   const conversationId = await getOrCreateWebConversation(user.id, membership.clinicId);
-
-  const activeSession = await prisma.chatSession.findFirst({
-    where: { conversationId, expiresAt: { gt: new Date() } },
-    orderBy: { startedAt: "desc" },
-    select: { id: true },
-  });
-
-  const messages = activeSession ? await getSessionMessages(activeSession.id) : [];
+  const messages = await getConversationMessages(conversationId, { take: HISTORY_LIMIT });
 
   return {
     conversationId,
@@ -95,13 +96,7 @@ export async function getGuestChatMessages(conversationId: string): Promise<WebC
   });
   if (!conversation) return null;
 
-  const activeSession = await prisma.chatSession.findFirst({
-    where: { conversationId, expiresAt: { gt: new Date() } },
-    orderBy: { startedAt: "desc" },
-    select: { id: true },
-  });
-
-  const messages = activeSession ? await getSessionMessages(activeSession.id) : [];
+  const messages = await getConversationMessages(conversationId, { take: HISTORY_LIMIT });
 
   return {
     conversationId,
@@ -111,7 +106,8 @@ export async function getGuestChatMessages(conversationId: string): Promise<WebC
 
 /**
  * The team assistant's bubble (#89): the member's own assistant thread in this
- * host's clinic and its active session's messages.
+ * host's clinic and its active session's messages. Live session only — the team
+ * assistant has no cross-session memory, so older turns would mislead.
  */
 export async function getStaffChatMessages(): Promise<WebChatState | null> {
   const ctx = await getClinicContext();

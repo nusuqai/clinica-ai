@@ -222,6 +222,7 @@ const KIND_LABEL: Partial<Record<AiUsageKind, string>> = {
   [AiUsageKind.TRANSCRIPTION]: "تفريغ الرسائل الصوتية",
   [AiUsageKind.TTS]: "الردود الصوتية",
   [AiUsageKind.EXTRACTION]: "قراءة الصور",
+  [AiUsageKind.MEMORY]: "ذاكرة المحادثات",
 };
 
 const REPLY_PART_LABEL = {

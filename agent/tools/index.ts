@@ -20,7 +20,6 @@ import { getStaffTools } from "./staff";
 const SOLO_HIDDEN_TOOLS = new Set([
   "list_doctors",
   "list_specialties",
-  "search_doctors_by_specialty",
 ]);
 
 /**

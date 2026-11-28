@@ -24,9 +24,11 @@ export function doctorReadTools(ctx: StaffToolContext): DynamicStructuredTool[] 
       {
         name: "list_my_appointments",
         description:
-          "مواعيدي كطبيب: ليوم محدد، أو القادمة، أو حسب الحالة أو اسم/هاتف المريض. يعيد total للعدّ المباشر.",
+          "مواعيدي كطبيب: ليوم محدد (date) أو فترة (dateFrom/dateTo مثل «الأسبوع الجاي»)، أو القادمة، أو حسب الحالة أو اسم/هاتف المريض — في استدعاء واحد. يعيد total للعدّ المباشر.",
         schema: z.object({
           date: dateField.nullable(),
+          dateFrom: dateField.nullable().describe("من يوم (ضمناً)"),
+          dateTo: dateField.nullable().describe("إلى يوم (ضمناً)"),
           upcoming: z.boolean().nullable(),
           status: z.nativeEnum(AppointmentStatus).nullable(),
           patientQuery: z.string().nullable(),
@@ -38,6 +40,8 @@ export function doctorReadTools(ctx: StaffToolContext): DynamicStructuredTool[] 
           doctorId,
           {
             date: input.date ?? undefined,
+            dateFrom: input.dateFrom ?? undefined,
+            dateTo: input.dateTo ?? undefined,
             upcoming: input.upcoming ?? undefined,
             status: input.status ?? undefined,
             patientQuery: input.patientQuery ?? undefined,

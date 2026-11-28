@@ -6,6 +6,7 @@ import { SenderType } from "@prisma/client";
 import { createModel } from "./model";
 import { getToolsForRole } from "./tools";
 import { buildSystemPrompt } from "./prompts";
+import { compactToolResult } from "./history";
 import type { AgentContext, ToolCallRecord, TokenUsage } from "./types";
 
 export type { AgentContext } from "./types";
@@ -14,6 +15,9 @@ export interface PriorMessage {
   senderType: SenderType;
   content: string;
   toolCalls?: ToolCallRecord[];
+  /** Replay this message's tool results in compact form (older turns — see
+   *  agent/history.ts). The latest tool-calling turn is replayed in full. */
+  compactTools?: boolean;
 }
 
 /** Events streamed to the web SSE layer as the agent works. */
@@ -92,7 +96,8 @@ function emptyUsage(): CallUsage {
 
 async function buildAgent(ctx: AgentContext) {
   return createReactAgent({
-    llm: createModel(),
+    // One cache bucket per clinic + prompt variant (patient roles / team).
+    llm: createModel({ cacheKey: `${ctx.clinicId}:${ctx.staff ? "staff" : (ctx.role ?? "guest")}` }),
     tools: await getToolsForRole(ctx),
     prompt: await buildSystemPrompt(ctx),
   });
@@ -138,8 +143,9 @@ function toLangChainMessages(prior: PriorMessage[]): BaseMessage[] {
       for (const tc of m.toolCalls) {
         result.push(
           new ToolMessage({
-            content:
-              typeof tc.result === "string"
+            content: m.compactTools
+              ? compactToolResult(tc.result)
+              : typeof tc.result === "string"
                 ? tc.result
                 : JSON.stringify(tc.result),
             tool_call_id: tc.id,
