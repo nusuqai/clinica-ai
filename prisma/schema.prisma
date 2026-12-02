@@ -1144,6 +1144,9 @@ model Service {
   // price only comes from doctor/branch overrides or is decided later.
   price               Decimal?    @db.Decimal(10, 2)
   unitLabel           String? // PER_UNIT / TIERED: "نبضة", "وحدة", "سن", "مل"
+  // PER_UNIT only: the fewest units a patient can book (e.g. at least 500
+  // pulses). Null = no minimum.
+  minQuantity         Int?
   durationMin         Int? // null → the rule's slot / estimated duration
   bookable            Boolean     @default(true)
   isActive            Boolean     @default(true)

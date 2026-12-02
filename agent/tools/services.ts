@@ -51,6 +51,9 @@ function serviceForAgent(s: Catalog.PublicService, opts: { withNotes: boolean })
         }
       : null,
     unit: s.unitLabel,
+    // PER_UNIT: the fewest units the patient can book.
+    ...(s.pricingType === "PER_UNIT" &&
+      s.minQuantity && { minQuantity: `${s.minQuantity} ${s.unitLabel ?? "وحدة"}` }),
     duration: durationText(s.durationMin),
     bookable: s.bookable,
     // Operations are never booked here: the patient asks, the team arranges it.
@@ -60,6 +63,9 @@ function serviceForAgent(s: Catalog.PublicService, opts: { withNotes: boolean })
         "عملية: لا تُحجز عبر المساعد. سجّل طلب المريض بـ request_operation وسيتواصل معه فريق العيادة لتجهيزها وتحديد موعدها.",
     }),
     description: s.description,
+    // Internal guidance from the clinic (follow it, never quote it) — on search
+    // results too, so a question it answers doesn't need a get_service call.
+    agentNotes: s.agentNotes,
     ...(opts.withNotes
       ? {
           tiers: s.tiers.length
@@ -71,8 +77,6 @@ function serviceForAgent(s: Catalog.PublicService, opts: { withNotes: boolean })
             price: b.price != null ? formatFee(b.price) : null,
           })),
           prepInstructions: s.prepInstructions,
-          // Internal guidance from the clinic — follow it, never quote it.
-          agentNotes: s.agentNotes,
         }
       : { branches: s.branches.map((b) => b.name) }),
     providers: s.providerCount,

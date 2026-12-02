@@ -40,6 +40,8 @@ export interface ServiceView {
   pricingType: PricingType;
   price: number | null;
   unitLabel: string | null;
+  /** PER_UNIT only: the fewest units that can be booked. */
+  minQuantity: number | null;
   durationMin: number | null;
   bookable: boolean;
   isActive: boolean;
@@ -220,6 +222,7 @@ function toView(s: ServiceRow, scope: BranchScope): ServiceView {
     pricingType: s.pricingType,
     price: dec(s.price),
     unitLabel: s.unitLabel,
+    minQuantity: s.minQuantity,
     durationMin: s.durationMin,
     bookable: s.bookable,
     isActive: s.isActive,
@@ -358,6 +361,7 @@ const coreData = (input: ServiceInput) => ({
   pricingType: input.pricingType,
   price: input.price,
   unitLabel: input.unitLabel,
+  minQuantity: input.minQuantity,
   durationMin: input.durationMin,
   bookable: input.kind === "OPERATION" ? false : input.bookable,
   operationChecklist: input.operationChecklist,
@@ -601,6 +605,8 @@ export interface PublicService {
   kind: ServiceKind;
   pricingType: PricingType;
   unitLabel: string | null;
+  /** PER_UNIT only: the fewest units that can be booked. */
+  minQuantity: number | null;
   description: string | null;
   prepInstructions: string | null;
   /** AI-only instructions — never send to a patient-facing page. */
@@ -704,6 +710,7 @@ export async function listPublicServices(
         kind: s.kind,
         pricingType: s.pricingType,
         unitLabel: s.unitLabel,
+        minQuantity: s.minQuantity,
         description: s.description,
         prepInstructions: s.prepInstructions,
         agentNotes: s.agentNotes,

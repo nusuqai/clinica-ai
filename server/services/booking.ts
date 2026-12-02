@@ -255,9 +255,15 @@ export async function resolveBookingItems(
     };
 
     const units = pricingUsesUnits(s.pricingType);
-    const quantity = units ? Math.max(1, Math.floor(item.quantity ?? 1)) : 1;
+    // PER_UNIT minimum: no quantity given → book the minimum; fewer → refused.
+    // A package-paid line draws on credit already bought, so no minimum there.
+    const minQty =
+      s.pricingType === "PER_UNIT" && s.minQuantity && !item.patientPackageId ? s.minQuantity : 1;
+    const quantity = units ? Math.max(minQty, Math.floor(item.quantity ?? minQty)) : 1;
     if (units && item.quantity != null && (!Number.isInteger(item.quantity) || item.quantity < 1))
       return err("الكمية يجب أن تكون رقماً صحيحاً موجباً");
+    if (units && item.quantity != null && item.quantity < minQty)
+      return err(`أقل كمية لخدمة «${s.name}» هي ${minQty} ${s.unitLabel ?? "وحدة"}`);
 
     const listPrice = dec(doctorRow.price) ?? dec(branchRow?.price) ?? dec(s.price);
     let basePrice: number | null;

@@ -56,6 +56,16 @@ export function tierForQuantity<T extends PriceTierLike>(
   return tiers.find((t) => qty >= t.minQty && (t.maxQty == null || qty <= t.maxQty)) ?? null;
 }
 
+/** " (حد أدنى 500 نبضة)" for a PER_UNIT service with a minimum, else "". */
+export function minQuantityText(s: {
+  minQuantity?: number | null;
+  unitLabel: string | null;
+}): string {
+  return s.minQuantity && s.minQuantity > 1
+    ? ` (حد أدنى ${s.minQuantity} ${s.unitLabel ?? "وحدة"})`
+    : "";
+}
+
 /**
  * One-line price description for a service as configured (before offers):
  * "350 جنيه مصري", "1.5 جنيه مصري / نبضة", "يبدأ من 900 جنيه مصري", …
@@ -65,6 +75,7 @@ export function servicePriceText(s: {
   pricingType: PricingType;
   price: number | null;
   unitLabel: string | null;
+  minQuantity?: number | null;
   tiers?: readonly PriceTierLike[];
 }): string {
   switch (s.pricingType) {
@@ -80,7 +91,9 @@ export function servicePriceText(s: {
         .join(" · ");
     }
     case "PER_UNIT":
-      return s.price == null ? "—" : `${formatFee(s.price)} / ${s.unitLabel ?? "وحدة"}`;
+      return s.price == null
+        ? "—"
+        : `${formatFee(s.price)} / ${s.unitLabel ?? "وحدة"}${minQuantityText(s)}`;
     case "STARTING_FROM":
       return s.price == null ? "—" : `يبدأ من ${formatFee(s.price)}`;
     case "FIXED":

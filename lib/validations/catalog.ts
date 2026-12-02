@@ -59,6 +59,14 @@ export const serviceInputSchema = z
       .max(30)
       .transform((v) => v || null)
       .nullable(),
+    /** PER_UNIT only: the fewest units that can be booked (null = no minimum). */
+    minQuantity: z
+      .number()
+      .int()
+      .min(1, "الحد الأدنى يبدأ من 1.")
+      .max(1_000_000)
+      .nullable()
+      .default(null),
     durationMin: duration.nullable(),
     bookable: z.boolean(),
     allBranches: z.boolean(),
@@ -129,6 +137,7 @@ export const serviceInputSchema = z
     // Drop what the pricing type doesn't use, so stale values never linger.
     price: pricingUsesPrice(v.pricingType) ? v.price : null,
     unitLabel: pricingUsesUnits(v.pricingType) ? v.unitLabel : null,
+    minQuantity: v.pricingType === "PER_UNIT" ? v.minQuantity : null,
     tiers: v.pricingType === "TIERED" ? [...v.tiers].sort((a, b) => a.minQty - b.minQty) : [],
     // An operation is never booked by a patient — the team arranges it.
     bookable: v.kind === "OPERATION" ? false : v.bookable,
@@ -169,6 +178,8 @@ export const serviceFormSchema = z
     pricingType: z.enum(PricingType),
     price: moneyText,
     unitLabel: z.string().trim().max(30),
+    /** PER_UNIT only; "" = no minimum. */
+    minQuantity: intText,
     durationMin: intText,
     bookable: z.boolean(),
     allBranches: z.boolean(),
@@ -230,6 +241,7 @@ export function serviceFormToInput(v: ServiceFormValues): z.input<typeof service
     pricingType: v.pricingType,
     price: num(v.price),
     unitLabel: v.unitLabel,
+    minQuantity: num(v.minQuantity),
     durationMin: num(v.durationMin),
     bookable: v.bookable,
     allBranches: v.allBranches,

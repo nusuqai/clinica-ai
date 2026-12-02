@@ -56,6 +56,7 @@ function formFromService(
     pricingType: service?.pricingType ?? "FIXED",
     price: str(service?.price),
     unitLabel: service?.unitLabel ?? "",
+    minQuantity: str(service?.minQuantity),
     durationMin: str(service?.durationMin),
     bookable: service?.bookable ?? true,
     operationChecklist: (service?.operationChecklist ?? []).join("\n"),
@@ -246,6 +247,19 @@ export default function ServiceFormModal({
                 name="unitLabel"
                 label="اسم الوحدة *"
                 placeholder="نبضة / وحدة / سن / مل"
+                disabled={partial}
+              />
+            )}
+            {pricingType === "PER_UNIT" && (
+              <FormField
+                control={form.control}
+                name="minQuantity"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                label="أقل كمية للحجز"
+                placeholder="مثال: 500"
+                hint="أقل عدد وحدات يمكن حجزه في المرة. فارغ = بدون حد أدنى."
                 disabled={partial}
               />
             )}
