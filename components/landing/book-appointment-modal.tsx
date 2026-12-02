@@ -44,7 +44,7 @@ import {
   type BookableService,
   type PreviewLine,
 } from "@/server/actions/booking";
-import { durationText, servicePriceText } from "@/lib/catalog";
+import { decidedAtVisitText, durationText, servicePriceText } from "@/lib/catalog";
 import type { PricingType } from "@prisma/client";
 
 interface Doctor {
@@ -1086,6 +1086,8 @@ function ServicesStep({
                             pricingType: s.pricingType as PricingType,
                             price: s.price,
                             unitLabel: s.unitLabel,
+                            priceMin: s.priceMin,
+                            priceMax: s.priceMax,
                           })}
                         </span>
                       </span>
@@ -1173,7 +1175,7 @@ function PreviewBox({
                   ? "من الباقة"
                   : l.total != null
                     ? formatFee(l.total)
-                    : "يُحدَّد في الزيارة"}
+                    : decidedAtVisitText(l.priceMin, l.priceMax)}
                 {!l.patientPackageId && !!l.discount && l.basePrice != null && (
                   <span className="ms-1 text-xs font-normal text-text/40 line-through">
                     {formatFee(l.unitLabel ? l.basePrice * l.quantity : l.basePrice)}

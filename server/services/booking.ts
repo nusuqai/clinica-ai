@@ -48,6 +48,9 @@ export interface ResolvedLine {
   categoryId: string;
   pricingType: PricingType;
   unitLabel: string | null;
+  /** AFTER_CONSULTATION: the service's expected price range (guide only). */
+  priceMin: number | null;
+  priceMax: number | null;
   quantity: number;
   /** List price before the offer: unit price (PER_UNIT), bracket total (TIERED), else the price. */
   basePrice: number | null;
@@ -308,6 +311,8 @@ export async function resolveBookingItems(
         categoryId: s.categoryId,
         pricingType: s.pricingType,
         unitLabel: s.unitLabel,
+        priceMin: dec(s.priceMin),
+        priceMax: dec(s.priceMax),
         quantity,
         basePrice,
         offerId: null,
@@ -340,6 +345,8 @@ export async function resolveBookingItems(
       categoryId: s.categoryId,
       pricingType: s.pricingType,
       unitLabel: s.unitLabel,
+      priceMin: dec(s.priceMin),
+      priceMax: dec(s.priceMax),
       quantity,
       basePrice,
       offerId: match?.offer.id ?? null,

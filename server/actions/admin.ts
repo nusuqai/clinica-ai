@@ -343,6 +343,21 @@ export async function setAppointmentTimeAction(appointmentId: string, time: stri
   return { success: true as const, ...res.data };
 }
 
+/** Set the price of a «يُحدَّد بعد الكشف» line from the appointment page. */
+export async function setAppointmentItemPriceAction(
+  appointmentId: string,
+  itemId: string,
+  price: number
+) {
+  const { clinicId, scope } = await requireScoped("appointments");
+  if (!(await Scope.appointmentInScope(appointmentId, clinicId, scope)))
+    return { error: "الموعد غير موجود" };
+  const res = await AppointmentService.setItemPrice(clinicId, appointmentId, itemId, price);
+  if (!res.ok) return { error: res.error };
+  revalidatePath(`/admin/appointments/${appointmentId}`, "page");
+  return { success: true as const };
+}
+
 /** Day-only booking: the doctor's day-only days this member can move the visit to. */
 export async function dayOnlyDatesAction(appointmentId: string) {
   const { clinicId, scope } = await requireScoped("appointments");

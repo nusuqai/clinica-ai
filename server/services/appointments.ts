@@ -2,7 +2,12 @@ import "server-only";
 import { branchIdFilter, type BranchScope } from "@/lib/branch-scope";
 import { prisma } from "@/lib/prisma";
 import { ok, err, type Result } from "./_result";
-import { AppointmentStatus, AvailabilityMode } from "@prisma/client";
+import {
+  AppointmentStatus,
+  AvailabilityMode,
+  PreCheckStatus,
+  type PricingType,
+} from "@prisma/client";
 import { advanceQueueOnComplete, estimateWaitMinutes } from "./queue";
 import { expectedOrderTime, expectedTimeAfter, minutesAhead } from "@/lib/availability/queue-time";
 import { bookSlotAppointment, releaseAppointmentHold, type BookingItemRequest } from "./booking";
@@ -465,7 +470,9 @@ export async function getAppointmentDetails(appointmentId: string) {
       items: {
         orderBy: { sortOrder: "asc" },
         include: {
-          service: { select: { unitLabel: true } },
+          service: {
+            select: { unitLabel: true, priceMin: true, priceMax: true, pricingType: true },
+          },
           offer: { select: { label: true } },
           patientPackage: { select: { name: true } },
         },
@@ -526,6 +533,11 @@ export interface AppointmentItemView {
   serviceName: string;
   quantity: number;
   unitLabel: string | null;
+  /** AFTER_CONSULTATION: expected price range shown while the price is unknown. */
+  priceMin: number | null;
+  priceMax: number | null;
+  /** «يُحدَّد بعد الكشف» line whose price staff / the doctor may set here. */
+  priceEditable: boolean;
   basePrice: number | null;
   discount: number | null;
   total: number | null;
@@ -558,7 +570,9 @@ export async function getAppointmentForDetail(
       items: {
         orderBy: { sortOrder: "asc" },
         include: {
-          service: { select: { unitLabel: true } },
+          service: {
+            select: { unitLabel: true, priceMin: true, priceMax: true, pricingType: true },
+          },
           offer: { select: { label: true } },
           patientPackage: { select: { name: true } },
         },
@@ -606,6 +620,9 @@ export async function getAppointmentForDetail(
       serviceName: i.serviceName,
       quantity: i.quantity,
       unitLabel: i.service.unitLabel,
+      priceMin: n(i.service.priceMin),
+      priceMax: n(i.service.priceMax),
+      priceEditable: itemPriceEditable(i, i.service.pricingType),
       basePrice: n(i.basePrice),
       discount: n(i.discount),
       total: n(i.total),
@@ -841,4 +858,74 @@ export async function setScheduledTime(
       ? `تنبيه: الوقت ${value} خارج ساعات عمل الطبيب في هذا اليوم (${rule.startTime} – ${rule.endTime}). تم الحفظ.`
       : null;
   return ok({ scheduledTime: value, warning });
+}
+
+// ─── Price of a «يُحدَّد بعد الكشف» line ──────────────────────────────────────
+
+/**
+ * Only AFTER_CONSULTATION lines paid normally (no package) and not declined
+ * by the practitioner have a price to set by hand.
+ */
+function itemPriceEditable(
+  i: { patientPackageId: string | null; preCheckStatus: PreCheckStatus | null },
+  pricingType: PricingType
+): boolean {
+  return (
+    pricingType === "AFTER_CONSULTATION" &&
+    !i.patientPackageId &&
+    i.preCheckStatus !== PreCheckStatus.DECLINED
+  );
+}
+
+/**
+ * Set the price of a «يُحدَّد بعد الكشف» line from the appointment page.
+ * Completed visit → the line's final price (and the visit's final total).
+ * Open visit → the line's expected price (and the estimated total); the
+ * completion window then starts from it.
+ */
+export async function setItemPrice(
+  clinicId: string,
+  appointmentId: string,
+  itemId: string,
+  price: number
+): Promise<Result<void>> {
+  if (!Number.isFinite(price) || price < 0 || price > 99_999_999) return err("أدخل سعراً صحيحاً");
+  const amount = Math.round(price * 100) / 100;
+  const item = await prisma.appointmentItem.findFirst({
+    where: { id: itemId, appointmentId, clinicId },
+    include: {
+      service: { select: { pricingType: true } },
+      appointment: { select: { status: true } },
+    },
+  });
+  if (!item) return err("الخدمة غير موجودة في هذا الموعد");
+  if (!itemPriceEditable(item, item.service.pricingType))
+    return err("لا يمكن تعديل سعر هذه الخدمة");
+
+  const status = item.appointment.status;
+  const completed = status === AppointmentStatus.COMPLETED;
+  if (!completed && status !== AppointmentStatus.PENDING && status !== AppointmentStatus.CONFIRMED)
+    return err("لا يمكن تعديل سعر موعد ملغي أو لم يحضره المريض");
+
+  await prisma.$transaction(async (tx) => {
+    await tx.appointmentItem.update({
+      where: { id: itemId },
+      data: completed ? { finalTotal: amount } : { total: amount, unitPrice: amount },
+    });
+    const items = await tx.appointmentItem.findMany({
+      where: { appointmentId },
+      select: { total: true, finalTotal: true },
+    });
+    const values = items
+      .map((x) => (completed ? x.finalTotal : x.total))
+      .filter((v): v is Prisma.Decimal => v != null);
+    const sum = values.length
+      ? Math.round(values.reduce((a, v) => a + Number(v), 0) * 100) / 100
+      : null;
+    await tx.appointment.update({
+      where: { id: appointmentId },
+      data: completed ? { finalTotal: sum } : { estimatedTotal: sum },
+    });
+  });
+  return ok(undefined);
 }

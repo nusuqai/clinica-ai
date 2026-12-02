@@ -57,6 +57,8 @@ function formFromService(
     price: str(service?.price),
     unitLabel: service?.unitLabel ?? "",
     minQuantity: str(service?.minQuantity),
+    priceMin: str(service?.priceMin),
+    priceMax: str(service?.priceMax),
     durationMin: str(service?.durationMin),
     bookable: service?.bookable ?? true,
     operationChecklist: (service?.operationChecklist ?? []).join("\n"),
@@ -141,6 +143,9 @@ export default function ServiceFormModal({
     .filter((s) => s.isActive && s.id !== service?.id && !s.preCheckServiceId)
     .map((s) => ({ value: s.id, label: s.name }));
   const usedAsPreCheck = !!service && allServices.some((s) => s.preCheckServiceId === service.id);
+  // «يُحدَّد بعد الكشف»: the visit that decides the price is mandatory.
+  const afterConsultation = pricingType === "AFTER_CONSULTATION";
+  const preCheckRequired = afterConsultation && !isOperation;
   const allBranches = useWatch({ control: form.control, name: "allBranches" });
   const partial = service?.access === "partial";
   const branchError =
@@ -262,6 +267,33 @@ export default function ServiceFormModal({
                 hint="أقل عدد وحدات يمكن حجزه في المرة. فارغ = بدون حد أدنى."
                 disabled={partial}
               />
+            )}
+            {afterConsultation && (
+              <>
+                <FormField
+                  control={form.control}
+                  name="priceMin"
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  step="0.01"
+                  label="السعر التقريبي من"
+                  placeholder="اختياري"
+                  hint={`بال${CURRENCY_LABEL}. يُعرض للمريض كنطاق تقريبي، والسعر النهائي يُحدَّد عند إتمام الزيارة.`}
+                  disabled={partial}
+                />
+                <FormField
+                  control={form.control}
+                  name="priceMax"
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  step="0.01"
+                  label="إلى"
+                  placeholder="اختياري"
+                  disabled={partial}
+                />
+              </>
             )}
             <FormField
               control={form.control}
@@ -417,12 +449,19 @@ export default function ServiceFormModal({
         </div>
 
         {/* Pre-check */}
+        {preCheckRequired && usedAsPreCheck && (
+          <Alert variant="destructive">
+            «يُحدَّد بعد الكشف» يتطلب فحصاً مسبقاً، لكن هذه الخدمة مستخدمة كفحص مسبق لخدمات أخرى.
+            اختر طريقة تسعير أخرى أو أزلها من تلك الخدمات أولاً.
+          </Alert>
+        )}
         {!isOperation && !usedAsPreCheck && (
           <div className="space-y-3 rounded-xl border border-border p-4">
             <Label className="font-sans text-sm font-medium text-foreground">
-              يحتاج فحصاً مسبقاً
+              {preCheckRequired ? "يحتاج فحصاً مسبقاً *" : "يحتاج فحصاً مسبقاً"}
             </Label>
             <p className="font-sans text-xs text-muted-foreground">
+              {preCheckRequired && "السعر يُحدَّد بعد الكشف، لذلك يجب اختيار خدمة الفحص المسبق. "}
               للخدمات التي يقرر الطبيب بعد الكشف هل تُعمل أم لا. عند الحجز يُضاف الفحص للموعد
               تلقائياً، وعند إتمام الزيارة يحدد الطبيب: وافق (يُحاسب على الاثنين) أو رفض (يُحاسب على
               الفحص فقط). بعد موافقة الطبيب مرة لا يُطلب الفحص لهذه الخدمة مرة أخرى.
@@ -431,9 +470,13 @@ export default function ServiceFormModal({
               control={form.control}
               name="preCheckServiceId"
               type="select"
-              label="خدمة الفحص المسبق"
-              placeholder="لا يحتاج فحصاً مسبقاً"
-              options={[{ value: "_none", label: "لا يحتاج فحصاً مسبقاً" }, ...preCheckOptions]}
+              label={preCheckRequired ? "خدمة الفحص المسبق *" : "خدمة الفحص المسبق"}
+              placeholder={preCheckRequired ? "اختر خدمة الفحص" : "لا يحتاج فحصاً مسبقاً"}
+              options={
+                preCheckRequired
+                  ? preCheckOptions
+                  : [{ value: "_none", label: "لا يحتاج فحصاً مسبقاً" }, ...preCheckOptions]
+              }
               disabled={partial}
             />
             {preCheckServiceId && preCheckServiceId !== "_none" && (

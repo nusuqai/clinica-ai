@@ -22,6 +22,7 @@ import RecordRevisions from "@/components/medical/record-revisions";
 import AppointmentRecordModal from "@/components/medical/appointment-record-modal";
 import AppointmentAttachments from "@/components/appointments/appointment-attachments";
 import DayTimeEditor from "@/components/appointments/day-time-editor";
+import ItemPriceEditor from "@/components/appointments/item-price-editor";
 import { formatSlotDate, formatSlotTime } from "@/lib/slot-time";
 import type { AppointmentDetailView } from "@/server/services/appointments";
 import type { TreatmentRecordView } from "@/server/services/treatments";
@@ -30,6 +31,7 @@ import { Card } from "@/components/ui/card";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { formatFee } from "@/lib/currency";
+import { decidedAtVisitText } from "@/lib/catalog";
 
 // The full page for one appointment — shared by the doctor, admin and patient
 // routes. They differ only in `canEdit` (staff may write the clinical record +
@@ -145,7 +147,18 @@ export default function AppointmentDetail({
             )}
             {appt.items.length > 0 && (
               <Row icon={Banknote} label="الخدمات">
-                <VisitItems appt={appt} />
+                <VisitItems
+                  appt={appt}
+                  priceEditorRole={
+                    canSetTime &&
+                    isStaff &&
+                    ["PENDING", "CONFIRMED", "COMPLETED"].includes(appt.status)
+                      ? viewerRole === Role.DOCTOR
+                        ? "DOCTOR"
+                        : "ADMIN"
+                      : null
+                  }
+                />
               </Row>
             )}
             {appt.patientNotes && (
@@ -346,7 +359,14 @@ function QueueValue({ appt }: { appt: AppointmentDetailView }) {
 
 /** The visit's service lines: booked price (with offer / package) and, once
  *  completed, the actual quantity and final price. */
-function VisitItems({ appt }: { appt: AppointmentDetailView }) {
+function VisitItems({
+  appt,
+  priceEditorRole,
+}: {
+  appt: AppointmentDetailView;
+  /** Who may set «يُحدَّد بعد الكشف» prices here; null = read-only. */
+  priceEditorRole: "ADMIN" | "DOCTOR" | null;
+}) {
   const done = appt.status === "COMPLETED";
   const total = done ? appt.finalTotal : appt.estimatedTotal;
   return (
@@ -371,11 +391,22 @@ function VisitItems({ appt }: { appt: AppointmentDetailView }) {
               ) : null}
             </span>
             <span className="text-sm">
-              {i.packageName
-                ? "مدفوعة بالباقة"
-                : price != null
-                  ? formatFee(price)
-                  : "يُحدَّد في الزيارة"}
+              {priceEditorRole && i.priceEditable ? (
+                <ItemPriceEditor
+                  appointmentId={appt.id}
+                  itemId={i.id}
+                  price={price}
+                  priceMin={i.priceMin}
+                  priceMax={i.priceMax}
+                  role={priceEditorRole}
+                />
+              ) : i.packageName ? (
+                "مدفوعة بالباقة"
+              ) : price != null ? (
+                formatFee(price)
+              ) : (
+                decidedAtVisitText(i.priceMin, i.priceMax)
+              )}
               {!i.packageName && i.discount ? (
                 <span className="ms-1 text-xs text-muted-foreground line-through">
                   {i.basePrice != null

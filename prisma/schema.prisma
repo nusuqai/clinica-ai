@@ -1147,6 +1147,10 @@ model Service {
   // PER_UNIT only: the fewest units a patient can book (e.g. at least 500
   // pulses). Null = no minimum.
   minQuantity         Int?
+  // AFTER_CONSULTATION only: an optional expected price range shown to
+  // patients ("from … to …"). The real price is entered at completion.
+  priceMin            Decimal?    @db.Decimal(10, 2)
+  priceMax            Decimal?    @db.Decimal(10, 2)
   durationMin         Int? // null → the rule's slot / estimated duration
   bookable            Boolean     @default(true)
   isActive            Boolean     @default(true)

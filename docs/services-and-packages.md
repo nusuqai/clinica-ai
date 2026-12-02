@@ -121,6 +121,13 @@ model ServicePriceTier {        // TIERED only: quantity brackets
 | AFTER_CONSULTATION | none ("يحدد بعد الكشف")      | entered at completion                             |
 | FREE               | 0                            | 0                                                 |
 
+**AFTER_CONSULTATION** may carry an optional expected range (`priceMin` /
+`priceMax`, either end open) shown as "يُحدَّد بعد الكشف (تقريباً 500 – 1500)".
+It is a guide only: the completion window shows it and warns when the final
+price falls outside it, but never blocks. A non-operation AFTER_CONSULTATION
+service **must** have a `preCheckServiceId` (the visit that decides the price),
+so a service used as someone's pre-check cannot be priced this way.
+
 **Notes for the agent**: `agentNotes` holds internal instructions for the AI
 (e.g. "suggest a consultation first for first-time laser", "not for under 18",
 "if asked about Full body, mention the 5000-pulse package is cheaper").

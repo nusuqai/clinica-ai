@@ -20,6 +20,7 @@ import {
 import type { AgentContext } from "@/agent/types";
 import { pageRequest } from "@/lib/pagination";
 import { formatFee } from "@/lib/currency";
+import { decidedAtVisitText } from "@/lib/catalog";
 import * as Packages from "@/server/services/packages";
 import { listCategories } from "@/server/services/catalog";
 import { creditLineText, PATIENT_PACKAGE_STATUS_LABEL, PAYMENT_STATUS_LABEL } from "@/lib/packages";
@@ -77,7 +78,10 @@ async function appointmentCard(appointmentId: string) {
         ? `من باقة ${i.patientPackage.name}`
         : i.total != null
           ? formatFee(Number(i.total))
-          : "يُحدَّد في الزيارة",
+          : decidedAtVisitText(
+              i.service.priceMin == null ? null : Number(i.service.priceMin),
+              i.service.priceMax == null ? null : Number(i.service.priceMax)
+            ),
       offer: i.offer?.label ?? undefined,
       // Pre-check: this line is the exam, or the service waiting on the
       // practitioner's decision after it (see the booking guide).

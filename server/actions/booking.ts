@@ -28,6 +28,9 @@ export interface BookableService {
   durationMin: number | null;
   /** The practitioner's price (their override, else the service price). */
   price: number | null;
+  /** AFTER_CONSULTATION only: optional expected price range. */
+  priceMin: number | null;
+  priceMax: number | null;
   offerLabel: string | null;
   description: string | null;
   prepInstructions: string | null;
@@ -56,6 +59,8 @@ export async function getBookableServicesAction(doctorId: string): Promise<Booka
       unitLabel: s.unitLabel,
       durationMin: own.get(s.id)?.durationMin ?? s.durationMin,
       price: own.get(s.id)?.price != null ? Number(own.get(s.id)!.price) : s.price,
+      priceMin: s.priceMin,
+      priceMax: s.priceMax,
       offerLabel: s.offer?.label ?? null,
       description: s.description,
       prepInstructions: s.prepInstructions,
@@ -89,6 +94,9 @@ export interface PreviewLine {
   serviceName: string;
   quantity: number;
   unitLabel: string | null;
+  /** AFTER_CONSULTATION: expected price range shown while the price is unknown. */
+  priceMin: number | null;
+  priceMax: number | null;
   basePrice: number | null;
   unitPrice: number | null;
   total: number | null;
@@ -187,6 +195,8 @@ export async function previewBookingAction(
       serviceName: l.serviceName,
       quantity: l.quantity,
       unitLabel: l.unitLabel,
+      priceMin: l.priceMin,
+      priceMax: l.priceMax,
       basePrice: l.basePrice,
       unitPrice: l.unitPrice,
       total: l.total,

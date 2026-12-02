@@ -101,6 +101,24 @@ export async function setAppointmentTimeAsDoctorAction(appointmentId: string, ti
   return { success: true as const, ...res.data };
 }
 
+/** The doctor sets the price of a «يُحدَّد بعد الكشف» line of their own visit. */
+export async function setAppointmentItemPriceAsDoctorAction(
+  appointmentId: string,
+  itemId: string,
+  price: number
+) {
+  const { doctorId } = await requireDoctor();
+  const appt = await prisma.appointment.findFirst({
+    where: { id: appointmentId, doctorId },
+    select: { clinicId: true },
+  });
+  if (!appt) return { error: "الموعد غير موجود أو غير مصرح" };
+  const res = await AppointmentService.setItemPrice(appt.clinicId, appointmentId, itemId, price);
+  if (!res.ok) return { error: res.error };
+  revalidatePath(`/doctor/appointments/${appointmentId}`, "page");
+  return { success: true as const };
+}
+
 export async function updateDoctorNotesAction(appointmentId: string, doctorNotes: string) {
   const { doctorId } = await requireDoctor();
 

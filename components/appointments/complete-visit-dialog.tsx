@@ -11,6 +11,7 @@ import { FormField } from "@/components/ui/form-field";
 import { Spinner } from "@/components/ui/spinner";
 import { completeVisitAction, getCompletionDraftAction } from "@/server/actions/completion";
 import { formatFee } from "@/lib/currency";
+import { priceRangeText } from "@/lib/catalog";
 import type { CompletionDraft, CompletionLine } from "@/server/services/completion";
 
 interface LineState {
@@ -33,6 +34,45 @@ interface AddedState {
 
 const PRICE_NEEDED = new Set(["STARTING_FROM", "AFTER_CONSULTATION"]);
 const UNIT_PRICED = new Set(["PER_UNIT", "TIERED"]);
+
+/** The final-price input, with the service's expected range as a guide. */
+function FinalPriceField({
+  value,
+  onChange,
+  priceMin,
+  priceMax,
+  className,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  priceMin: number | null;
+  priceMax: number | null;
+  className?: string;
+}) {
+  const range = priceRangeText(priceMin, priceMax);
+  const n = value.trim() === "" ? null : Number(value);
+  const outside =
+    n != null && ((priceMin != null && n < priceMin) || (priceMax != null && n > priceMax));
+  return (
+    <div className={className}>
+      <FormField
+        type="number"
+        min={0}
+        step="0.01"
+        label="السعر النهائي *"
+        value={value}
+        onValueChange={onChange}
+        hint={range ? `السعر التقريبي المعلن: ${range}` : undefined}
+        className="w-56"
+      />
+      {outside && (
+        <p className="mt-1 font-sans text-xs text-amber-700">
+          السعر خارج النطاق التقريبي المعلن للمريض — تأكد منه قبل الحفظ.
+        </p>
+      )}
+    </div>
+  );
+}
 
 /**
  * "Mark completed" for a visit: record actual units / final prices, drop or
@@ -238,14 +278,11 @@ export default function CompleteVisitDialog({
                   />
                 )}
                 {needsPrice && (
-                  <FormField
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    label="السعر النهائي *"
+                  <FinalPriceField
                     value={a.price}
-                    onValueChange={(v) => patchAdded(a.key, { price: v })}
-                    className="w-48"
+                    onChange={(v) => patchAdded(a.key, { price: v })}
+                    priceMin={s?.priceMin ?? null}
+                    priceMax={s?.priceMax ?? null}
                   />
                 )}
               </div>
@@ -408,14 +445,12 @@ function LineRow({
         </div>
       )}
       {showInputs && line.input === "price" && (
-        <FormField
-          type="number"
-          min={0}
-          step="0.01"
-          label="السعر النهائي *"
+        <FinalPriceField
           value={state?.price ?? ""}
-          onValueChange={(v) => onChange({ price: v })}
-          className="mt-2 w-56"
+          onChange={(v) => onChange({ price: v })}
+          priceMin={line.priceMin}
+          priceMax={line.priceMax}
+          className="mt-2"
         />
       )}
     </div>

@@ -52,6 +52,9 @@ export interface CompletionLine {
   serviceName: string;
   pricingType: PricingType;
   unitLabel: string | null;
+  /** AFTER_CONSULTATION: the service's expected range (a guide, not enforced). */
+  priceMin: number | null;
+  priceMax: number | null;
   quantity: number;
   unitPrice: number | null;
   total: number | null;
@@ -76,6 +79,8 @@ export interface AddableService {
   name: string;
   pricingType: PricingType;
   unitLabel: string | null;
+  priceMin: number | null;
+  priceMax: number | null;
   packages: { patientPackageId: string; name: string; creditType: CreditType; available: number }[];
 }
 
@@ -133,6 +138,8 @@ async function visitContext(appointmentId: string) {
             select: {
               pricingType: true,
               unitLabel: true,
+              priceMin: true,
+              priceMax: true,
               categoryId: true,
               preCheckServiceId: true,
               preCheckFeeDeducted: true,
@@ -169,6 +176,8 @@ export async function getCompletionDraft(
       serviceName: i.serviceName,
       pricingType: i.service.pricingType,
       unitLabel: i.service.unitLabel,
+      priceMin: dec(i.service.priceMin),
+      priceMax: dec(i.service.priceMax),
       quantity: i.quantity,
       unitPrice: dec(i.unitPrice),
       total: dec(i.total),
@@ -210,6 +219,8 @@ export async function getCompletionDraft(
           name: true,
           pricingType: true,
           unitLabel: true,
+          priceMin: true,
+          priceMax: true,
           categoryId: true,
           sortOrder: true,
         },
@@ -232,6 +243,8 @@ export async function getCompletionDraft(
       name: s.name,
       pricingType: s.pricingType,
       unitLabel: s.unitLabel,
+      priceMin: dec(s.priceMin),
+      priceMax: dec(s.priceMax),
       packages: packages.map((p) => ({
         patientPackageId: p.patientPackageId,
         name: p.name,

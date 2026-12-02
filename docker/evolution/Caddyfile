@@ -1,0 +1,11 @@
+# Used by docker-compose.prod.yml. {$VAR} values come from the caddy service's env.
+{$EVOLUTION_DOMAIN} {
+	# The Evolution Manager UI only asks for the global API key, so put a
+	# password prompt in front of it as well.
+	@manager path /manager /manager/*
+	basic_auth @manager {
+		{$MANAGER_USER} {$MANAGER_PASSWORD_HASH}
+	}
+
+	reverse_proxy evolution:8080
+}

@@ -67,6 +67,24 @@ export function minQuantityText(s: {
 }
 
 /**
+ * AFTER_CONSULTATION's optional expected range: "500 – 1500 جنيه مصري",
+ * "من 500 جنيه مصري", "حتى 1500 جنيه مصري", or null when none is set.
+ */
+export function priceRangeText(min: number | null | undefined, max: number | null | undefined) {
+  if (min != null && max != null)
+    return min === max ? formatFee(min) : `${formatFee(min)} – ${formatFee(max)}`;
+  if (min != null) return `من ${formatFee(min)}`;
+  if (max != null) return `حتى ${formatFee(max)}`;
+  return null;
+}
+
+/** A line with no price yet: "يُحدَّد في الزيارة", plus the expected range if any. */
+export function decidedAtVisitText(min?: number | null, max?: number | null): string {
+  const range = priceRangeText(min, max);
+  return range ? `يُحدَّد في الزيارة (تقريباً ${range})` : "يُحدَّد في الزيارة";
+}
+
+/**
  * One-line price description for a service as configured (before offers):
  * "350 جنيه مصري", "1.5 جنيه مصري / نبضة", "يبدأ من 900 جنيه مصري", …
  * `price` is the resolved price for the context (branch / practitioner).
@@ -77,12 +95,16 @@ export function servicePriceText(s: {
   unitLabel: string | null;
   minQuantity?: number | null;
   tiers?: readonly PriceTierLike[];
+  priceMin?: number | null;
+  priceMax?: number | null;
 }): string {
   switch (s.pricingType) {
     case "FREE":
       return "مجاني";
-    case "AFTER_CONSULTATION":
-      return "يُحدَّد بعد الكشف";
+    case "AFTER_CONSULTATION": {
+      const range = priceRangeText(s.priceMin, s.priceMax);
+      return range ? `يُحدَّد بعد الكشف (تقريباً ${range})` : "يُحدَّد بعد الكشف";
+    }
     case "TIERED": {
       const tiers = s.tiers ?? [];
       if (tiers.length === 0) return "حسب الكمية";
