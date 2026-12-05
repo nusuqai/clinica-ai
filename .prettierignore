@@ -11,3 +11,5 @@ package-lock.json
 *.tsbuildinfo
 next-env.d.ts
 .env*
+.claude/skills
+.agents/skills

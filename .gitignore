@@ -42,3 +42,8 @@ supabase/.temp
 .env.dev
 .env.local
 .env.prod
+
+# Claude Code: share project skills, ignore personal overrides
+.claude/*
+!.claude/skills/
+.claude/settings.local.json
