@@ -14,7 +14,7 @@ interface PageProps {
 
 /**
  * Read-only knowledge base for a clinic admin. Authoring lives in the platform
- * console (/platform/knowledge): each document's `slug` and `summary` are
+ * console (a clinic's Knowledge tab under /platform/clinics): each document's `slug` and `summary` are
  * retrieval tuning rather than writing — the summary is what the model reads to
  * decide whether to open a document at all — so getting them wrong silently
  * stops the assistant from finding that doc.

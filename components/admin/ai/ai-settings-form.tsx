@@ -12,6 +12,13 @@ import {
   toggleClinicImageAutoReplyAction,
   setClinicDebounceSecondsAction,
 } from "@/server/actions/ai";
+import {
+  platformToggleClinicAiAction,
+  platformToggleClinicVoiceReplyAction,
+  platformToggleClinicImageAnalysisAction,
+  platformToggleClinicImageAutoReplyAction,
+  platformSetClinicDebounceSecondsAction,
+} from "@/server/actions/platformAiSettings";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Switch } from "@/components/ui/switch";
@@ -40,6 +47,10 @@ interface Props {
   lowUnits: boolean;
   /** The clinic still has units, so the agent can reply. */
   sufficient: boolean;
+  /** Platform console: edit this clinic's settings (named explicitly, since the
+      console has no tenant host). Hides the clinic-facing unit meter and the
+      "contact the platform" notices — the console has its own Units tab. */
+  platformClinicId?: string;
 }
 
 const fmtUnits = (n: number) => n.toLocaleString("ar-EG");
@@ -61,7 +72,22 @@ export default function AiSettingsForm({
   unitBalance,
   lowUnits,
   sufficient,
+  platformClinicId,
 }: Props) {
+  // Same switches, two callers: the clinic's own dashboard (tenant from the
+  // host) and the platform console (clinic named explicitly).
+  const id = platformClinicId;
+  const act = {
+    ai: (v: boolean) => (id ? platformToggleClinicAiAction(id, v) : toggleClinicAiAction(v)),
+    voice: (v: boolean) =>
+      id ? platformToggleClinicVoiceReplyAction(id, v) : toggleClinicVoiceReplyAction(v),
+    image: (v: boolean) =>
+      id ? platformToggleClinicImageAnalysisAction(id, v) : toggleClinicImageAnalysisAction(v),
+    imageAutoReply: (v: boolean) =>
+      id ? platformToggleClinicImageAutoReplyAction(id, v) : toggleClinicImageAutoReplyAction(v),
+    debounce: (n: number) =>
+      id ? platformSetClinicDebounceSecondsAction(id, n) : setClinicDebounceSecondsAction(n),
+  };
   const [enabled, setEnabled] = useState(initialEnabled);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -91,7 +117,7 @@ export default function AiSettingsForm({
     setMessage(null);
     // Optimistic; revert on failure.
     setEnabled(next);
-    const res = await toggleClinicAiAction(next);
+    const res = await act.ai(next);
     setSaving(false);
     if (res.ok) {
       setMessage({
@@ -109,7 +135,7 @@ export default function AiSettingsForm({
     setVoiceSaving(true);
     setMessage(null);
     setVoiceEnabled(next);
-    const res = await toggleClinicVoiceReplyAction(next);
+    const res = await act.voice(next);
     setVoiceSaving(false);
     if (res.ok) {
       setMessage({
@@ -127,7 +153,7 @@ export default function AiSettingsForm({
     setImageSaving(true);
     setMessage(null);
     setImageEnabled(next);
-    const res = await toggleClinicImageAnalysisAction(next);
+    const res = await act.image(next);
     setImageSaving(false);
     if (res.ok) {
       setMessage({
@@ -145,7 +171,7 @@ export default function AiSettingsForm({
     setImageAutoReplySaving(true);
     setMessage(null);
     setImageAutoReply(next);
-    const res = await toggleClinicImageAutoReplyAction(next);
+    const res = await act.imageAutoReply(next);
     setImageAutoReplySaving(false);
     if (res.ok) {
       setMessage({
@@ -162,7 +188,7 @@ export default function AiSettingsForm({
 
   const saveDebounce = debounceForm.handleSubmit(async ({ seconds }) => {
     setMessage(null);
-    const res = await setClinicDebounceSecondsAction(seconds);
+    const res = await act.debounce(seconds);
     if (res.ok) {
       debounceForm.reset({ seconds: String(res.seconds) });
       setMessage({ ok: true, text: `تم ضبط مهلة التجميع على ${res.seconds} ثانية.` });
@@ -176,7 +202,7 @@ export default function AiSettingsForm({
 
   return (
     <div className="space-y-4">
-      {!sufficient && (
+      {!platformClinicId && !sufficient && (
         <div className="flex items-start gap-2 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-600">
           <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" />
           <p>
@@ -185,7 +211,7 @@ export default function AiSettingsForm({
           </p>
         </div>
       )}
-      {sufficient && lowUnits && (
+      {!platformClinicId && sufficient && lowUnits && (
         <div className="flex items-start gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-600">
           <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" />
           <p>
@@ -320,28 +346,30 @@ export default function AiSettingsForm({
       </Card>
 
       {/* Unit meter (read-only) */}
-      <Card className="space-y-3 p-5">
-        <p className="font-sans text-sm font-semibold text-foreground">رصيد الوحدات</p>
-        <div className="flex items-end justify-between">
-          <div>
-            <p
-              className={`font-heading text-3xl font-bold ${
-                !sufficient ? "text-red-600" : lowUnits ? "text-amber-600" : "text-foreground"
-              }`}
-            >
-              {fmtUnits(unitBalance)}{" "}
-              <span className="font-sans text-base font-normal text-muted-foreground">وحدة</span>
-            </p>
-            <p className="mt-1 font-sans text-xs text-muted-foreground">
-              كل رد يرسله المساعد الذكي يخصم وحدة واحدة. ردود فريق العيادة اليدوية لا تُخصم منها
-              شيء.
-            </p>
+      {!platformClinicId && (
+        <Card className="space-y-3 p-5">
+          <p className="font-sans text-sm font-semibold text-foreground">رصيد الوحدات</p>
+          <div className="flex items-end justify-between">
+            <div>
+              <p
+                className={`font-heading text-3xl font-bold ${
+                  !sufficient ? "text-red-600" : lowUnits ? "text-amber-600" : "text-foreground"
+                }`}
+              >
+                {fmtUnits(unitBalance)}{" "}
+                <span className="font-sans text-base font-normal text-muted-foreground">وحدة</span>
+              </p>
+              <p className="mt-1 font-sans text-xs text-muted-foreground">
+                كل رد يرسله المساعد الذكي يخصم وحدة واحدة. ردود فريق العيادة اليدوية لا تُخصم منها
+                شيء.
+              </p>
+            </div>
           </div>
-        </div>
-        <p className="border-t border-border pt-3 font-sans text-xs text-muted-foreground">
-          تتم إضافة الوحدات من قِبل المنصة. للاستفسار أو إضافة وحدات، تواصل مع فريق المنصة.
-        </p>
-      </Card>
+          <p className="border-t border-border pt-3 font-sans text-xs text-muted-foreground">
+            تتم إضافة الوحدات من قِبل المنصة. للاستفسار أو إضافة وحدات، تواصل مع فريق المنصة.
+          </p>
+        </Card>
+      )}
     </div>
   );
 }

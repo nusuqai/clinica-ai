@@ -31,9 +31,12 @@ export interface PlatformWhatsappOverview {
   configuredCount: number;
 }
 
-export async function getPlatformWhatsappOverview(): Promise<PlatformWhatsappOverview> {
+/** Every active clinic, or just `clinicId` (active or not) for its detail page. */
+export async function getPlatformWhatsappOverview(
+  clinicId?: string
+): Promise<PlatformWhatsappOverview> {
   const clinics = await prisma.clinic.findMany({
-    where: { isActive: true },
+    where: clinicId ? { id: clinicId } : { isActive: true },
     select: {
       id: true,
       name: true,

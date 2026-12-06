@@ -64,14 +64,14 @@ interface AppSidebarProps {
 }
 
 /** Hidden on the collapsed icon rail. */
-const HIDE_COLLAPSED = "group-data-[collapsible=icon]:hidden";
+export const HIDE_COLLAPSED = "group-data-[collapsible=icon]:hidden";
 
 /**
  * ClinicaAI styling for a top-level nav row: the navy rail with a cyan active
  * state and an accent bar on the inner edge. The collapsed-rail size is widened
  * from shadcn's 32px so the 20px icons keep their breathing room.
  */
-const NAV_BUTTON = cn(
+export const NAV_BUTTON = cn(
   "group/nav relative h-10 gap-3 rounded-xl px-3 font-sans text-sm text-white/70",
   "hover:bg-white/[0.08] hover:text-white active:bg-white/[0.08] active:text-white",
   "data-[active=true]:bg-accent/15 data-[active=true]:font-medium data-[active=true]:text-accent",
@@ -79,7 +79,7 @@ const NAV_BUTTON = cn(
   "group-data-[collapsible=icon]:!size-10 group-data-[collapsible=icon]:!p-2.5"
 );
 
-function navIconClass(active: boolean) {
+export function navIconClass(active: boolean) {
   return cn(
     "size-5",
     "shrink-0 transition-colors",

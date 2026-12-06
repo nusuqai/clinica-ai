@@ -35,9 +35,12 @@ export interface PlatformKnowledgeOverview {
   clinicsWithNoDocs: number;
 }
 
-export async function getPlatformKnowledgeOverview(): Promise<PlatformKnowledgeOverview> {
+/** Every active clinic, or just `clinicId` (active or not) for its detail page. */
+export async function getPlatformKnowledgeOverview(
+  clinicId?: string
+): Promise<PlatformKnowledgeOverview> {
   const clinics = await prisma.clinic.findMany({
-    where: { isActive: true },
+    where: clinicId ? { id: clinicId } : { isActive: true },
     select: {
       id: true,
       name: true,

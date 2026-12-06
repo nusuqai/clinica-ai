@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePlatform } from "@/lib/platform/revalidate";
 import { requirePlatformAdmin } from "@/lib/auth";
 import * as HealthProfileService from "@/server/services/health-profile";
 import type { Result } from "@/server/services/_result";
@@ -12,8 +12,6 @@ import type { Result } from "@/server/services/_result";
  * touch another clinic's form.
  */
 
-const builderPath = (clinicId: string) => `/platform/health-profiles/${clinicId}`;
-
 async function run<T>(
   clinicId: string,
   fn: () => Promise<Result<T>>
@@ -21,8 +19,7 @@ async function run<T>(
   await requirePlatformAdmin();
   const res = await fn();
   if (!res.ok) return { error: res.error };
-  revalidatePath(builderPath(clinicId));
-  revalidatePath("/platform/health-profiles");
+  revalidatePlatform();
   return { success: true as const, data: res.data };
 }
 

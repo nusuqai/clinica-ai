@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 
 // The clinic's view of its AI meter: units, never dollars. One unit = one reply
 // the agent sent. What that reply cost to produce is platform accounting and is
-// deliberately absent from this page (see /platform/credits for that side).
+// deliberately absent from this page (see /platform/ai for that side).
 
 const units = (n: number) => n.toLocaleString("ar-EG");
 const decimal = (n: number) =>

@@ -3,7 +3,9 @@ import { ClinicRequestStatus } from "@prisma/client";
 import { requirePlatformAdmin } from "@/lib/auth";
 import { getTenantSlug } from "@/lib/tenant";
 import { prisma } from "@/lib/prisma";
-import PlatformNav from "./_components/platform-nav";
+import { SidebarProvider } from "@/components/ui/sidebar";
+import PlatformSidebar from "./_components/platform-sidebar";
+import MobileBar from "./_components/mobile-bar";
 
 export default async function PlatformLayout({ children }: { children: React.ReactNode }) {
   // The console belongs to the root domain. On a clinic's subdomain it simply
@@ -16,9 +18,17 @@ export default async function PlatformLayout({ children }: { children: React.Rea
   });
 
   return (
-    <div className="min-h-screen bg-background" dir="rtl">
-      <PlatformNav email={user.email} pendingRequests={pendingRequests} />
-      <main className="mx-auto max-w-6xl px-4 py-8 md:px-6">{children}</main>
+    <div dir="rtl">
+      {/* Expanded/collapsed rail on desktop (Ctrl/⌘+B toggles it), a sheet on phones. */}
+      <SidebarProvider className="h-screen overflow-hidden bg-background">
+        <PlatformSidebar email={user.email ?? ""} pendingRequests={pendingRequests} />
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          <MobileBar />
+          <main className="flex-1 overflow-y-auto">
+            <div className="mx-auto w-full max-w-7xl px-4 py-6 md:px-8 md:py-8">{children}</div>
+          </main>
+        </div>
+      </SidebarProvider>
     </div>
   );
 }

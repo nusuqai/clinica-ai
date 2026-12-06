@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePlatform } from "@/lib/platform/revalidate";
 import { requirePlatformAdmin } from "@/lib/auth";
 import * as AiAgentService from "@/server/services/aiAgents";
 import type { AiAgentInput } from "@/server/services/aiAgents";
@@ -16,8 +16,6 @@ import type { AiAgentInput } from "@/server/services/aiAgents";
  * clinicId, so a mistyped agent id can't touch another clinic's agent.
  */
 
-const AGENTS_PATH = "/platform/agents";
-
 type ActionResult = { ok: true } | { ok: false; error: string };
 
 export async function createClinicAiAgentAction(
@@ -27,7 +25,7 @@ export async function createClinicAiAgentAction(
   await requirePlatformAdmin();
   const res = await AiAgentService.createAiAgent(clinicId, input);
   if (!res.ok) return res;
-  revalidatePath(AGENTS_PATH);
+  revalidatePlatform();
   return { ok: true };
 }
 
@@ -39,7 +37,7 @@ export async function updateClinicAiAgentAction(
   await requirePlatformAdmin();
   const res = await AiAgentService.updateAiAgent(clinicId, agentId, input);
   if (!res.ok) return res;
-  revalidatePath(AGENTS_PATH);
+  revalidatePlatform();
   return { ok: true };
 }
 
@@ -50,6 +48,6 @@ export async function deleteClinicAiAgentAction(
   await requirePlatformAdmin();
   const res = await AiAgentService.deleteAiAgent(clinicId, agentId);
   if (!res.ok) return res;
-  revalidatePath(AGENTS_PATH);
+  revalidatePlatform();
   return { ok: true };
 }
