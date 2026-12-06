@@ -92,7 +92,7 @@ export const CATALOG_TEMPLATES: CatalogTemplate[] = [
         name: "تركيبات وتقويم",
         services: [
           s("تركيبة زيركون", "PROCEDURE", "PER_UNIT", 45, "سن"),
-          s("تقويم — خطة علاج", "CONSULTATION", "AFTER_CONSULTATION", 30),
+          s("تقويم — خطة علاج", "CONSULTATION", "AFTER_SERVICE", 30),
           s("متابعة تقويم", "FOLLOW_UP", "FIXED", 20),
         ],
       },

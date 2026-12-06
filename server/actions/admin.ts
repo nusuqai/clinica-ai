@@ -343,7 +343,7 @@ export async function setAppointmentTimeAction(appointmentId: string, time: stri
   return { success: true as const, ...res.data };
 }
 
-/** Set the price of a «يُحدَّد بعد الكشف» line from the appointment page. */
+/** Set the price of a «يُحدَّد بعد الخدمة» line from the appointment page. */
 export async function setAppointmentItemPriceAction(
   appointmentId: string,
   itemId: string,

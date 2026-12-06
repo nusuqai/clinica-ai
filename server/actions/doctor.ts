@@ -101,7 +101,7 @@ export async function setAppointmentTimeAsDoctorAction(appointmentId: string, ti
   return { success: true as const, ...res.data };
 }
 
-/** The doctor sets the price of a «يُحدَّد بعد الكشف» line of their own visit. */
+/** The doctor sets the price of a «يُحدَّد بعد الخدمة» line of their own visit. */
 export async function setAppointmentItemPriceAsDoctorAction(
   appointmentId: string,
   itemId: string,

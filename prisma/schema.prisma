@@ -185,7 +185,7 @@ enum PricingType {
   PER_UNIT // price per unitLabel × quantity
   STARTING_FROM // "from price"; final price entered at completion
   TIERED // ServicePriceTier brackets by quantity
-  AFTER_CONSULTATION // no price until the visit; entered at completion
+  AFTER_SERVICE // no fixed price (optional range); the practitioner sets it at completion
   FREE
 }
 
@@ -1147,7 +1147,7 @@ model Service {
   // PER_UNIT only: the fewest units a patient can book (e.g. at least 500
   // pulses). Null = no minimum.
   minQuantity         Int?
-  // AFTER_CONSULTATION only: an optional expected price range shown to
+  // AFTER_SERVICE only: an optional expected price range shown to
   // patients ("from … to …"). The real price is entered at completion.
   priceMin            Decimal?    @db.Decimal(10, 2)
   priceMax            Decimal?    @db.Decimal(10, 2)

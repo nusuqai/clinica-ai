@@ -28,7 +28,7 @@ export interface BookableService {
   durationMin: number | null;
   /** The practitioner's price (their override, else the service price). */
   price: number | null;
-  /** AFTER_CONSULTATION only: optional expected price range. */
+  /** AFTER_SERVICE only: optional expected price range. */
   priceMin: number | null;
   priceMax: number | null;
   offerLabel: string | null;
@@ -94,7 +94,7 @@ export interface PreviewLine {
   serviceName: string;
   quantity: number;
   unitLabel: string | null;
-  /** AFTER_CONSULTATION: expected price range shown while the price is unknown. */
+  /** AFTER_SERVICE: expected price range shown while the price is unknown. */
   priceMin: number | null;
   priceMax: number | null;
   basePrice: number | null;

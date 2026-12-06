@@ -32,7 +32,7 @@ interface AddedState {
   price: string;
 }
 
-const PRICE_NEEDED = new Set(["STARTING_FROM", "AFTER_CONSULTATION"]);
+const PRICE_NEEDED = new Set(["STARTING_FROM", "AFTER_SERVICE"]);
 const UNIT_PRICED = new Set(["PER_UNIT", "TIERED"]);
 
 /** The final-price input, with the service's expected range as a guide. */

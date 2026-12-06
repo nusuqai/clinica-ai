@@ -48,7 +48,7 @@ export interface ResolvedLine {
   categoryId: string;
   pricingType: PricingType;
   unitLabel: string | null;
-  /** AFTER_CONSULTATION: the service's expected price range (guide only). */
+  /** AFTER_SERVICE: the service's expected price range (guide only). */
   priceMin: number | null;
   priceMax: number | null;
   quantity: number;
@@ -274,7 +274,7 @@ export async function resolveBookingItems(
       case "FREE":
         basePrice = 0;
         break;
-      case "AFTER_CONSULTATION":
+      case "AFTER_SERVICE":
         basePrice = null;
         break;
       case "TIERED": {

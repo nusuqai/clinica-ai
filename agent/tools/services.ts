@@ -50,6 +50,9 @@ function serviceForAgent(s: Catalog.PublicService, opts: { withNotes: boolean })
           endsOn: s.offer.endsAt,
         }
       : null,
+    // AFTER_SERVICE: no fixed price; the practitioner sets it at the session
+    // (within priceRange when one is given). See the booking prompt, step 2.
+    ...(s.pricingType === "AFTER_SERVICE" && { priceDecidedAfterService: true }),
     unit: s.unitLabel,
     // PER_UNIT: the fewest units the patient can book.
     ...(s.pricingType === "PER_UNIT" &&

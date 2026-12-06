@@ -27,9 +27,6 @@ const duration = z
   .min(1, "المدة يجب أن تكون دقيقة واحدة على الأقل.")
   .max(24 * 60, "المدة طويلة جداً.");
 
-/** «يُحدَّد بعد الكشف» needs the visit that decides the price. */
-const PRE_CHECK_REQUIRED = "اختر خدمة الفحص المسبق: السعر يُحدَّد بعد الكشف.";
-
 const optionalText = z
   .string()
   .trim()
@@ -70,7 +67,7 @@ export const serviceInputSchema = z
       .max(1_000_000)
       .nullable()
       .default(null),
-    /** AFTER_CONSULTATION only: optional expected price range. */
+    /** AFTER_SERVICE only: optional expected price range. */
     priceMin: money.nullable().default(null),
     priceMax: money.nullable().default(null),
     durationMin: duration.nullable(),
@@ -108,15 +105,13 @@ export const serviceInputSchema = z
         message: "أدخل اسم الوحدة (مثال: نبضة).",
       });
     }
-    if (v.pricingType === "AFTER_CONSULTATION") {
+    if (v.pricingType === "AFTER_SERVICE") {
       if (v.priceMin != null && v.priceMax != null && v.priceMax < v.priceMin)
         ctx.addIssue({
           code: "custom",
           path: ["priceMax"],
           message: "أقصى سعر يجب ألا يقل عن أقل سعر.",
         });
-      if (v.kind !== "OPERATION" && !v.preCheckServiceId)
-        ctx.addIssue({ code: "custom", path: ["preCheckServiceId"], message: PRE_CHECK_REQUIRED });
     }
     if (v.pricingType === "TIERED") {
       if (v.tiers.length === 0) {
@@ -154,8 +149,8 @@ export const serviceInputSchema = z
     price: pricingUsesPrice(v.pricingType) ? v.price : null,
     unitLabel: pricingUsesUnits(v.pricingType) ? v.unitLabel : null,
     minQuantity: v.pricingType === "PER_UNIT" ? v.minQuantity : null,
-    priceMin: v.pricingType === "AFTER_CONSULTATION" ? v.priceMin : null,
-    priceMax: v.pricingType === "AFTER_CONSULTATION" ? v.priceMax : null,
+    priceMin: v.pricingType === "AFTER_SERVICE" ? v.priceMin : null,
+    priceMax: v.pricingType === "AFTER_SERVICE" ? v.priceMax : null,
     tiers: v.pricingType === "TIERED" ? [...v.tiers].sort((a, b) => a.minQty - b.minQty) : [],
     // An operation is never booked by a patient — the team arranges it.
     bookable: v.kind === "OPERATION" ? false : v.bookable,
@@ -198,7 +193,7 @@ export const serviceFormSchema = z
     unitLabel: z.string().trim().max(30),
     /** PER_UNIT only; "" = no minimum. */
     minQuantity: intText,
-    /** AFTER_CONSULTATION only; "" = open end. */
+    /** AFTER_SERVICE only; "" = open end. */
     priceMin: moneyText,
     priceMax: moneyText,
     durationMin: intText,
@@ -242,15 +237,13 @@ export const serviceFormSchema = z
           ctx.addIssue({ code: "custom", path: ["tiers", i, "price"], message: "مطلوب." });
       });
     }
-    if (v.pricingType === "AFTER_CONSULTATION") {
+    if (v.pricingType === "AFTER_SERVICE") {
       if (v.priceMin && v.priceMax && Number(v.priceMax) < Number(v.priceMin))
         ctx.addIssue({
           code: "custom",
           path: ["priceMax"],
           message: "أقصى سعر يجب ألا يقل عن أقل سعر.",
         });
-      if (v.kind !== "OPERATION" && (!v.preCheckServiceId || v.preCheckServiceId === "_none"))
-        ctx.addIssue({ code: "custom", path: ["preCheckServiceId"], message: PRE_CHECK_REQUIRED });
     }
     if (!v.partial && !v.allBranches && !v.branches.some((b) => b.on)) {
       ctx.addIssue({ code: "custom", path: ["branches"], message: "اختر فرعاً واحداً على الأقل." });

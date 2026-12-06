@@ -533,10 +533,10 @@ export interface AppointmentItemView {
   serviceName: string;
   quantity: number;
   unitLabel: string | null;
-  /** AFTER_CONSULTATION: expected price range shown while the price is unknown. */
+  /** AFTER_SERVICE: expected price range shown while the price is unknown. */
   priceMin: number | null;
   priceMax: number | null;
-  /** «يُحدَّد بعد الكشف» line whose price staff / the doctor may set here. */
+  /** «يُحدَّد بعد الخدمة» line whose price staff / the doctor may set here. */
   priceEditable: boolean;
   basePrice: number | null;
   discount: number | null;
@@ -860,10 +860,10 @@ export async function setScheduledTime(
   return ok({ scheduledTime: value, warning });
 }
 
-// ─── Price of a «يُحدَّد بعد الكشف» line ──────────────────────────────────────
+// ─── Price of a «يُحدَّد بعد الخدمة» line ──────────────────────────────────────
 
 /**
- * Only AFTER_CONSULTATION lines paid normally (no package) and not declined
+ * Only AFTER_SERVICE lines paid normally (no package) and not declined
  * by the practitioner have a price to set by hand.
  */
 function itemPriceEditable(
@@ -871,14 +871,14 @@ function itemPriceEditable(
   pricingType: PricingType
 ): boolean {
   return (
-    pricingType === "AFTER_CONSULTATION" &&
+    pricingType === "AFTER_SERVICE" &&
     !i.patientPackageId &&
     i.preCheckStatus !== PreCheckStatus.DECLINED
   );
 }
 
 /**
- * Set the price of a «يُحدَّد بعد الكشف» line from the appointment page.
+ * Set the price of a «يُحدَّد بعد الخدمة» line from the appointment page.
  * Completed visit → the line's final price (and the visit's final total).
  * Open visit → the line's expected price (and the estimated total); the
  * completion window then starts from it.

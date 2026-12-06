@@ -364,7 +364,7 @@ function VisitItems({
   priceEditorRole,
 }: {
   appt: AppointmentDetailView;
-  /** Who may set «يُحدَّد بعد الكشف» prices here; null = read-only. */
+  /** Who may set «يُحدَّد بعد الخدمة» prices here; null = read-only. */
   priceEditorRole: "ADMIN" | "DOCTOR" | null;
 }) {
   const done = appt.status === "COMPLETED";

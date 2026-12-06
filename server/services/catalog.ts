@@ -42,7 +42,7 @@ export interface ServiceView {
   unitLabel: string | null;
   /** PER_UNIT only: the fewest units that can be booked. */
   minQuantity: number | null;
-  /** AFTER_CONSULTATION only: optional expected price range. */
+  /** AFTER_SERVICE only: optional expected price range. */
   priceMin: number | null;
   priceMax: number | null;
   durationMin: number | null;
@@ -614,7 +614,7 @@ export interface PublicService {
   unitLabel: string | null;
   /** PER_UNIT only: the fewest units that can be booked. */
   minQuantity: number | null;
-  /** AFTER_CONSULTATION only: optional expected price range. */
+  /** AFTER_SERVICE only: optional expected price range. */
   priceMin: number | null;
   priceMax: number | null;
   description: string | null;

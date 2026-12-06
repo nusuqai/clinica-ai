@@ -27,7 +27,7 @@ import { ok, err, type Result } from "./_result";
 //
 //   FIXED / FREE                      → nothing to enter
 //   PER_UNIT / TIERED                 → actual quantity (required)
-//   STARTING_FROM / AFTER_CONSULTATION→ final price (required)
+//   STARTING_FROM / AFTER_SERVICE→ final price (required)
 //   paid from a UNITS package         → actual units (deducted; any excess is
 //                                       recorded as uncovered, not charged)
 //   paid from a SESSIONS package      → nothing (the reserved session is used)
@@ -52,7 +52,7 @@ export interface CompletionLine {
   serviceName: string;
   pricingType: PricingType;
   unitLabel: string | null;
-  /** AFTER_CONSULTATION: the service's expected range (a guide, not enforced). */
+  /** AFTER_SERVICE: the service's expected range (a guide, not enforced). */
   priceMin: number | null;
   priceMax: number | null;
   quantity: number;
@@ -118,7 +118,7 @@ function inputFor(pricingType: PricingType, creditType: CreditType | null): Line
   if (creditType === CreditType.SESSIONS) return "none";
   if (creditType === CreditType.UNITS) return "units";
   if (pricingUsesUnits(pricingType)) return "quantity";
-  if (pricingType === "STARTING_FROM" || pricingType === "AFTER_CONSULTATION") return "price";
+  if (pricingType === "STARTING_FROM" || pricingType === "AFTER_SERVICE") return "price";
   return "none";
 }
 
@@ -551,7 +551,7 @@ export async function completeVisit(
               : i.offer
                 ? applyOffer({ type: i.offer.type, value: dec(i.offer.value) }, base).price
                 : base;
-        } else if (pt === "STARTING_FROM" || pt === "AFTER_CONSULTATION") {
+        } else if (pt === "STARTING_FROM" || pt === "AFTER_SERVICE") {
           finalTotal = f.finalPrice != null ? round2(f.finalPrice) : finalTotal;
         } else if (pt === "FREE") {
           finalTotal = 0;

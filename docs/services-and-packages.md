@@ -64,7 +64,7 @@ model Category {
 
 ```prisma
 enum ServiceKind { CONSULTATION FOLLOW_UP PROCEDURE SESSION TEST }
-enum PricingType { FIXED PER_UNIT STARTING_FROM TIERED AFTER_CONSULTATION FREE }
+enum PricingType { FIXED PER_UNIT STARTING_FROM TIERED AFTER_SERVICE FREE }
 
 model Service {
   id               String      @id @default(uuid()) @db.Uuid
@@ -112,21 +112,21 @@ model ServicePriceTier {        // TIERED only: quantity brackets
 
 #### Pricing types
 
-| Type               | Price at booking             | Final price                                       |
-| ------------------ | ---------------------------- | ------------------------------------------------- |
-| FIXED              | `price`                      | same                                              |
-| PER_UNIT           | `unit price × estimated qty` | `unit price × actual qty` (entered at completion) |
-| STARTING_FROM      | "from `price`"               | entered at completion                             |
-| TIERED             | tier matching qty            | tier matching actual qty                          |
-| AFTER_CONSULTATION | none ("يحدد بعد الكشف")      | entered at completion                             |
-| FREE               | 0                            | 0                                                 |
+| Type          | Price at booking             | Final price                                       |
+| ------------- | ---------------------------- | ------------------------------------------------- |
+| FIXED         | `price`                      | same                                              |
+| PER_UNIT      | `unit price × estimated qty` | `unit price × actual qty` (entered at completion) |
+| STARTING_FROM | "from `price`"               | entered at completion                             |
+| TIERED        | tier matching qty            | tier matching actual qty                          |
+| AFTER_SERVICE | none ("يحدد بعد الخدمة")     | entered at completion                             |
+| FREE          | 0                            | 0                                                 |
 
-**AFTER_CONSULTATION** may carry an optional expected range (`priceMin` /
-`priceMax`, either end open) shown as "يُحدَّد بعد الكشف (تقريباً 500 – 1500)".
+**AFTER_SERVICE** may carry an optional expected range (`priceMin` /
+`priceMax`, either end open) shown as "يُحدَّد بعد الخدمة (تقريباً 500 – 1500)".
 It is a guide only: the completion window shows it and warns when the final
-price falls outside it, but never blocks. A non-operation AFTER_CONSULTATION
-service **must** have a `preCheckServiceId` (the visit that decides the price),
-so a service used as someone's pre-check cannot be priced this way.
+price falls outside it, but never blocks. The practitioner sets the final price
+when the service is done. A pre-check is optional, as for every pricing type.
+(Renamed from AFTER_CONSULTATION in migration `20261206000001`.)
 
 **Notes for the agent**: `agentNotes` holds internal instructions for the AI
 (e.g. "suggest a consultation first for first-time laser", "not for under 18",
@@ -420,13 +420,13 @@ model Clinic {
 Opens when an appointment is marked **completed** — from the appointment page,
 the doctor's queue panel and the queue's "complete & next".
 
-| Line type                          | Input                                                                    |
-| ---------------------------------- | ------------------------------------------------------------------------ |
-| FIXED / FREE                       | none — confirm                                                           |
-| PER_UNIT / TIERED                  | actual quantity (**required**)                                           |
-| STARTING_FROM / AFTER_CONSULTATION | final price (required)                                                   |
-| From a UNITS package               | actual units; shows balance before → after, and uncovered amount if over |
-| From a SESSIONS package            | none — 1 session consumed                                                |
+| Line type                     | Input                                                                    |
+| ----------------------------- | ------------------------------------------------------------------------ |
+| FIXED / FREE                  | none — confirm                                                           |
+| PER_UNIT / TIERED             | actual quantity (**required**)                                           |
+| STARTING_FROM / AFTER_SERVICE | final price (required)                                                   |
+| From a UNITS package          | actual units; shows balance before → after, and uncovered amount if over |
+| From a SESSIONS package       | none — 1 session consumed                                                |
 
 Also in the modal: remove a line that wasn't done · add a line decided on the
 spot · confirm an unpaid package's payment. Consumption, `BUY_X_GET_Y` rewards and
@@ -575,7 +575,7 @@ Each common pricing pattern maps onto the model without clinic-type-specific cod
 | Fixed price                               | كشف, PRP session, teeth cleaning                                | FIXED service                                     |
 | Price per unit                            | laser per pulse, Botox per unit, dental per tooth/canal, per ml | PER_UNIT service + `unitLabel`                    |
 | Price by quantity bracket                 | lesion removal 1–5 / 6–10 / >10                                 | TIERED service                                    |
-| Price decided after examination           | root canal, braces, surgery                                     | AFTER_CONSULTATION / STARTING_FROM                |
+| Price decided after the service           | root canal, braces, surgery                                     | AFTER_SERVICE / STARTING_FROM                     |
 | Variants (area, brand, size)              | laser Face vs Full legs; filler brand; 1ml vs 2ml               | separate services in one category                 |
 | Different price / availability per branch | multi-branch chains                                             | `allBranches` + `ServiceBranch` / `PackageBranch` |
 | "Before discount" price                   | promotional price lists                                         | base price + FIXED_PRICE offer                    |

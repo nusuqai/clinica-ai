@@ -21,7 +21,7 @@ export const PRICING_TYPE_LABEL: Record<PricingType, string> = {
   PER_UNIT: "سعر للوحدة",
   STARTING_FROM: "يبدأ من",
   TIERED: "شرائح حسب الكمية",
-  AFTER_CONSULTATION: "يُحدَّد بعد الكشف",
+  AFTER_SERVICE: "يُحدَّد بعد الخدمة",
   FREE: "مجاني",
 };
 export const PRICING_TYPES = Object.keys(PRICING_TYPE_LABEL) as PricingType[];
@@ -67,7 +67,7 @@ export function minQuantityText(s: {
 }
 
 /**
- * AFTER_CONSULTATION's optional expected range: "500 – 1500 جنيه مصري",
+ * AFTER_SERVICE's optional expected range: "500 – 1500 جنيه مصري",
  * "من 500 جنيه مصري", "حتى 1500 جنيه مصري", or null when none is set.
  */
 export function priceRangeText(min: number | null | undefined, max: number | null | undefined) {
@@ -101,9 +101,9 @@ export function servicePriceText(s: {
   switch (s.pricingType) {
     case "FREE":
       return "مجاني";
-    case "AFTER_CONSULTATION": {
+    case "AFTER_SERVICE": {
       const range = priceRangeText(s.priceMin, s.priceMax);
-      return range ? `يُحدَّد بعد الكشف (تقريباً ${range})` : "يُحدَّد بعد الكشف";
+      return range ? `يُحدَّد بعد الخدمة (تقريباً ${range})` : "يُحدَّد بعد الخدمة";
     }
     case "TIERED": {
       const tiers = s.tiers ?? [];

@@ -12,7 +12,7 @@ import { formatFee } from "@/lib/currency";
 import { decidedAtVisitText, priceRangeText } from "@/lib/catalog";
 
 /**
- * The price of a «يُحدَّد بعد الكشف» line on the appointment page: shown as
+ * The price of a «يُحدَّد بعد الخدمة» line on the appointment page: shown as
  * text, with a pencil to set / change it. Open visit → the expected price;
  * completed visit → the final price. The service's range is a guide only.
  */
