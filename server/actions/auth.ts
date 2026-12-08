@@ -244,6 +244,21 @@ export async function startClinicSignup(formData: FormData) {
     await createAdminClient().auth.admin.deleteUser(existing.id);
   }
 
+  // Profile phones are unique. If another account (e.g. a WhatsApp patient)
+  // already has this number, Supabase's new-user trigger fails and no code can
+  // be minted — say so plainly instead of surfacing "Database error saving new user".
+  if (phone) {
+    const phoneOwner = await prisma.profile.findUnique({
+      where: { phone },
+      select: { id: true },
+    });
+    if (phoneOwner && phoneOwner.id !== existing?.id) {
+      return {
+        error: "رقم الجوال مسجّل بحساب آخر. استخدم رقماً مختلفاً أو سجّل الدخول بحسابك.",
+      };
+    }
+  }
+
   // Send a code only if we're outside the cooldown (a rapid re-submit reuses the
   // code already sent); either way land the user on the verification page.
   if ((await otpCooldownRemaining(email)) === 0) {
