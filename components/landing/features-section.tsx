@@ -1,4 +1,5 @@
 import { ShieldCheck, Zap, Clock3, Lock } from "lucide-react";
+import { BAND_CANVAS, LANDING_CONTAINER, SectionIntro } from "./landing-ui";
 
 const FEATURES = [
   {
@@ -32,28 +33,25 @@ const SOLO_FIRST_FEATURE = {
 export function FeaturesSection({ solo = false }: { solo?: boolean }) {
   const features = solo ? [SOLO_FIRST_FEATURE, ...FEATURES.slice(1)] : FEATURES;
   return (
-    <section className="bg-white px-6 py-20">
-      <div className="mx-auto max-w-7xl">
-        <div className="mb-12 text-center">
-          <h2 className="font-heading text-3xl font-extrabold text-primary lg:text-4xl">
-            لماذا تختار ClinicaAI؟
-          </h2>
-          <p className="mt-3 font-sans text-base text-text/60">تجربة حجز طبية مصممة لراحتك وثقتك</p>
-        </div>
+    <section className={BAND_CANVAS}>
+      <div className={LANDING_CONTAINER}>
+        <SectionIntro
+          kicker="مميزات الحجز"
+          title="لماذا تختار ClinicaAI؟"
+          description="تجربة حجز طبية مصممة لراحتك وثقتك"
+        />
 
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        {/* One panel split by hairlines (the 1px gap shows the border color). */}
+        <div className="grid gap-px overflow-hidden rounded-[18px] border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
           {features.map((feature) => {
             const Icon = feature.icon;
             return (
-              <div
-                key={feature.title}
-                className="flex flex-col items-center rounded-2xl border border-border bg-background p-6 text-center transition-all hover:-translate-y-1 hover:shadow-md"
-              >
-                <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-accent/10">
-                  <Icon className="h-6 w-6 text-accent" />
+              <div key={feature.title} className="flex flex-col gap-2.5 bg-surface p-6">
+                <div className="mb-1.5 flex h-[46px] w-[46px] items-center justify-center rounded-[14px] border border-border bg-background">
+                  <Icon className="h-5 w-5 text-accent" />
                 </div>
-                <h3 className="font-heading text-base font-bold text-text">{feature.title}</h3>
-                <p className="mt-2 font-sans text-sm leading-relaxed text-text/60">
+                <h3 className="font-heading text-base font-semibold text-text">{feature.title}</h3>
+                <p className="font-sans text-sm leading-relaxed text-text/60">
                   {feature.description}
                 </p>
               </div>

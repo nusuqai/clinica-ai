@@ -1,11 +1,13 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ImageUp, Trash2 } from "lucide-react";
+import { ImageUp, Palette, Trash2 } from "lucide-react";
 import { clinicLogoUploadAction } from "@/server/actions/clinics";
 import { createClient } from "@/lib/supabase/client";
 import { ClinicLogo } from "@/components/general/clinic-logo";
 import { Button } from "@/components/ui/button";
+import { extractBrandColors } from "@/lib/brand-colors-client";
+import type { BrandColors } from "@/lib/brand-colors";
 
 const ACCEPT = "image/png,image/jpeg,image/webp,image/svg+xml,image/x-icon,.ico";
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -15,6 +17,9 @@ const MAX_BYTES = 2 * 1024 * 1024;
  * to Storage (public clinic-assets bucket) and hands back its public URL, which
  * the surrounding form saves as `logoUrl`. The logo is also the clinic site's
  * favicon and link-preview image.
+ *
+ * With `onColors`, the clinic site's theme colours are taken from the logo on
+ * upload (and on demand) and handed to the form, which can still edit them.
  */
 export function LogoUploadField({
   value,
@@ -22,6 +27,7 @@ export function LogoUploadField({
   clinicId,
   name,
   disabled,
+  onColors,
 }: {
   value: string;
   onChange: (url: string) => void;
@@ -30,10 +36,28 @@ export function LogoUploadField({
   /** Used for the preview's alt text. */
   name: string;
   disabled?: boolean;
+  /** Receives the theme colours picked from the logo. */
+  onColors?: (colors: BrandColors) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [extracting, setExtracting] = useState(false);
+  const [colorNote, setColorNote] = useState<string | null>(null);
+
+  async function pickColors(source: File | string) {
+    if (!onColors) return;
+    setExtracting(true);
+    setColorNote(null);
+    const colors = await extractBrandColors(source);
+    setExtracting(false);
+    if (colors) {
+      onColors(colors);
+      setColorNote("تم أخذ ألوان الموقع من الشعار، ويمكنك تعديلها قبل الحفظ.");
+    } else {
+      setColorNote("لم نجد ألواناً واضحة في الشعار، ستبقى الألوان الحالية.");
+    }
+  }
 
   async function handleFile(file: File) {
     setError(null);
@@ -60,6 +84,7 @@ export function LogoUploadField({
         return;
       }
       onChange(up.publicUrl);
+      void pickColors(file);
     } catch {
       setError("تعذّر رفع الشعار، حاول مرة أخرى.");
     } finally {
@@ -107,10 +132,24 @@ export function LogoUploadField({
             إزالة
           </Button>
         )}
+        {value && onColors && !uploading && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            loading={extracting}
+            disabled={disabled}
+            onClick={() => void pickColors(value)}
+          >
+            <Palette className="h-4 w-4" />
+            ألوان من الشعار
+          </Button>
+        )}
       </div>
       <span className="text-xs text-muted-foreground">
         PNG أو JPG أو WEBP أو SVG، حتى 2 ميجابايت. يظهر كأيقونة الموقع وفي معاينة الروابط.
       </span>
+      {colorNote && <span className="text-xs text-muted-foreground">{colorNote}</span>}
       {error && <span className="text-xs text-red-600">{error}</span>}
     </div>
   );

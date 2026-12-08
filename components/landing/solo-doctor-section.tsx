@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import {
   Award,
   Baby,
@@ -14,18 +13,11 @@ import {
 } from "lucide-react";
 import type { SoloDoctor } from "@/server/services/clinic-kind";
 import { doctorSubtitle } from "@/lib/doctor-title";
-import { BookAppointmentModal } from "./book-appointment-modal";
+import { useBookingStudio } from "./booking-studio";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-
-function initials(name: string) {
-  return name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join("");
-}
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { doctorPhoto } from "./landing-ui";
+import { ClinicLogo } from "@/components/general/clinic-logo";
 
 interface Props {
   /** The clinic's one active doctor; null while the admin hasn't added them yet. */
@@ -50,12 +42,12 @@ export function SoloDoctorSection({
   loginHref,
   registerHref,
 }: Props) {
-  const [booking, setBooking] = useState(false);
+  const { startBooking, clinic } = useBookingStudio();
 
   if (!doctor) {
     return (
-      <div id="doctors" className="scroll-mt-25">
-        <div id="book" className="scroll-mt-25 py-16 text-center">
+      <div id="doctors">
+        <div className="py-16 text-center">
           <p className="font-sans text-text/50">الحجز غير متاح حالياً، يرجى المحاولة لاحقاً.</p>
         </div>
       </div>
@@ -94,10 +86,10 @@ export function SoloDoctorSection({
   ].filter((d) => d.text?.trim());
 
   return (
-    <div id="doctors" className="scroll-mt-25">
-      <div id="book" className="scroll-mt-25">
+    <div id="doctors">
+      <div>
         <div className="mb-10 text-center">
-          <h2 className="font-heading text-3xl font-extrabold text-primary lg:text-4xl">
+          <h2 className="font-heading text-3xl font-extrabold text-heading lg:text-4xl">
             تعرّف على طبيبك
           </h2>
           <p className="mt-3 font-sans text-base text-text/60">كل ما تحتاج معرفته قبل حجز موعدك</p>
@@ -105,11 +97,23 @@ export function SoloDoctorSection({
 
         <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           {/* Profile card + booking */}
-          <div className="flex flex-col rounded-2xl border border-border bg-white p-6 shadow-sm">
+          <div className="flex flex-col rounded-2xl border border-border bg-surface p-6 shadow-sm">
             <div className="flex items-center gap-4">
               <Avatar className="h-16 w-16 rounded-2xl">
-                <AvatarFallback className="rounded-2xl bg-primary font-heading text-xl font-bold text-white">
-                  {initials(doctor.fullName)}
+                {doctorPhoto(doctor.sex) && (
+                  <AvatarImage
+                    src={doctorPhoto(doctor.sex)!}
+                    alt={`د. ${doctor.fullName}`}
+                    className="object-cover object-top"
+                  />
+                )}
+                <AvatarFallback className="rounded-2xl bg-transparent">
+                  <ClinicLogo
+                    src={clinic.logoUrl}
+                    name={clinic.name}
+                    className="h-16 w-16 rounded-2xl bg-surface"
+                    fallbackClassName="rounded-2xl [&_svg]:h-7 [&_svg]:w-7"
+                  />
                 </AvatarFallback>
               </Avatar>
               <div className="min-w-0">
@@ -145,14 +149,25 @@ export function SoloDoctorSection({
               </div>
             )}
 
-            <Button onClick={() => setBooking(true)} className="mt-6 w-full hover:bg-accent">
+            <Button
+              onClick={() =>
+                startBooking({
+                  id: doctor.id,
+                  name: doctor.fullName,
+                  displayName: `د. ${doctor.fullName}`,
+                  specialty: subtitle ?? "",
+                  services: doctor.services,
+                })
+              }
+              className="mt-6 w-full hover:bg-accent"
+            >
               احجز موعد
             </Button>
           </div>
 
           {/* About */}
           <div className="flex flex-col gap-4">
-            <div className="rounded-2xl border border-border bg-white p-6 shadow-sm">
+            <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm">
               <div className="mb-3 flex items-center gap-2">
                 <Stethoscope className="h-5 w-5 text-accent" />
                 <h3 className="font-heading text-base font-bold text-text">نبذة عن الطبيب</h3>
@@ -167,7 +182,7 @@ export function SoloDoctorSection({
               return (
                 <div
                   key={d.title}
-                  className="rounded-2xl border border-border bg-white p-6 shadow-sm"
+                  className="rounded-2xl border border-border bg-surface p-6 shadow-sm"
                 >
                   <div className="mb-3 flex items-center gap-2">
                     <Icon className="h-5 w-5 text-accent" />
@@ -180,7 +195,7 @@ export function SoloDoctorSection({
               );
             })}
             {details.length === 0 && (
-              <div className="flex items-center gap-2 rounded-2xl border border-border bg-white p-6 text-text/60 shadow-sm">
+              <div className="flex items-center gap-2 rounded-2xl border border-border bg-surface p-6 text-text/60 shadow-sm">
                 <BadgeCheck className="h-5 w-5 shrink-0 text-accent" />
                 <span className="font-sans text-sm">
                   حجز إلكتروني على مدار الساعة وتأكيد فوري لموعدك.
@@ -190,22 +205,6 @@ export function SoloDoctorSection({
           </div>
         </div>
       </div>
-
-      {booking && (
-        <BookAppointmentModal
-          doctor={{
-            id: doctor.id,
-            name: doctor.fullName,
-            specialty: subtitle ?? "",
-          }}
-          isAuthenticated={isAuthenticated}
-          isPatient={isPatient}
-          appointmentsHref={appointmentsHref}
-          loginHref={loginHref}
-          registerHref={registerHref}
-          onClose={() => setBooking(false)}
-        />
-      )}
     </div>
   );
 }

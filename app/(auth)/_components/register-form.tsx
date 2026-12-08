@@ -51,7 +51,7 @@ export function RegisterForm({ clinicName, initialPhone = "" }: Props) {
   return (
     <div className="relative z-10 w-full max-w-md">
       <div className="mb-8">
-        <h1 className="mb-2 font-heading text-3xl font-bold text-primary">إنشاء حساب جديد</h1>
+        <h1 className="mb-2 font-heading text-3xl font-bold text-heading">إنشاء حساب جديد</h1>
         <p className="font-sans text-sm text-text/50">أنشئ حسابك في {clinicName} لحجز مواعيدك</p>
       </div>
 

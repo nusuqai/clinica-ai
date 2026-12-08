@@ -77,7 +77,7 @@ export function VerifyOtpForm({ clinicName, email, initialResendIn }: Props) {
       </div>
 
       <div className="mb-8 text-center">
-        <h1 className="mb-2 font-heading text-3xl font-bold text-primary">
+        <h1 className="mb-2 font-heading text-3xl font-bold text-heading">
           تأكيد البريد الإلكتروني
         </h1>
         <p className="font-sans text-sm leading-relaxed text-text/50">

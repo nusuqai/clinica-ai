@@ -66,7 +66,7 @@ export function LoginForm({ clinicName }: Props) {
       )}
 
       <div className="mb-8">
-        <h1 className="mb-2 font-heading text-3xl font-bold text-primary">
+        <h1 className="mb-2 font-heading text-3xl font-bold text-heading">
           {clinicName ? "تسجيل الدخول" : "مرحباً بعودتك 👋"}
         </h1>
         <p className="font-sans text-sm text-text/50">

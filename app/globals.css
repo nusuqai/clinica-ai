@@ -4,6 +4,16 @@
 
 @layer base {
   :root {
+    /* Brand colours ("r g b"). A clinic's public site overrides these with the
+       colours taken from its logo (see lib/brand-colors.ts). */
+    --brand-primary: 11 31 58; /* #0B1F3A */
+    --brand-accent: 0 194 203; /* #00C2CB */
+    /* Canvas, body text, card surface and heading ink ("r g b"). The clinic
+       site's dark mode switches these (see html.landing-dark below). */
+    --canvas: 240 244 248; /* #F0F4F8 */
+    --ink: 28 28 30; /* #1C1C1E */
+    --surface: 255 255 255;
+    --heading: var(--brand-primary);
     /* shadcn/ui semantic tokens — tuned to the ClinicaAI light theme */
     --foreground: 240 6% 10%;
     --primary-foreground: 0 0% 98%;
@@ -74,4 +84,54 @@
   to {
     stroke-dashoffset: 0;
   }
+}
+
+/* Public clinic landing: repoint the app font variables at the landing's own
+   typefaces (components/landing/landing-fonts.ts) for everything inside it. */
+.landing-fonts {
+  --font-cairo: var(--font-landing-display);
+  --font-tajawal: var(--font-landing-body);
+  font-family: var(--font-landing-body), sans-serif;
+  line-height: 1.7;
+}
+
+/* Clinic landing: smooth in-page jumps, offset below the fixed header
+   (bar + mobile section strip; bar only from xl). */
+html:has(.landing-fonts) {
+  scroll-padding-top: 124px;
+}
+@media (min-width: 1280px) {
+  html:has(.landing-fonts) {
+    scroll-padding-top: 80px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.landing-fonts) {
+    scroll-behavior: smooth;
+  }
+}
+
+/* ─── Clinic site: dark mode ───────────────────────────────────────────────────
+   Toggled from the clinic site's top bar (class on <html>, saved per browser).
+   Scoped to pages that render the clinic landing, so dashboards are untouched
+   even if the class lingers after a client-side navigation. Brand colours stay
+   the clinic's own; only the neutrals change. */
+html.landing-dark:has(.landing-fonts) {
+  color-scheme: dark;
+  --canvas: 10 14 22;
+  --surface: 18 24 36;
+  --ink: 226 232 240;
+  --heading: 241 245 249;
+  --foreground: 210 40% 96%;
+  --card: 220 33% 11%;
+  --card-foreground: 210 40% 96%;
+  --popover: 220 33% 11%;
+  --popover-foreground: 210 40% 96%;
+  --secondary: 219 26% 17%;
+  --secondary-foreground: 210 40% 96%;
+  --muted: 219 26% 17%;
+  --muted-foreground: 215 20% 68%;
+  --border: 218 22% 21%;
+  --input: 218 22% 21%;
+  --ring: 210 40% 96%;
 }

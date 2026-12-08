@@ -19,7 +19,11 @@ import { creditLineText } from "@/lib/packages";
 import { LandingNav } from "@/components/landing/landing-nav";
 import { HeroSection } from "@/components/landing/hero-section";
 import { HowItWorksSection } from "@/components/landing/how-it-works-section";
-import { MyAppointmentsSection, describeWhen } from "@/components/landing/my-appointments-section";
+import {
+  MyAppointmentsSection,
+  MyAppointmentsSignIn,
+  describeWhen,
+} from "@/components/landing/my-appointments-section";
 import ChatBubble from "@/components/chat/chat-bubble";
 import {
   myPastVisitsPageAction,
@@ -34,6 +38,15 @@ import { StatsSection } from "@/components/landing/stats-section";
 import { FAQSection } from "@/components/landing/faq-section";
 import { FooterSection } from "@/components/landing/footer-section";
 import { Button } from "@/components/ui/button";
+import { clinicThemeCss } from "@/lib/brand-colors-server";
+import { THEME_INIT_SCRIPT } from "@/components/landing/theme-toggle";
+import { landingBody, landingDisplay } from "@/components/landing/landing-fonts";
+import { BAND_CANVAS, LANDING_CONTAINER, doctorPhoto } from "@/components/landing/landing-ui";
+import {
+  BookingStudioProvider,
+  BookingStudioSection,
+  type StudioDoctor,
+} from "@/components/landing/booking-studio";
 
 // Public per-clinic landing page — what `/` serves on a clinic's own subdomain.
 // Visitors book here and sign up scoped to this clinic.
@@ -159,10 +172,33 @@ export async function ClinicLanding({ clinic }: { clinic: ClinicSummary }) {
       }
     : null;
   const doctorsLabel = isSolo ? "الطبيب" : "الأطباء";
+  // The clinic's own colours (saved, or taken from its logo) re-theme this site.
+  const themeCss = await clinicThemeCss(clinic);
+  // Solo clinic: its doctor is preselected in the booking section.
+  const soloStudioDoctor: StudioDoctor | null = soloDoctor
+    ? {
+        id: soloDoctor.id,
+        name: soloDoctor.fullName,
+        displayName: `د. ${soloDoctor.fullName}`,
+        specialty: soloSubtitle ?? "",
+        services: soloDoctor.services,
+        photo: doctorPhoto(soloDoctor.sex),
+      }
+    : null;
+  // Section numbers follow what's on the page: doctors, services, packages,
+  // booking, then (after the how-to-book steps) the patient's own appointments
+  // and past visits.
+  const bookingIndex =
+    1 + (landingServices.length > 0 ? 1 : 0) + (landingPackages.length > 0 ? 1 : 0) + 1;
   const appointmentsHref = isPatient ? `${dashboardHref}/appointments` : undefined;
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div
+      className={`landing-fonts ${landingDisplay.variable} ${landingBody.variable} flex min-h-screen flex-col bg-background text-text`}
+    >
+      {/* Restore the visitor's light / dark choice before the page paints. */}
+      <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      {themeCss && <style>{themeCss}</style>}
       <LandingNav
         isAuthenticated={isAuthenticated}
         isPatient={isPatient}
@@ -174,13 +210,15 @@ export async function ClinicLanding({ clinic }: { clinic: ClinicSummary }) {
         loginHref={loginHref}
         registerHref={registerHref}
         doctorsLabel={doctorsLabel}
+        hasServices={landingServices.length > 0}
+        hasPackages={landingPackages.length > 0}
       />
 
       {/* Quick jump to the staff dashboard for a doctor/admin viewing the landing.
           Patients have no dashboard — this page IS their home — so it's not shown
           to them. */}
       {accessRole && accessRole !== Role.PATIENT && (
-        <div className="fixed left-1/2 top-20 z-40 -translate-x-1/2">
+        <div className="fixed left-1/2 top-32 z-40 -translate-x-1/2 xl:top-20">
           <Button
             asChild
             variant="ghost"
@@ -191,78 +229,105 @@ export async function ClinicLanding({ clinic }: { clinic: ClinicSummary }) {
         </div>
       )}
 
-      <main className="flex-1">
-        <HeroSection
-          doctorCount={doctorCount}
-          appointmentCount={appointmentCount}
-          isAuthenticated={isAuthenticated}
-          clinicName={clinic.name}
-          nextAppointment={nextAppointment}
-          solo={solo}
-        />
-
-        {myUpcoming && myStats && myPastVisits && myRecords && (
-          <MyAppointmentsSection
+      <BookingStudioProvider
+        initialDoctor={soloStudioDoctor}
+        clinic={{ name: clinic.name, logoUrl: clinic.logoUrl }}
+      >
+        <main className="flex-1">
+          <HeroSection
+            logoUrl={clinic.logoUrl}
+            serviceCount={landingServices.length}
+            packageCount={landingPackages.length}
+            doctorCount={doctorCount}
+            appointmentCount={appointmentCount}
+            isAuthenticated={isAuthenticated}
             clinicName={clinic.name}
-            appointments={myUpcoming}
-            pastVisits={myPastVisits}
-            records={myRecords}
-            historyDoctors={myHistoryDoctors}
-            stats={myStats}
+            nextAppointment={nextAppointment}
+            solo={solo}
           />
-        )}
 
-        {isPatient && (
-          <MyPackagesSection
-            packages={myPackages}
-            names={{ categories: categoryName, services: serviceName }}
-          />
-        )}
-
-        <HowItWorksSection solo={isSolo} />
-
-        <section className="bg-background px-6 py-20">
-          <div className="mx-auto max-w-7xl">
-            {isSolo ? (
-              <SoloDoctorSection
-                doctor={soloDoctor}
-                isAuthenticated={isAuthenticated}
-                isPatient={isPatient}
-                appointmentsHref={appointmentsHref}
-                loginHref={loginHref}
-                registerHref={registerHref}
-              />
-            ) : (
-              firstDoctors && (
-                <DoctorsClient
-                  initial={firstDoctors}
-                  specialties={specialties}
+          <section className={BAND_CANVAS}>
+            <div className={LANDING_CONTAINER}>
+              {isSolo ? (
+                <SoloDoctorSection
+                  doctor={soloDoctor}
                   isAuthenticated={isAuthenticated}
                   isPatient={isPatient}
                   appointmentsHref={appointmentsHref}
                   loginHref={loginHref}
                   registerHref={registerHref}
                 />
-              )
-            )}
-          </div>
-        </section>
+              ) : (
+                firstDoctors && (
+                  <DoctorsClient
+                    initial={firstDoctors}
+                    specialties={specialties}
+                    isAuthenticated={isAuthenticated}
+                    isPatient={isPatient}
+                    appointmentsHref={appointmentsHref}
+                    loginHref={loginHref}
+                    registerHref={registerHref}
+                  />
+                )
+              )}
+            </div>
+          </section>
 
-        <ServicesSection
-          services={landingServices}
-          packages={landingPackages}
-          isAuthenticated={isAuthenticated}
-          isPatient={isPatient}
-          appointmentsHref={appointmentsHref}
-          loginHref={loginHref}
-          registerHref={registerHref}
-        />
+          <ServicesSection
+            services={landingServices}
+            packages={landingPackages}
+            isAuthenticated={isAuthenticated}
+            isPatient={isPatient}
+            appointmentsHref={appointmentsHref}
+            loginHref={loginHref}
+            registerHref={registerHref}
+          />
 
-        <FeaturesSection solo={isSolo} />
-        {!isSolo && <SpecialtiesSection specialties={specialties} />}
-        <StatsSection doctorCount={doctorCount} appointmentCount={appointmentCount} solo={solo} />
-        <FAQSection solo={isSolo} />
-      </main>
+          <BookingStudioSection
+            index={bookingIndex}
+            initialDoctors={isSolo ? null : firstDoctors}
+            isAuthenticated={isAuthenticated}
+            isPatient={isPatient}
+            appointmentsHref={appointmentsHref}
+            loginHref={loginHref}
+            registerHref={registerHref}
+          />
+
+          <HowItWorksSection solo={isSolo} />
+          {myUpcoming && myStats && myPastVisits && myRecords ? (
+            <MyAppointmentsSection
+              index={bookingIndex + 1}
+              clinicName={clinic.name}
+              appointments={myUpcoming}
+              pastVisits={myPastVisits}
+              records={myRecords}
+              historyDoctors={myHistoryDoctors}
+              stats={myStats}
+            />
+          ) : (
+            // Visitors (and staff) still get the "مواعيدي" tab's section: a
+            // prompt to sign in as a patient.
+            <MyAppointmentsSignIn
+              index={bookingIndex + 1}
+              isAuthenticated={isAuthenticated}
+              loginHref={loginHref}
+              registerHref={registerHref}
+            />
+          )}
+
+          {isPatient && (
+            <MyPackagesSection
+              packages={myPackages}
+              names={{ categories: categoryName, services: serviceName }}
+            />
+          )}
+
+          <FeaturesSection solo={isSolo} />
+          {!isSolo && <SpecialtiesSection specialties={specialties} />}
+          <StatsSection doctorCount={doctorCount} appointmentCount={appointmentCount} solo={solo} />
+          <FAQSection solo={isSolo} />
+        </main>
+      </BookingStudioProvider>
 
       <FooterSection
         brandName={clinic.name}
@@ -274,6 +339,8 @@ export async function ClinicLanding({ clinic }: { clinic: ClinicSummary }) {
         doctorsLabel={doctorsLabel}
         loginHref={loginHref}
         registerHref={registerHref}
+        hasServices={landingServices.length > 0}
+        hasPackages={landingPackages.length > 0}
       />
 
       {/* AI assistant — for patients and visitors only. A signed-in patient chats

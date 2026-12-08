@@ -44,7 +44,7 @@ export default function SetPasswordForm({
       </div>
 
       <div className="mb-8">
-        <h1 className="mb-2 font-heading text-3xl font-bold text-primary">{title}</h1>
+        <h1 className="mb-2 font-heading text-3xl font-bold text-heading">{title}</h1>
         <p className="font-sans text-sm text-text/50">{subtitle}</p>
       </div>
 

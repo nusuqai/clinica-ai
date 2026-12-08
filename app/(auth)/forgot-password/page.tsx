@@ -40,7 +40,7 @@ export default function ForgotPasswordPage() {
             <CheckCircle2 className="h-8 w-8 text-accent" />
           </div>
         </div>
-        <h1 className="mb-3 font-heading text-2xl font-bold text-primary">
+        <h1 className="mb-3 font-heading text-2xl font-bold text-heading">
           تحقّق من بريدك الإلكتروني
         </h1>
         <p className="mb-8 font-sans text-sm leading-relaxed text-text/50">
@@ -49,7 +49,7 @@ export default function ForgotPasswordPage() {
         </p>
         <Link
           href="/login"
-          className="inline-flex items-center gap-1.5 font-sans text-sm font-medium text-primary transition-colors hover:text-primary/70"
+          className="inline-flex items-center gap-1.5 font-sans text-sm font-medium text-heading transition-colors hover:text-heading/70"
         >
           <ArrowLeft className="h-4 w-4" />
           العودة لتسجيل الدخول
@@ -65,7 +65,7 @@ export default function ForgotPasswordPage() {
       </div>
 
       <div className="mb-8">
-        <h1 className="mb-2 font-heading text-3xl font-bold text-primary">نسيت كلمة المرور؟</h1>
+        <h1 className="mb-2 font-heading text-3xl font-bold text-heading">نسيت كلمة المرور؟</h1>
         <p className="font-sans text-sm text-text/50">
           أدخل بريدك الإلكتروني وسنرسل لك رابطاً لإعادة التعيين
         </p>

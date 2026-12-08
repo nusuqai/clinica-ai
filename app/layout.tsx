@@ -107,7 +107,12 @@ function safeUrl(origin: string): URL | undefined {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ar" dir="rtl" className={`${tajawal.variable} ${cairo.variable} ${amiri.variable}`}>
+    <html
+      lang="ar"
+      dir="rtl"
+      suppressHydrationWarning
+      className={`${tajawal.variable} ${cairo.variable} ${amiri.variable}`}
+    >
       <body
         suppressHydrationWarning
         className="flex min-h-screen max-w-[100vw] flex-col overflow-x-hidden font-sans text-text antialiased selection:bg-accent/30 selection:text-primary"
