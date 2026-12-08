@@ -49,7 +49,7 @@ export function useHistoryFilters() {
 }
 
 const control =
-  "rounded-xl border border-border bg-background px-3 py-2 font-sans text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30";
+  "rounded-xl border border-border bg-surface px-3 py-2 font-sans text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30";
 
 export function HistoryFilters({
   filters,
@@ -67,13 +67,13 @@ export function HistoryFilters({
     <div className="mb-4 flex flex-wrap items-center gap-2">
       {searchPlaceholder && (
         <div className="relative">
-          <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
             type="text"
             value={c.search}
             onChange={(e) => c.setSearch(e.target.value)}
             placeholder={searchPlaceholder}
-            className={`${control} w-60 pr-9`}
+            className={`${control} w-60 ps-9`}
           />
         </div>
       )}

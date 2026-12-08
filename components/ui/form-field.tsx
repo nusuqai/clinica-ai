@@ -71,7 +71,7 @@ type ControlRef = { controlRef?: React.Ref<HTMLElement> };
 
 const SIZE_CLASSES = {
   default: "",
-  lg: "h-12 rounded-2xl bg-white px-4 focus:border-accent focus:ring-accent/40 focus-visible:border-accent focus-visible:ring-accent/40",
+  lg: "h-12 rounded-2xl bg-surface px-4 focus:border-accent focus:ring-accent/40 focus-visible:border-accent focus-visible:ring-accent/40",
 } as const;
 
 type NativeInputProps = Omit<React.ComponentProps<"input">, "type" | "className" | "size">;

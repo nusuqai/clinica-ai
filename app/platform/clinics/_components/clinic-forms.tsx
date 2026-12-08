@@ -13,6 +13,7 @@ import { Card } from "@/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { toFormData } from "@/lib/form-data";
 import { LogoUploadField } from "./logo-upload-field";
+import { brandCssVars } from "@/lib/brand-colors";
 import {
   createClinicSchema,
   updateClinicSchema,
@@ -40,6 +41,30 @@ const KIND_OPTIONS: { value: Kind; label: string }[] = [
 ];
 
 /** CENTER / SOLO_DOCTOR picker. Radix single toggle can be cleared — ignore that. */
+/**
+ * How the clinic site will look with these colours — after the same contrast
+ * adjustments the site applies (a light primary is darkened for white text).
+ */
+function BrandPreview({ primary, accent }: { primary: string; accent: string }) {
+  const vars = brandCssVars(primary, accent);
+  if (!vars) return null;
+  return (
+    <div
+      className="flex items-center gap-3 rounded-lg px-3 py-2 text-xs text-white sm:col-span-2"
+      style={{ backgroundColor: `rgb(${vars.primary})` }}
+    >
+      <span className="font-medium">معاينة ألوان الموقع</span>
+      <span
+        className="rounded-md px-2 py-0.5 font-semibold text-white"
+        style={{ backgroundColor: `rgb(${vars.accent})` }}
+      >
+        احجز موعدك
+      </span>
+      <span style={{ color: `rgb(${vars.accent})` }}>نص مميز</span>
+    </div>
+  );
+}
+
 function KindPicker({
   value,
   onChange,
@@ -130,6 +155,10 @@ export function CreateClinicForm() {
         <LogoUploadField
           value={form.watch("logoUrl")}
           onChange={(url) => form.setValue("logoUrl", url, { shouldDirty: true })}
+          onColors={(c) => {
+            form.setValue("primaryColor", c.primary, { shouldDirty: true, shouldValidate: true });
+            form.setValue("accentColor", c.accent, { shouldDirty: true, shouldValidate: true });
+          }}
           name={form.watch("name")}
           disabled={pending}
         />
@@ -150,6 +179,7 @@ export function CreateClinicForm() {
           className="flex-1"
         />
       </div>
+      <BrandPreview primary={form.watch("primaryColor")} accent={form.watch("accentColor")} />
       <p className="text-xs text-muted-foreground sm:col-span-2">
         سيتم إنشاء حساب لمدير العيادة (أو استخدام حسابه الحالي) وتعيينه مسؤولاً عن هذه العيادة.
       </p>
@@ -274,6 +304,10 @@ export function ClinicCard({ clinic }: ClinicCardProps) {
         <LogoUploadField
           value={form.watch("logoUrl")}
           onChange={(url) => form.setValue("logoUrl", url, { shouldDirty: true })}
+          onColors={(c) => {
+            form.setValue("primaryColor", c.primary, { shouldDirty: true, shouldValidate: true });
+            form.setValue("accentColor", c.accent, { shouldDirty: true, shouldValidate: true });
+          }}
           clinicId={clinic.id}
           name={clinic.name}
           disabled={pending}
@@ -294,6 +328,7 @@ export function ClinicCard({ clinic }: ClinicCardProps) {
             className="flex-1"
           />
         </div>
+        <BrandPreview primary={form.watch("primaryColor")} accent={form.watch("accentColor")} />
         <div className="flex items-center gap-3">
           <Button type="submit" variant="outline" size="sm" loading={pending}>
             حفظ

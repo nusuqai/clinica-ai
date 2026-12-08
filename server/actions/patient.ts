@@ -172,8 +172,13 @@ export async function publicDoctorsPageAction(
     id: d.id,
     specialty: d.specialty,
     title: d.title,
+    sex: d.sex,
     services: services.get(d.id) ?? [],
-    profile: { fullName: d.profile.fullName, phone: d.profile.phone },
+    profile: {
+      fullName: d.profile.fullName,
+      phone: d.profile.phone,
+      avatarUrl: d.profile.avatarUrl,
+    },
     _count: { appointments: d._count.appointments },
   }));
 }

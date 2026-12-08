@@ -331,7 +331,7 @@ function Row({
 }
 
 // The queue / arrival-priority status line for a non-slot booking.
-function QueueValue({ appt }: { appt: AppointmentDetailView }) {
+export function QueueValue({ appt }: { appt: AppointmentDetailView }) {
   if (appt.arrivalBased && !appt.arrived) {
     return <span>يُعطى رقم الدور عند الوصول للعيادة حسب أسبقية الحضور</span>;
   }
@@ -359,7 +359,7 @@ function QueueValue({ appt }: { appt: AppointmentDetailView }) {
 
 /** The visit's service lines: booked price (with offer / package) and, once
  *  completed, the actual quantity and final price. */
-function VisitItems({
+export function VisitItems({
   appt,
   priceEditorRole,
 }: {

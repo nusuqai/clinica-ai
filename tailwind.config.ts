@@ -9,16 +9,23 @@ const config: Config = {
     extend: {
       colors: {
         // ClinicaAI brand palette (preserved from the original Vite app)
+        // Brand colours as "r g b" variables so a clinic's site can re-theme them
+        // (defaults = the ClinicaAI navy #0B1F3A / cyan #00C2CB, in globals.css).
         primary: {
-          DEFAULT: "#0B1F3A",
+          DEFAULT: "rgb(var(--brand-primary) / <alpha-value>)",
           foreground: "hsl(var(--primary-foreground))",
         },
         accent: {
-          DEFAULT: "#00C2CB",
+          DEFAULT: "rgb(var(--brand-accent) / <alpha-value>)",
           foreground: "hsl(var(--accent-foreground))",
         },
-        background: "#F0F4F8",
-        text: "#1C1C1E",
+        // Page canvas / body text / card surface / heading ink, as "r g b"
+        // variables so the clinic site can switch them for its dark mode
+        // (light defaults = the original #F0F4F8 / #1C1C1E / white / brand navy).
+        background: "rgb(var(--canvas) / <alpha-value>)",
+        text: "rgb(var(--ink) / <alpha-value>)",
+        surface: "rgb(var(--surface) / <alpha-value>)",
+        heading: "rgb(var(--heading) / <alpha-value>)",
         // shadcn/ui semantic tokens (driven by CSS variables in globals.css)
         secondary: {
           DEFAULT: "hsl(var(--secondary))",

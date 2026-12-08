@@ -14,7 +14,22 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { publicServiceProvidersAction, requestMyPackageAction } from "@/server/actions/patient";
 import { durationText, servicePriceText } from "@/lib/catalog";
 import { formatFee } from "@/lib/currency";
-import { BookAppointmentModal } from "./book-appointment-modal";
+import { useBookingStudio } from "./booking-studio";
+import { CardDeck } from "./card-deck";
+import { SummaryCard } from "./summary-card";
+import {
+  BAND_CANVAS,
+  SHOWCASE_GRID,
+  BAND_WHITE,
+  CARD_FOOTER,
+  CARD_SHELL,
+  LANDING_CONTAINER,
+  SEGMENTED_ITEM,
+  CHIP_BORDER,
+  SUMMARY_BG,
+  SectionIntro,
+  pad2,
+} from "./landing-ui";
 
 /** A service as the public landing shows it (never carries AI-only notes). */
 export interface LandingService {
@@ -75,168 +90,302 @@ export function ServicesSection({
     [services]
   );
   const [category, setCategory] = useState(ALL);
+  const [srvIdx, setSrvIdx] = useState(0);
+  const [pkgIdx, setPkgIdx] = useState(0);
   const [picking, setPicking] = useState<LandingService | null>(null);
-  const [booking, setBooking] = useState<{
-    doctor: { id: string; name: string; specialty: string };
-    serviceId: string;
-  } | null>(null);
+  const { startBooking } = useBookingStudio();
   const [requesting, setRequesting] = useState<LandingPackage | null>(null);
 
   if (services.length === 0 && packages.length === 0) return null;
   const visible = category === ALL ? services : services.filter((s) => s.categoryId === category);
+  const activeCategory = categories.find(([id]) => id === category)?.[1] ?? null;
 
-  return (
-    <section id="services" className="bg-muted px-6 py-20">
-      <div className="mx-auto max-w-7xl">
-        <div className="mb-10 text-center">
-          <h2 className="font-heading text-3xl font-extrabold text-primary lg:text-4xl">
-            خدماتنا وأسعارها
-          </h2>
-          <p className="mt-3 font-sans text-base text-text/60">اختر الخدمة واحجز موعدك مباشرة</p>
-        </div>
+  // Summary figures for the services in view.
+  const prices = visible.map((s) => s.price).filter((v): v is number => v != null);
+  const durations = visible.map((s) => s.durationMin).filter((v): v is number => !!v);
+  const minDur = durations.length ? Math.min(...durations) : null;
+  const maxDur = durations.length ? Math.max(...durations) : null;
+  const srvCurrentIdx = Math.min(srvIdx, Math.max(visible.length - 1, 0));
+  const pkgCurrentIdx = Math.min(pkgIdx, Math.max(packages.length - 1, 0));
 
-        {categories.length > 1 && (
-          <ToggleGroup
-            type="single"
-            value={category}
-            onValueChange={(v) => v && setCategory(v)}
-            className="mb-8 flex flex-wrap justify-center gap-2"
-          >
-            <ToggleGroupItem value={ALL} className="rounded-full px-4">
-              الكل
-            </ToggleGroupItem>
-            {categories.map(([id, name]) => (
-              <ToggleGroupItem key={id} value={id} className="rounded-full px-4">
-                {name}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        )}
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {visible.map((s) => {
-            const priceText = servicePriceText(s);
-            const offerPrice =
-              s.offer?.price != null
-                ? s.pricingType === "PER_UNIT"
-                  ? `${formatFee(s.offer.price)} / ${s.unitLabel ?? "وحدة"}`
-                  : formatFee(s.offer.price)
-                : null;
-            return (
-              <div
-                key={s.id}
-                className="flex flex-col rounded-2xl border border-border bg-white p-5"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <p className="font-heading text-base font-bold text-text">{s.name}</p>
-                  {categories.length > 1 && (
-                    <Badge variant="muted" className="shrink-0">
-                      {s.categoryName}
-                    </Badge>
-                  )}
-                </div>
-                {s.description && (
-                  <p className="mt-1 line-clamp-2 font-sans text-sm text-text/60">
-                    {s.description}
-                  </p>
-                )}
-                <div className="mt-3 flex flex-col gap-1 font-sans text-sm">
-                  {s.price == null &&
-                  (s.pricingType === "FIXED" || s.pricingType === "PER_UNIT") ? (
-                    <span className="text-text/60">السعر حسب الطبيب</span>
-                  ) : (
-                    <span
-                      className={
-                        offerPrice ? "text-text/40 line-through" : "font-semibold text-text"
-                      }
-                    >
-                      {priceText}
-                    </span>
-                  )}
-                  {s.offer && (
-                    <span className="flex flex-wrap items-center gap-1.5 text-accent">
-                      <Tag className="h-3.5 w-3.5" />
-                      {offerPrice && <span className="font-semibold">{offerPrice}</span>}
-                      <span>{s.offer.label}</span>
-                      {s.offer.endsAt && (
-                        <span className="text-xs text-text/50">حتى {shortDay(s.offer.endsAt)}</span>
-                      )}
-                    </span>
-                  )}
-                  {s.durationMin && (
-                    <span className="flex items-center gap-1.5 text-xs text-text/50">
-                      <Clock className="h-3.5 w-3.5" />
-                      {durationText(s.durationMin)}
-                    </span>
-                  )}
-                </div>
-                {s.bookable && (
-                  <Button onClick={() => setPicking(s)} className="mt-4 w-full">
-                    احجز الخدمة
-                  </Button>
+  const renderService = (s: LandingService, idx: number, interactive: boolean) => {
+    const priceText = servicePriceText(s);
+    const offerPrice =
+      s.offer?.price != null
+        ? s.pricingType === "PER_UNIT"
+          ? `${formatFee(s.offer.price)} / ${s.unitLabel ?? "وحدة"}`
+          : formatFee(s.offer.price)
+        : null;
+    const byDoctor = s.price == null && (s.pricingType === "FIXED" || s.pricingType === "PER_UNIT");
+    return (
+      <article className={CARD_SHELL}>
+        <div
+          aria-hidden="true"
+          className="h-1 w-full bg-gradient-to-l from-accent via-accent/40 to-transparent opacity-75"
+        />
+        <div className="flex flex-1 flex-col p-[22px]">
+          <div className="mb-4 flex items-center gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-background">
+              <Sparkles className="h-5 w-5 text-accent" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 font-sans text-xs text-text/50">
+                <span className="font-heading font-semibold tabular-nums text-accent">
+                  {pad2(idx + 1)}
+                </span>
+                {categories.length > 1 && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="truncate font-medium">{s.categoryName}</span>
+                  </>
                 )}
               </div>
-            );
-          })}
-        </div>
-
-        {packages.length > 0 && (
-          <div className="mt-14">
-            <h3 className="mb-6 flex items-center justify-center gap-2 font-heading text-2xl font-bold text-primary">
-              <Package className="h-6 w-6" />
-              الباقات
-            </h3>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {packages.map((p) => (
-                <div
-                  key={p.id}
-                  className="flex flex-col rounded-2xl border border-accent/30 bg-white p-5"
-                >
-                  <p className="font-heading text-base font-bold text-text">{p.name}</p>
-                  <p className="mt-1 font-sans text-sm text-text/60">{p.includes.join(" + ")}</p>
-                  <p className="mt-3 font-sans text-lg font-bold text-accent">
-                    {formatFee(p.price)}
-                  </p>
-                  <p className="font-sans text-xs text-text/50">
-                    صالحة {p.validityDays} يوماً من الشراء
-                  </p>
-                  {p.description && (
-                    <p className="mt-2 font-sans text-xs text-text/60">{p.description}</p>
-                  )}
-                  <Button
-                    variant="outline"
-                    onClick={() => setRequesting(p)}
-                    className="mt-4 w-full"
-                  >
-                    اطلب الباقة
-                  </Button>
+              {s.durationMin && (
+                <div className="mt-0.5 flex items-center gap-1 font-sans text-[11px] text-text/60">
+                  <Clock className="h-3 w-3" />
+                  {durationText(s.durationMin)}
                 </div>
-              ))}
+              )}
             </div>
           </div>
+          <h3 className="font-heading text-lg font-semibold leading-snug text-text">{s.name}</h3>
+          {s.description && (
+            <p className="mt-2.5 line-clamp-2 font-sans text-sm leading-relaxed text-text/60">
+              {s.description}
+            </p>
+          )}
+          {s.offer && (
+            <div className="mt-auto pt-3.5">
+              <span className="flex flex-wrap items-center gap-1.5 border-t border-border pt-3 font-sans text-xs font-medium text-accent">
+                <Tag className="h-3.5 w-3.5" />
+                <span>{s.offer.label}</span>
+                {s.offer.endsAt && (
+                  <span className="text-text/50">حتى {shortDay(s.offer.endsAt)}</span>
+                )}
+              </span>
+            </div>
+          )}
+        </div>
+        <div className={CARD_FOOTER}>
+          <div className="min-w-0">
+            {byDoctor ? (
+              <>
+                <div className="font-sans text-sm text-text/60">السعر حسب الطبيب</div>
+                {offerPrice && (
+                  <div className="font-heading text-base font-bold tabular-nums leading-tight text-accent">
+                    {offerPrice}
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="font-sans text-[11px] text-text/50">السعر</div>
+                {offerPrice ? (
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="font-heading text-xl font-bold tabular-nums leading-tight text-text">
+                      {offerPrice}
+                    </span>
+                    <span className="font-sans text-xs text-text/40 line-through">{priceText}</span>
+                  </div>
+                ) : (
+                  <div className="font-heading text-xl font-bold tabular-nums leading-tight text-text">
+                    {priceText}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+          {s.bookable && (
+            <Button
+              tabIndex={interactive ? undefined : -1}
+              onClick={() => setPicking(s)}
+              className="h-auto shrink-0 rounded-xl px-4 py-2.5 text-[13px] font-semibold hover:bg-accent"
+            >
+              احجز الخدمة
+            </Button>
+          )}
+        </div>
+      </article>
+    );
+  };
+
+  const renderPackage = (p: LandingPackage, _idx: number, interactive: boolean) => (
+    <article className={CARD_SHELL}>
+      <div className="flex flex-1 flex-col p-[22px]">
+        <div className="flex items-center justify-between gap-2 border-b border-border pb-3.5 font-sans text-xs">
+          <span className="truncate font-semibold text-accent">{p.categoryName}</span>
+          <span className="shrink-0 tabular-nums text-text/60">
+            صالحة {p.validityDays} يوماً من الشراء
+          </span>
+        </div>
+        <h3 className="mt-4 font-heading text-lg font-semibold text-text">{p.name}</h3>
+        <p className="mt-2 font-sans text-sm leading-relaxed text-text/70">
+          {p.includes.join(" + ")}
+        </p>
+        {p.description && (
+          <p className="mt-2.5 font-sans text-xs leading-relaxed text-text/60">{p.description}</p>
         )}
       </div>
+      <div className={CARD_FOOTER}>
+        <div>
+          <div className="font-sans text-[11px] text-text/50">إجمالي الباقة</div>
+          <div className="font-heading text-xl font-bold tabular-nums leading-tight text-text">
+            {formatFee(p.price)}
+          </div>
+        </div>
+        <Button
+          tabIndex={interactive ? undefined : -1}
+          onClick={() => setRequesting(p)}
+          className="h-auto shrink-0 rounded-xl px-4 py-2.5 text-[13px] font-semibold hover:bg-accent"
+        >
+          اطلب الباقة
+        </Button>
+      </div>
+    </article>
+  );
+
+  return (
+    <>
+      {services.length > 0 && (
+        <section id="services" className={BAND_WHITE}>
+          <div className={LANDING_CONTAINER}>
+            <SectionIntro
+              index={2}
+              kicker="الخدمات والأسعار"
+              title="خدماتنا وأسعارها"
+              description="اختر الخدمة واحجز موعدك مباشرة"
+            />
+
+            {categories.length > 1 && (
+              <ToggleGroup
+                type="single"
+                value={category}
+                onValueChange={(v) => {
+                  if (!v) return;
+                  setCategory(v);
+                  setSrvIdx(0);
+                }}
+                className="mb-7 flex flex-wrap justify-start gap-1.5"
+              >
+                <ToggleGroupItem value={ALL} className={`${SEGMENTED_ITEM} ${CHIP_BORDER}`}>
+                  الكل
+                </ToggleGroupItem>
+                {categories.map(([id, name]) => (
+                  <ToggleGroupItem
+                    key={id}
+                    value={id}
+                    className={`${SEGMENTED_ITEM} ${CHIP_BORDER}`}
+                  >
+                    {name}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            )}
+
+            <div className={SHOWCASE_GRID}>
+              <CardDeck
+                items={visible}
+                index={srvCurrentIdx}
+                onIndexChange={setSrvIdx}
+                getKey={(s) => s.id}
+                renderCard={renderService}
+                label="الخدمات"
+              />
+              <SummaryCard
+                image={SUMMARY_BG}
+                icon={Sparkles}
+                chip={activeCategory ? "القسم الحالي" : "جميع الخدمات"}
+                countLabel={`${visible.length} خدمة`}
+                title={activeCategory ?? "خدماتنا وأسعارها"}
+                description="اختر الخدمة واحجز موعدك مباشرة"
+                stats={[
+                  { value: String(visible.length), label: "خدمات" },
+                  {
+                    value: prices.length ? formatFee(Math.min(...prices)) : "—",
+                    label: "يبدأ من",
+                  },
+                  {
+                    value:
+                      minDur == null
+                        ? "—"
+                        : minDur === maxDur
+                          ? `${minDur} د`
+                          : `${minDur}–${maxDur} د`,
+                    label: "مدة الجلسة",
+                  },
+                ]}
+                current={
+                  visible[srvCurrentIdx]
+                    ? {
+                        label: "الخدمة المعروضة حالياً",
+                        name: visible[srvCurrentIdx].name,
+                        index: srvCurrentIdx,
+                        total: visible.length,
+                      }
+                    : null
+                }
+              />
+            </div>
+          </div>
+        </section>
+      )}
+
+      {packages.length > 0 && (
+        <section id="packages" className={BAND_CANVAS}>
+          <div className={LANDING_CONTAINER}>
+            <SectionIntro
+              index={services.length > 0 ? 3 : 2}
+              kicker="الباقات"
+              title="الباقات"
+              description="اطلب الباقة واستخدمها في حجوزاتك، ويُدفع المبلغ في العيادة."
+            />
+            <div className={SHOWCASE_GRID}>
+              <CardDeck
+                items={packages}
+                index={pkgCurrentIdx}
+                onIndexChange={setPkgIdx}
+                getKey={(p) => p.id}
+                renderCard={renderPackage}
+                label="الباقات"
+              />
+              <SummaryCard
+                image={SUMMARY_BG}
+                icon={Package}
+                chip="الباقات"
+                countLabel={`${packages.length} باقة`}
+                title="باقات العيادة"
+                description="سعر واحد للباقة وصلاحية محددة لاستخدامها في حجوزاتك."
+                stats={[
+                  { value: String(packages.length), label: "باقات" },
+                  {
+                    value: formatFee(Math.min(...packages.map((p) => p.price))),
+                    label: "تبدأ من",
+                  },
+                  {
+                    value: `${Math.max(...packages.map((p) => p.validityDays))} يوماً`,
+                    label: "أطول صلاحية",
+                  },
+                ]}
+                current={{
+                  label: "الباقة المعروضة حالياً",
+                  name: packages[pkgCurrentIdx].name,
+                  index: pkgCurrentIdx,
+                  total: packages.length,
+                }}
+              />
+            </div>
+          </div>
+        </section>
+      )}
 
       {picking && (
         <ProviderPicker
           service={picking}
           onClose={() => setPicking(null)}
           onPick={(doctor) => {
-            setBooking({ doctor, serviceId: picking.id });
+            startBooking({ ...doctor, displayName: doctor.name, services: [] }, [picking.id]);
             setPicking(null);
           }}
-        />
-      )}
-      {booking && (
-        <BookAppointmentModal
-          doctor={booking.doctor}
-          initialServiceIds={[booking.serviceId]}
-          isAuthenticated={isAuthenticated}
-          isPatient={isPatient}
-          appointmentsHref={appointmentsHref}
-          loginHref={loginHref}
-          registerHref={registerHref}
-          onClose={() => setBooking(null)}
         />
       )}
       {requesting && (
@@ -247,7 +396,7 @@ export function ServicesSection({
           onClose={() => setRequesting(null)}
         />
       )}
-    </section>
+    </>
   );
 }
 
@@ -279,7 +428,7 @@ function ProviderPicker({
   }, [service.id]);
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="w-[calc(100%-2rem)] max-w-md rounded-2xl bg-white">
+      <DialogContent className="w-[calc(100%-2rem)] max-w-md rounded-2xl bg-surface">
         <DialogTitle className="font-heading text-lg font-bold text-text">
           {service.name}
         </DialogTitle>
@@ -334,7 +483,7 @@ function RequestPackageDialog({
   const [isPending, startTransition] = useTransition();
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="w-[calc(100%-2rem)] max-w-md rounded-2xl bg-white">
+      <DialogContent className="w-[calc(100%-2rem)] max-w-md rounded-2xl bg-surface">
         <DialogTitle className="font-heading text-lg font-bold text-text">{pkg.name}</DialogTitle>
         <DialogDescription className="font-sans text-sm text-text/60">
           {pkg.includes.join(" + ")} · {formatFee(pkg.price)} · صالحة {pkg.validityDays} يوماً
@@ -369,7 +518,7 @@ function RequestPackageDialog({
                 <select
                   value={branchId}
                   onChange={(e) => setBranchId(e.target.value)}
-                  className="h-10 rounded-lg border border-border bg-white px-3"
+                  className="h-10 rounded-lg border border-border bg-surface px-3"
                 >
                   {pkg.branches.map((b) => (
                     <option key={b.id} value={b.id}>

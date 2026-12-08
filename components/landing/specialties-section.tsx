@@ -1,4 +1,5 @@
 import { HeartPulse, Bone, Baby, Brain, Eye, Stethoscope, Ear, Pill } from "lucide-react";
+import { BAND_WHITE, LANDING_CONTAINER, SectionIntro } from "./landing-ui";
 
 const SPECIALTY_ICONS: Record<string, typeof HeartPulse> = {
   قلب: HeartPulse,
@@ -23,34 +24,35 @@ export function SpecialtiesSection({ specialties }: Props) {
   if (specialties.length === 0) return null;
 
   return (
-    <section className="bg-muted px-6 py-20">
-      <div className="mx-auto max-w-7xl">
-        <div className="mb-12 text-center">
-          <h2 className="font-heading text-3xl font-extrabold text-primary lg:text-4xl">
-            التخصصات المتاحة
-          </h2>
-          <p className="mt-3 font-sans text-base text-text/60">
-            نغطي مجموعة واسعة من التخصصات الطبية
-          </p>
-        </div>
+    <section className={BAND_WHITE}>
+      <div className={LANDING_CONTAINER}>
+        <SectionIntro
+          kicker="الأقسام الطبية"
+          title="التخصصات المتاحة"
+          description="نغطي مجموعة واسعة من التخصصات الطبية"
+        />
 
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {specialties.map((spec) => {
             const Icon = iconFor(spec.name);
             return (
-              // Opens the booking block below with this specialty selected
+              // Opens the booking block above with this specialty selected
               // (DoctorsClient reads the #specialty=… hash).
               <a
                 key={spec.id}
                 href={`#specialty=${spec.id}`}
-                className="group flex flex-col items-center gap-3 rounded-2xl border border-border bg-white p-6 text-center transition-all hover:-translate-y-1 hover:border-accent/40 hover:shadow-md"
+                className="group flex items-center gap-4 rounded-[18px] border border-border bg-surface px-5 py-4 shadow-[0_8px_24px_-18px_rgb(var(--brand-primary)/0.18)] transition-[border-color,box-shadow] duration-200 hover:border-accent/50 hover:shadow-[0_20px_40px_-20px_rgb(var(--brand-primary)/0.25)]"
               >
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary transition-colors group-hover:bg-accent">
-                  <Icon className="h-6 w-6 text-white" />
+                <div className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[14px] bg-primary transition-colors group-hover:bg-accent">
+                  <Icon className="h-5 w-5 text-white" />
                 </div>
-                <div>
-                  <p className="font-sans text-sm font-semibold text-text">{spec.name}</p>
-                  <p className="mt-0.5 font-sans text-xs text-text/50">{spec.count} طبيب</p>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-heading text-sm font-semibold text-text">
+                    {spec.name}
+                  </p>
+                  <p className="mt-0.5 font-sans text-xs tabular-nums text-text/50">
+                    {spec.count} طبيب
+                  </p>
                 </div>
               </a>
             );
