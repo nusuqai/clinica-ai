@@ -23,16 +23,30 @@ const optionalColor = z
     "لون غير صالح، مثال: #0B1F3A"
   );
 
-const clinicBranding = {
-  name: z.string().trim().min(1, "اسم العيادة مطلوب."),
-  logoUrl: optionalUrl,
+/** The clinic site's theme colours; empty falls back to the logo's or the default theme. */
+const brandColors = {
   primaryColor: optionalColor,
   accentColor: optionalColor,
 };
 
+/**
+ * A clinic's slug is its subdomain: lowercase a-z, digits and inner hyphens.
+ * Empty is allowed — the server then derives one from the clinic name.
+ */
+const optionalSlug = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .refine(
+    (v) => v === "" || /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(v),
+    "حروف إنجليزية صغيرة وأرقام وشرطات فقط، دون شرطة في البداية أو النهاية."
+  );
+
 export const createClinicSchema = z.object({
-  ...clinicBranding,
-  slug: z.string().trim(),
+  name: z.string().trim().min(1, "اسم العيادة مطلوب."),
+  slug: optionalSlug,
+  logoUrl: optionalUrl,
+  ...brandColors,
   adminName: z.string().trim().min(1, "أدخل اسم مدير العيادة."),
   adminEmail: email,
   adminPhone: z.string().trim(),
@@ -40,7 +54,13 @@ export const createClinicSchema = z.object({
 });
 export type CreateClinicValues = z.infer<typeof createClinicSchema>;
 
-export const updateClinicSchema = z.object(clinicBranding);
+/** The clinic's basics, as the platform console's Info tab edits them. */
+export const updateClinicSchema = z.object({
+  name: z.string().trim().min(1, "اسم العيادة مطلوب."),
+  description: z.string().trim().max(2000, "الوصف طويل جداً (2000 حرف كحد أقصى)."),
+  logoUrl: optionalUrl,
+  ...brandColors,
+});
 export type UpdateClinicValues = z.infer<typeof updateClinicSchema>;
 
 /** A clinic knowledge document; mirrors the server's checks in server/services/knowledge.ts. */

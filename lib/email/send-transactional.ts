@@ -66,7 +66,7 @@ export async function sendClinicLowUnitsAlert(args: {
 
     const { subject, html } = clinicLowUnitsAlertEmail({
       ...args,
-      actionUrl: `${appUrl()}/platform/credits`,
+      actionUrl: `${appUrl()}/platform/ai?tab=clinics`,
     });
 
     // One message per mailbox: the wrapper takes a single recipient, and a

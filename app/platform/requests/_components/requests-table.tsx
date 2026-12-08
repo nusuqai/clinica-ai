@@ -86,7 +86,7 @@ export default function RequestsTable({
                 </TableCell>
                 <TableCell className="px-4 py-3">
                   {r.status === ClinicRequestStatus.PENDING ? (
-                    <RequestActions requestId={r.id} />
+                    <RequestActions request={r} />
                   ) : (
                     <span className="text-xs text-muted-foreground">—</span>
                   )}

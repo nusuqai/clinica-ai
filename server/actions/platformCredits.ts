@@ -1,14 +1,12 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePlatform } from "@/lib/platform/revalidate";
 import { requirePlatformAdmin } from "@/lib/auth";
 import {
   topUpClinicUnits,
   adjustClinicUnits,
   setClinicLowUnitsThreshold,
 } from "@/server/services/aiCredit";
-
-const CREDITS_PATH = "/platform/credits";
 
 type ActionError = { ok: false; reason: "error"; message: string };
 
@@ -44,7 +42,7 @@ export async function topUpClinicUnitsAction(input: {
       admin.id,
       input.note?.trim() || undefined
     );
-    revalidatePath(CREDITS_PATH);
+    revalidatePlatform();
     return { ok: true, unitBalance };
   } catch (err) {
     console.error("Failed to top up clinic units:", err);
@@ -70,7 +68,7 @@ export async function adjustClinicUnitsAction(input: {
       admin.id,
       input.note?.trim() || undefined
     );
-    revalidatePath(CREDITS_PATH);
+    revalidatePlatform();
     return { ok: true, unitBalance };
   } catch (err) {
     console.error("Failed to adjust clinic units:", err);
@@ -90,7 +88,7 @@ export async function setClinicLowUnitsThresholdAction(input: {
   }
   try {
     await setClinicLowUnitsThreshold(input.clinicId, threshold);
-    revalidatePath(CREDITS_PATH);
+    revalidatePlatform();
     return { ok: true, threshold };
   } catch (err) {
     console.error("Failed to set clinic low-units threshold:", err);

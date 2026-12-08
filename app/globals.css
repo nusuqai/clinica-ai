@@ -41,6 +41,12 @@
     --sidebar-accent-foreground: 0 0% 100%;
     --sidebar-border: 215 40% 22%;
     --sidebar-ring: 182 100% 40%;
+    /* Data-viz series, in fixed categorical order (blue, orange, aqua) —
+       validated for colour-vision deficiency on the white card surface. Below
+       3:1 against white, so every chart using them also prints its values. */
+    --chart-1: 212 75% 51%;
+    --chart-2: 20 90% 57%;
+    --chart-3: 168 100% 36%;
   }
 
   body {

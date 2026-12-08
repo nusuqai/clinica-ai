@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePlatform } from "@/lib/platform/revalidate";
 import { requirePlatformAdmin } from "@/lib/auth";
 import * as KnowledgeService from "@/server/services/knowledge";
 
@@ -20,8 +20,6 @@ import * as KnowledgeService from "@/server/services/knowledge";
  * no tenant to infer from the host.
  */
 
-const KNOWLEDGE_PATH = "/platform/knowledge";
-
 export async function createClinicKnowledgeDocAction(input: {
   clinicId: string;
   slug: string;
@@ -33,7 +31,7 @@ export async function createClinicKnowledgeDocAction(input: {
   await requirePlatformAdmin();
   const result = await KnowledgeService.createKnowledgeDoc(input);
   if (!result.ok) return { error: result.error };
-  revalidatePath(KNOWLEDGE_PATH);
+  revalidatePlatform();
   return { success: true as const, id: result.data.id };
 }
 
@@ -54,7 +52,7 @@ export async function updateClinicKnowledgeDocAction(input: {
 
   const result = await KnowledgeService.updateKnowledgeDoc(input);
   if (!result.ok) return { error: result.error };
-  revalidatePath(KNOWLEDGE_PATH);
+  revalidatePlatform();
   return { success: true as const };
 }
 
@@ -69,7 +67,7 @@ export async function toggleClinicKnowledgeDocActiveAction(input: {
 
   const result = await KnowledgeService.setKnowledgeDocActive(input.id, input.isActive);
   if (!result.ok) return { error: result.error };
-  revalidatePath(KNOWLEDGE_PATH);
+  revalidatePlatform();
   return { success: true as const };
 }
 
@@ -80,6 +78,6 @@ export async function deleteClinicKnowledgeDocAction(input: { clinicId: string; 
 
   const result = await KnowledgeService.deleteKnowledgeDoc(input.id);
   if (!result.ok) return { error: result.error };
-  revalidatePath(KNOWLEDGE_PATH);
+  revalidatePlatform();
   return { success: true as const };
 }

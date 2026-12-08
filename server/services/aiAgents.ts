@@ -94,11 +94,14 @@ export interface PlatformAiAgentsOverview {
 
 const HOURS_SELECT = { dayOfWeek: true, startTime: true, endTime: true } as const;
 
-/** Every clinic's AI employees in one query, for the platform console. */
-export async function getPlatformAiAgentsOverview(): Promise<PlatformAiAgentsOverview> {
+/** Every active clinic's AI employees in one query, or just `clinicId`'s (active
+ *  or not) for its detail page on the platform console. */
+export async function getPlatformAiAgentsOverview(
+  clinicId?: string
+): Promise<PlatformAiAgentsOverview> {
   const now = new Date();
   const clinics = await prisma.clinic.findMany({
-    where: { isActive: true },
+    where: clinicId ? { id: clinicId } : { isActive: true },
     orderBy: { name: "asc" },
     select: {
       id: true,

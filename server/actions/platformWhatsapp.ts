@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePlatform } from "@/lib/platform/revalidate";
 import { requirePlatformAdmin } from "@/lib/auth";
 import { Prisma } from "@prisma/client";
 import {
@@ -49,8 +49,6 @@ import {
  * kept thin over the shared lib/meta helpers.
  */
 
-const WHATSAPP_PATH = "/platform/whatsapp";
-
 type ActionError = { ok: false; reason: "not_configured" | "error"; message?: string };
 
 // ─── Connection config ───────────────────────────────────────────────────────
@@ -73,7 +71,7 @@ export async function saveClinicWhatsappConfigAction(input: {
       wabaId: input.wabaId,
       accessToken: input.accessToken,
     });
-    revalidatePath(WHATSAPP_PATH);
+    revalidatePlatform();
     return { ok: true, webhookToken, verifyToken };
   } catch (err) {
     // phoneNumberId is unique across clinics: point at the fix, not the stack.
@@ -104,7 +102,7 @@ export async function disconnectClinicWhatsappAction(input: {
   await requirePlatformAdmin();
   try {
     await deleteWhatsappConfig(input.clinicId);
-    revalidatePath(WHATSAPP_PATH);
+    revalidatePlatform();
     return { ok: true };
   } catch (err) {
     console.error("Failed to disconnect WhatsApp:", err);
@@ -136,7 +134,7 @@ export async function startClinicEvolutionAction(input: {
     input.phone,
     input.branchId ?? null
   );
-  if (res.ok) revalidatePath(WHATSAPP_PATH);
+  if (res.ok) revalidatePlatform();
   return res;
 }
 
@@ -175,7 +173,7 @@ export async function disconnectClinicEvolutionAction(input: {
 }): Promise<EvolutionDisconnectResult> {
   await requirePlatformAdmin();
   const res = await disconnectEvolutionFor(platformManager(input.clinicId), input.configId);
-  if (res.ok) revalidatePath(WHATSAPP_PATH);
+  if (res.ok) revalidatePlatform();
   return res;
 }
 
@@ -186,7 +184,7 @@ export async function deleteClinicEvolutionNumberAction(input: {
 }): Promise<DeleteNumberResult> {
   await requirePlatformAdmin();
   const res = await deleteNumberFor(platformManager(input.clinicId), input.configId);
-  if (res.ok) revalidatePath(WHATSAPP_PATH);
+  if (res.ok) revalidatePlatform();
   return res;
 }
 
@@ -197,7 +195,7 @@ export async function setClinicPrimaryNumberAction(input: {
 }): Promise<SetPrimaryResult> {
   await requirePlatformAdmin();
   const res = await setPrimaryFor(platformManager(input.clinicId), input.configId);
-  if (res.ok) revalidatePath(WHATSAPP_PATH);
+  if (res.ok) revalidatePlatform();
   return res;
 }
 
@@ -218,7 +216,7 @@ export async function setClinicNumberBranchAction(input: {
 }): Promise<SetBranchResult> {
   await requirePlatformAdmin();
   const res = await setBranchFor(platformManager(input.clinicId), input.configId, input.branchId);
-  if (res.ok) revalidatePath(WHATSAPP_PATH);
+  if (res.ok) revalidatePlatform();
   return res;
 }
 
@@ -296,7 +294,7 @@ export async function createClinicTemplateAction(input: {
       buttons: buttons.length > 0 ? buttons : undefined,
       bodyExamples: input.bodyExamples,
     });
-    revalidatePath(WHATSAPP_PATH);
+    revalidatePlatform();
     return { ok: true, status: result.status };
   } catch (err) {
     console.error("Failed to create template:", err);
@@ -319,7 +317,7 @@ export async function deleteClinicTemplateAction(input: {
 
   try {
     await deleteMessageTemplate(creds.accessToken, creds.wabaId, input.name);
-    revalidatePath(WHATSAPP_PATH);
+    revalidatePlatform();
     return { ok: true };
   } catch (err) {
     console.error("Failed to delete template:", err);

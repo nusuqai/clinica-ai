@@ -79,7 +79,7 @@ export const navConfig: Record<"doctor" | "admin", NavItem[]> = {
       icon: Smartphone,
       permission: "whatsapp",
       // Connecting the clinic to Meta (credentials, templates, setup guide) is
-      // platform-admin work and lives at /platform/whatsapp.
+      // platform-admin work: the WhatsApp tab of the clinic in /platform/clinics.
       children: [
         {
           href: "/admin/whatsapp/automation",

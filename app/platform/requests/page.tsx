@@ -7,6 +7,7 @@ import { ClinicRequestStatus } from "@prisma/client";
 import { FilterBar } from "@/components/ui/filter-bar";
 import { CLINIC_REQUEST_STATUS_LABELS } from "@/lib/labels";
 import RequestsTable from "./_components/requests-table";
+import PageHeader from "@/components/admin/page-header";
 
 interface PageProps {
   searchParams: Promise<{ status?: string }>;
@@ -22,9 +23,10 @@ export default async function PlatformRequestsPage({ searchParams }: PageProps) 
   return (
     <PendingNavigationProvider>
       <div>
-        <h1 className="mb-6 font-heading text-2xl font-bold text-foreground">
-          طلبات إنشاء العيادات
-        </h1>
+        <PageHeader
+          title="طلبات العيادات"
+          subtitle="طلبات إنشاء عيادة من صفحة التسجيل. الموافقة تفتح نموذج إنشاء العيادة مُعبّأً بالطلب."
+        />
 
         <FilterBar
           fields={[

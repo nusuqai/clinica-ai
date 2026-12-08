@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidatePlatform } from "@/lib/platform/revalidate";
 import { ClinicKind, ClinicRequestStatus, Role, type Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
@@ -50,10 +51,10 @@ export async function clinicsPageAction(
           name: true,
           slug: true,
           logoUrl: true,
-          primaryColor: true,
-          accentColor: true,
           isActive: true,
           kind: true,
+          createdAt: true,
+          aiCredit: { select: { unitBalance: true, lowUnitsThreshold: true, aiEnabled: true } },
           _count: { select: { members: true, doctors: true } },
         },
         ...args,
@@ -227,102 +228,6 @@ async function getOrCreateAuthUser(
   throw new Error(error?.message ?? "تعذّر إنشاء حساب المستخدم");
 }
 
-export async function approveClinicRequest(requestId: string) {
-  const reviewer = await requirePlatform();
-
-  const request = await prisma.clinicRequest.findUnique({
-    where: { id: requestId },
-  });
-  if (!request) return { error: "الطلب غير موجود" };
-  if (request.status !== ClinicRequestStatus.PENDING)
-    return { error: "تمت معالجة هذا الطلب بالفعل" };
-
-  const admin = createAdminClient();
-  try {
-    const slug = await uniqueSlug(request.requestedSlug ?? request.requestedClinicName);
-
-    const userId = await getOrCreateAuthUser(
-      admin,
-      request.requesterEmail,
-      request.requesterName,
-      request.requesterPhone
-    );
-
-    // Ensure the identity profile exists (created by the auth trigger).
-    let profile = await prisma.profile.findUnique({ where: { id: userId } });
-    if (!profile) {
-      await new Promise((r) => setTimeout(r, 500));
-      profile = await prisma.profile.findUnique({ where: { id: userId } });
-    }
-    if (!profile) {
-      await prisma.profile.create({
-        data: {
-          id: userId,
-          fullName: request.requesterName,
-          phone: request.requesterPhone,
-        },
-      });
-    }
-
-    const clinic = await prisma.$transaction(async (tx) => {
-      const c = await tx.clinic.create({
-        data: { name: request.requestedClinicName, slug },
-      });
-      // Every clinic must have at least one branch.
-      await tx.branch.create({
-        data: { clinicId: c.id, name: "الفرع الرئيسي", isMain: true },
-      });
-      await tx.clinicMember.upsert({
-        where: { userId_clinicId: { userId, clinicId: c.id } },
-        update: { role: Role.ADMIN },
-        create: { userId, clinicId: c.id, role: Role.ADMIN },
-      });
-      await tx.clinicRequest.update({
-        where: { id: requestId },
-        data: {
-          status: ClinicRequestStatus.APPROVED,
-          reviewedById: reviewer.id,
-          reviewedAt: new Date(),
-          createdClinicId: c.id,
-        },
-      });
-      return c;
-    });
-
-    await ensureClinicAiCredit(clinic.id);
-    await seedDefaultClinicRoles(clinic.id);
-
-    const domain = await provisionClinicDomain(clinic.slug);
-
-    // Invite the new clinic admin to set their password. Best-effort: approval
-    // already succeeded, so a mail failure must not roll it back — surface it as
-    // a soft warning the UI can show while still reporting success.
-    const invite = await sendClinicApprovedInvite({
-      email: request.requesterEmail,
-      name: request.requesterName,
-      clinicName: clinic.name,
-      // Open on the clinic's own host — but only once its domain is live;
-      // until then the root domain is the one that is guaranteed to resolve.
-      clinicSlug: domain.ok ? clinic.slug : null,
-    }).catch((e) => ({
-      ok: false as const,
-      error: e instanceof Error ? e.message : "email failed",
-    }));
-
-    revalidatePath("/platform/requests");
-    revalidatePath("/platform/clinics");
-    return {
-      success: true,
-      clinicId: clinic.id,
-      slug: clinic.slug,
-      emailSent: invite.ok,
-      domainReady: domain.ok,
-    };
-  } catch (e) {
-    return { error: e instanceof Error ? e.message : "فشل الموافقة على الطلب" };
-  }
-}
-
 export async function rejectClinicRequest(requestId: string) {
   const reviewer = await requirePlatform();
   const request = await prisma.clinicRequest.update({
@@ -340,14 +245,30 @@ export async function rejectClinicRequest(requestId: string) {
     clinicName: request.requestedClinicName,
   }).catch(() => {});
 
-  revalidatePath("/platform/requests");
+  revalidatePlatform();
   return { success: true };
 }
 
 // ─── Platform admin: manage clinics directly ──────────────────────────────────
 
+/**
+ * Create a clinic and its managing admin. With `requestId`, this is how a
+ * pending clinic request is approved: the platform admin reviews (and may
+ * correct) what the requester typed, and the request is marked APPROVED in the
+ * same transaction that creates the clinic.
+ */
 export async function createClinic(formData: FormData) {
-  await requirePlatform();
+  const reviewer = await requirePlatform();
+  const requestId = (formData.get("requestId") as string)?.trim() || null;
+  if (requestId) {
+    const request = await prisma.clinicRequest.findUnique({
+      where: { id: requestId },
+      select: { status: true },
+    });
+    if (!request) return { error: "الطلب غير موجود" };
+    if (request.status !== ClinicRequestStatus.PENDING)
+      return { error: "تمت معالجة هذا الطلب بالفعل" };
+  }
   const name = (formData.get("name") as string)?.trim();
   if (!name) return { error: "اسم العيادة مطلوب" };
 
@@ -360,7 +281,23 @@ export async function createClinic(formData: FormData) {
 
   const admin = createAdminClient();
   try {
-    const slug = await uniqueSlug((formData.get("slug") as string)?.trim() || name);
+    // A slug typed by hand is used exactly as typed, or refused — silently
+    // renaming it to "x-2" would hand the clinic a subdomain nobody chose.
+    // Left empty, one is derived from the name and numbered until free.
+    const typedSlug = (formData.get("slug") as string)?.trim().toLowerCase() ?? "";
+    let slug: string;
+    if (typedSlug) {
+      if (slugify(typedSlug) !== typedSlug)
+        return { error: "المعرّف يقبل حروفاً إنجليزية صغيرة وأرقاماً وشرطات فقط." };
+      if (
+        RESERVED_SUBDOMAINS.has(typedSlug) ||
+        (await prisma.clinic.findUnique({ where: { slug: typedSlug }, select: { id: true } }))
+      )
+        return { error: "هذا المعرّف مستخدم بالفعل، اختر معرّفاً آخر." };
+      slug = typedSlug;
+    } else {
+      slug = await uniqueSlug(name);
+    }
 
     // Create (or reuse) the auth account that will manage this clinic, then set
     // it up as the clinic's ADMIN — same path as approving a clinic request.
@@ -400,6 +337,20 @@ export async function createClinic(formData: FormData) {
         update: { role: Role.ADMIN },
         create: { userId, clinicId: c.id, role: Role.ADMIN },
       });
+      if (requestId) {
+        // Guarded on PENDING so two admins approving at once can't both win:
+        // the loser's count is 0 and its whole transaction rolls back.
+        const { count } = await tx.clinicRequest.updateMany({
+          where: { id: requestId, status: ClinicRequestStatus.PENDING },
+          data: {
+            status: ClinicRequestStatus.APPROVED,
+            reviewedById: reviewer.id,
+            reviewedAt: new Date(),
+            createdClinicId: c.id,
+          },
+        });
+        if (count === 0) throw new Error("تمت معالجة هذا الطلب بالفعل");
+      }
       return c;
     });
 
@@ -408,8 +359,10 @@ export async function createClinic(formData: FormData) {
 
     const domain = await provisionClinicDomain(clinic.slug);
 
-    // Invite the clinic admin to set their password (best-effort).
-    const invite = await sendClinicCreatedInvite({
+    // Invite the clinic admin to set their password (best-effort). A request's
+    // requester gets the "your request was approved" wording.
+    const sendInvite = requestId ? sendClinicApprovedInvite : sendClinicCreatedInvite;
+    const invite = await sendInvite({
       email: adminEmail,
       name: adminName,
       clinicName: clinic.name,
@@ -421,7 +374,7 @@ export async function createClinic(formData: FormData) {
       error: e instanceof Error ? e.message : "email failed",
     }));
 
-    revalidatePath("/platform/clinics");
+    revalidatePlatform();
     return {
       success: true,
       clinicId: clinic.id,
@@ -475,12 +428,15 @@ export async function updateClinic(clinicId: string, formData: FormData) {
         ...(formData.has("accentColor") && {
           accentColor: (formData.get("accentColor") as string).trim() || null,
         }),
+        ...(formData.has("description") && {
+          description: (formData.get("description") as string).trim() || null,
+        }),
         ...(formData.has("isActive") && {
           isActive: formData.get("isActive") === "true",
         }),
       },
     });
-    revalidatePath("/platform/clinics");
+    revalidatePlatform();
     return { success: true as const };
   } catch (e) {
     return { error: e instanceof Error ? e.message : "فشل تحديث العيادة" };
@@ -498,7 +454,7 @@ export async function setClinicKindAction(clinicId: string, kind: ClinicKind) {
     return { error: "نوع العيادة غير صالح" };
   const res = await setClinicKind(clinicId, kind);
   if (!res.ok) return { error: res.error };
-  revalidatePath("/platform/clinics");
+  revalidatePlatform();
   // The clinic's landing page and dashboard both render differently per kind.
   revalidatePath("/", "layout");
   return { success: true as const };
