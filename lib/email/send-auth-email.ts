@@ -267,7 +267,12 @@ export async function sendClinicSignupOtp(args: {
     clinicName: args.clinicName,
     code: email_otp,
   });
-  return sendEmail({ to: args.email, subject, html });
+  const sent = await sendEmail({ to: args.email, subject, html });
+  // Unlike the best-effort emails, the code IS the signup: if it wasn't
+  // delivered, fail so the user sees an error instead of waiting on the verify
+  // page for an email that never comes. (sendEmail already logged the reason.)
+  if (!sent.ok) throw new Error("تعذّر إرسال رمز التحقق إلى بريدك. حاول مرة أخرى.");
+  return sent;
 }
 
 /** Email change → send a branded confirmation to the NEW address. */
