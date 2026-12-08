@@ -582,6 +582,7 @@ export function BookAppointmentModal({
             chosen={chosen}
             onChange={setChosen}
             onNext={() => setStep(1)}
+            stickyTop={inline ? "top-28 xl:top-16" : "-top-6"}
           />
         )}
 
@@ -1126,12 +1127,16 @@ function ServicesStep({
   chosen,
   onChange,
   onNext,
+  stickyTop,
 }: {
   services: BookableService[];
   loading: boolean;
   chosen: Record<string, string>;
   onChange: (next: Record<string, string>) => void;
   onNext: () => void;
+  /** Where the pinned "next" button sticks: the dialog's own scroll top, or
+   *  below the landing page's fixed nav when the flow is inline. */
+  stickyTop: string;
 }) {
   const [category, setCategory] = useState<string>(ALL_CATEGORIES);
   if (loading)
@@ -1171,6 +1176,18 @@ function ServicesStep({
             {count} {count === 1 ? "خدمة مختارة" : "خدمات مختارة"}
           </span>
         )}
+      </div>
+
+      {/* Next — pinned above the list so it's reachable without scrolling past
+          every service. */}
+      <div className={cn("sticky z-10 -my-1 bg-surface py-1", stickyTop)}>
+        <Button
+          onClick={onNext}
+          disabled={count === 0}
+          className="h-12 w-full rounded-2xl text-base font-semibold shadow-[0_14px_30px_-14px_rgb(var(--brand-primary)/0.7)] hover:bg-accent"
+        >
+          التالي — اختيار الموعد
+        </Button>
       </div>
 
       {/* Category chips */}
@@ -1270,14 +1287,6 @@ function ServicesStep({
           );
         })}
       </div>
-
-      <Button
-        onClick={onNext}
-        disabled={count === 0}
-        className="mt-1 h-12 w-full rounded-2xl text-base font-semibold shadow-[0_14px_30px_-14px_rgb(var(--brand-primary)/0.7)] hover:bg-accent"
-      >
-        التالي — اختيار الموعد
-      </Button>
     </div>
   );
 }
