@@ -98,3 +98,15 @@ export function upsertById<T extends { id: string }>(
   const added = incoming.filter((item) => !known.has(item.id));
   return where === "append" ? [...merged, ...added] : [...added, ...merged];
 }
+
+/** A whole list as a single, final page — for callers that already hold every row. */
+export function completePage<T>(items: T[]): Paginated<T> {
+  return {
+    items,
+    total: items.length,
+    page: 1,
+    pageSize: Math.max(items.length, 1),
+    pageCount: 1,
+    hasMore: false,
+  };
+}

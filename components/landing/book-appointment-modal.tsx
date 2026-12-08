@@ -582,7 +582,7 @@ export function BookAppointmentModal({
             chosen={chosen}
             onChange={setChosen}
             onNext={() => setStep(1)}
-            stickyTop={inline ? "top-28 xl:top-16" : "-top-6"}
+            sticky={inline ? "top-28 -mx-5 px-5 sm:-mx-7 sm:px-7 xl:top-16" : "-top-6 -mx-6 px-6"}
           />
         )}
 
@@ -1127,16 +1127,17 @@ function ServicesStep({
   chosen,
   onChange,
   onNext,
-  stickyTop,
+  sticky,
 }: {
   services: BookableService[];
   loading: boolean;
   chosen: Record<string, string>;
   onChange: (next: Record<string, string>) => void;
   onNext: () => void;
-  /** Where the pinned "next" button sticks: the dialog's own scroll top, or
-   *  below the landing page's fixed nav when the flow is inline. */
-  stickyTop: string;
+  /** Where the pinned bar sticks — the dialog's own scroll top, or below the
+   *  landing page's fixed nav when inline — plus the negative margin / padding
+   *  that make its band reach the container's edges. */
+  sticky: string;
 }) {
   const [category, setCategory] = useState<string>(ALL_CATEGORIES);
   if (loading)
@@ -1178,37 +1179,43 @@ function ServicesStep({
         )}
       </div>
 
-      {/* Next — pinned above the list so it's reachable without scrolling past
-          every service. */}
-      <div className={cn("sticky z-10 -my-1 bg-surface py-1", stickyTop)}>
+      {/* Pinned bar: the next button + the category chips, on a solid band
+          that runs edge to edge, so the service cards scroll underneath and
+          nothing is covered. On phones the chips are one swipeable row to keep
+          the bar short; from sm up they wrap. */}
+      <div
+        className={cn(
+          "sticky z-10 flex flex-col gap-3 border-b border-border/70 bg-surface pb-3 pt-2",
+          sticky
+        )}
+      >
         <Button
           onClick={onNext}
           disabled={count === 0}
-          className="h-12 w-full rounded-2xl text-base font-semibold shadow-[0_14px_30px_-14px_rgb(var(--brand-primary)/0.7)] hover:bg-accent"
+          className="h-12 w-full rounded-2xl text-base font-semibold shadow-[0_14px_30px_-14px_rgb(var(--brand-primary)/0.7)] hover:bg-accent disabled:bg-primary/45 disabled:opacity-100"
         >
           التالي — اختيار الموعد
         </Button>
-      </div>
 
-      {/* Category chips */}
-      {categories.length > 1 && (
-        <ToggleGroup
-          type="single"
-          value={category}
-          onValueChange={(v) => v && setCategory(v)}
-          className="flex flex-wrap justify-start gap-1.5"
-        >
-          {[ALL_CATEGORIES, ...categories].map((c) => (
-            <ToggleGroupItem
-              key={c}
-              value={c}
-              className="h-auto rounded-xl border border-border bg-surface px-3.5 py-2 text-[13px] text-text/65 hover:bg-background hover:text-text data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:font-semibold data-[state=on]:text-white"
-            >
-              {c === ALL_CATEGORIES ? "الكل" : c}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      )}
+        {categories.length > 1 && (
+          <ToggleGroup
+            type="single"
+            value={category}
+            onValueChange={(v) => v && setCategory(v)}
+            className="-mx-1 flex flex-nowrap justify-start gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden"
+          >
+            {[ALL_CATEGORIES, ...categories].map((c) => (
+              <ToggleGroupItem
+                key={c}
+                value={c}
+                className="h-auto shrink-0 whitespace-nowrap rounded-xl border border-border bg-surface px-3.5 py-2 text-[13px] text-text/65 hover:bg-background hover:text-text data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:font-semibold data-[state=on]:text-white"
+              >
+                {c === ALL_CATEGORIES ? "الكل" : c}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        )}
+      </div>
 
       {/* Service cards — tap to add / remove */}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

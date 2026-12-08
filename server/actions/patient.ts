@@ -24,7 +24,7 @@ import {
   type AnswersMap,
   type HealthQuestionView,
 } from "@/lib/health-profile";
-import { pageRequest, mapPage } from "@/lib/pagination";
+import { MAX_PAGE_SIZE, pageRequest, mapPage } from "@/lib/pagination";
 
 // ─── Profile mutations ────────────────────────────────────────────────────────
 
@@ -154,6 +154,29 @@ export async function myHistoryDoctorsAction() {
  * database by name and/or specialty. Scoped to the host's clinic, never to an
  * id from the client.
  */
+/** A doctor as the public landing shows it (and searches it, in the browser). */
+function toPublicDoctor(d: DoctorService.DoctorWithProfile, services: Map<string, string[]>) {
+  return {
+    id: d.id,
+    specialty: d.specialty,
+    specialtyId: d.specialtyId,
+    title: d.title,
+    sex: d.sex,
+    // Public profile text — searched, so «تقويم» or «زراعة» finds the doctor.
+    expertiseAreas: d.expertiseAreas,
+    qualifications: d.qualifications,
+    // What each practitioner provides instead of a single "fee" (prices are
+    // per service, shown in the booking modal).
+    services: services.get(d.id) ?? [],
+    profile: {
+      fullName: d.profile.fullName,
+      phone: d.profile.phone,
+      avatarUrl: d.profile.avatarUrl,
+    },
+    _count: { appointments: d._count.appointments },
+  };
+}
+
 export async function publicDoctorsPageAction(
   filters: { query?: string; specialtyId?: string },
   page: number
@@ -165,22 +188,25 @@ export async function publicDoctorsPageAction(
     { query: filters.query, specialtyId: filters.specialtyId, status: "active" },
     pageRequest(page, 12)
   );
-  // Only what the public cards show — what each practitioner provides instead
-  // of a single "fee" (prices are per service, shown in the booking modal).
   const services = await serviceNamesByDoctor(result.items.map((d) => d.id));
-  return mapPage(result, (d) => ({
-    id: d.id,
-    specialty: d.specialty,
-    title: d.title,
-    sex: d.sex,
-    services: services.get(d.id) ?? [],
-    profile: {
-      fullName: d.profile.fullName,
-      phone: d.profile.phone,
-      avatarUrl: d.profile.avatarUrl,
-    },
-    _count: { appointments: d._count.appointments },
-  }));
+  return mapPage(result, (d) => toPublicDoctor(d, services));
+}
+
+/**
+ * Every active doctor of the host clinic, loaded once with the landing page so
+ * the doctors section filters and searches in the browser — instant, with no
+ * request per keystroke. A clinic's team is small; MAX_PAGE_SIZE (200) caps it.
+ */
+export async function publicDoctorDirectoryAction() {
+  const clinic = await getHostClinic();
+  if (!clinic) throw new Error("العيادة غير موجودة");
+  const result = await DoctorService.listDoctorsPage(
+    clinic.id,
+    { status: "active" },
+    pageRequest(1, MAX_PAGE_SIZE)
+  );
+  const services = await serviceNamesByDoctor(result.items.map((d) => d.id));
+  return result.items.map((d) => toPublicDoctor(d, services));
 }
 
 // These availability reads also power the admin "book for a patient" modal. A

@@ -29,9 +29,10 @@ import {
   myPastVisitsPageAction,
   myRecordsPageAction,
   myHistoryDoctorsAction,
-  publicDoctorsPageAction,
+  publicDoctorDirectoryAction,
 } from "@/server/actions/patient";
 import { DoctorsClient } from "@/components/landing/doctors-client";
+import { completePage } from "@/lib/pagination";
 import { FeaturesSection } from "@/components/landing/features-section";
 import { SpecialtiesSection } from "@/components/landing/specialties-section";
 import { StatsSection } from "@/components/landing/stats-section";
@@ -91,7 +92,8 @@ export async function ClinicLanding({ clinic }: { clinic: ClinicSummary }) {
     // Counts for the stats + specialty sections; the doctor cards are paged.
     // Neither is shown on a solo clinic.
     isSolo ? Promise.resolve(null) : DoctorService.activeDoctorStats(clinic.id),
-    isSolo ? Promise.resolve(null) : publicDoctorsPageAction({}, 1),
+    // Every active doctor, once — the doctors section searches them in the browser.
+    isSolo ? Promise.resolve(null) : publicDoctorDirectoryAction(),
     // Only the number is shown — count, don't load every completed visit.
     AppointmentService.countAppointments(clinic.id, { status: AppointmentStatus.COMPLETED }),
     // A signed-in patient of THIS clinic also sees their own bookings here —
@@ -260,7 +262,7 @@ export async function ClinicLanding({ clinic }: { clinic: ClinicSummary }) {
               ) : (
                 firstDoctors && (
                   <DoctorsClient
-                    initial={firstDoctors}
+                    doctors={firstDoctors}
                     specialties={specialties}
                     isAuthenticated={isAuthenticated}
                     isPatient={isPatient}
@@ -285,7 +287,7 @@ export async function ClinicLanding({ clinic }: { clinic: ClinicSummary }) {
 
           <BookingStudioSection
             index={bookingIndex}
-            initialDoctors={isSolo ? null : firstDoctors}
+            initialDoctors={isSolo || !firstDoctors ? null : completePage(firstDoctors)}
             isAuthenticated={isAuthenticated}
             isPatient={isPatient}
             appointmentsHref={appointmentsHref}

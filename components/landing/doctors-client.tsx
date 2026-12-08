@@ -1,11 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Phone, Calendar, Search, Users } from "lucide-react";
-import type { Paginated } from "@/lib/pagination";
-import { publicDoctorsPageAction } from "@/server/actions/patient";
-import { useLoadMore } from "@/hooks/use-load-more";
-import { Spinner } from "@/components/ui/spinner";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { Phone, Calendar, Search, Sparkles, Users, X } from "lucide-react";
+import type { publicDoctorDirectoryAction } from "@/server/actions/patient";
+import { searchDoctors, type DoctorMatch } from "@/lib/doctor-search";
 import { toStudioDoctor, useBookingStudio } from "./booking-studio";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -26,11 +24,20 @@ import {
 import { CardDeck } from "./card-deck";
 import { SummaryCard } from "./summary-card";
 
-export type PublicDoctor = Awaited<ReturnType<typeof publicDoctorsPageAction>>["items"][number];
+export type PublicDoctor = Awaited<ReturnType<typeof publicDoctorDirectoryAction>>[number];
+
+/** Label for the "matched in …" hint on a card found by something other than its name. */
+const REASON_LABEL: Record<NonNullable<DoctorMatch<PublicDoctor>["reason"]>["field"], string> = {
+  specialty: "التخصص",
+  service: "خدمة",
+  expertise: "مجالات الخبرة",
+  qualification: "المؤهلات",
+  phone: "الهاتف",
+};
 
 interface Props {
-  /** First page of the clinic's active doctors (no filters). */
-  initial: Paginated<PublicDoctor>;
+  /** Every active doctor of the clinic — filtered and searched in the browser. */
+  doctors: PublicDoctor[];
   /** Specialties that have active doctors — the filter pills. */
   specialties: { id: string; name: string; count?: number }[];
   isAuthenticated: boolean;
@@ -46,7 +53,7 @@ interface Props {
 const ALL = "all";
 
 export function DoctorsClient({
-  initial,
+  doctors: allDoctors,
   specialties,
   isAuthenticated,
   isPatient,
@@ -57,14 +64,12 @@ export function DoctorsClient({
   const { startBooking, clinic } = useBookingStudio();
 
   // Filters are local state (not the URL — that would re-render the whole
-  // landing page); the database applies them and pages the result.
+  // landing page). The page holds every active doctor, so filtering and the
+  // search (lib/doctor-search) run right here: instant, no request per key.
   const [specialtyId, setSpecialtyId] = useState("");
   const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
-  useEffect(() => {
-    const t = setTimeout(() => setQuery(search.trim()), 300);
-    return () => clearTimeout(t);
-  }, [search]);
+  // Typing stays responsive; the deck re-renders a beat behind if needed.
+  const query = useDeferredValue(search.trim());
 
   // A specialty card elsewhere on the page links to #specialty=<id>: select that
   // specialty and bring the doctors block into view. The hash is then reset to
@@ -85,23 +90,22 @@ export function DoctorsClient({
     return () => window.removeEventListener("hashchange", applyHash);
   }, [specialties]);
 
-  const filters = { query: query || undefined, specialtyId: specialtyId || undefined };
-  const {
-    items: doctors,
-    total,
-    hasMore,
-    loading,
-    error,
-    loadMore,
-  } = useLoadMore(
-    initial,
-    (page) => publicDoctorsPageAction(filters, page),
-    JSON.stringify(filters)
+  // Search first, over every specialty — so an empty result can still say
+  // "found in other specialties" — then narrow to the picked specialty.
+  const allMatches = useMemo(() => searchDoctors(allDoctors, query), [allDoctors, query]);
+  const matches = useMemo(
+    () =>
+      specialtyId ? allMatches.filter((m) => m.doctor.specialtyId === specialtyId) : allMatches,
+    [allMatches, specialtyId]
   );
+  const doctors = useMemo(() => matches.map((m) => m.doctor), [matches]);
+  const reasons = useMemo(() => new Map(matches.map((m) => [m.doctor.id, m.reason])), [matches]);
+  const total = doctors.length;
+  const elsewhere = specialtyId && total === 0 ? allMatches.length : 0;
   const pills = [{ id: "", name: "الكل" }, ...specialties];
 
   // The doctor in front of the deck; back to the first one when the filters change.
-  const filterKey = JSON.stringify(filters);
+  const filterKey = `${specialtyId}|${query}`;
   const [deckIdx, setDeckIdx] = useState(0);
   useEffect(() => setDeckIdx(0), [filterKey]);
   const current = doctors[Math.min(deckIdx, doctors.length - 1)] ?? null;
@@ -111,6 +115,7 @@ export function DoctorsClient({
     const shown = doctor.services.slice(0, 4);
     const more = doctor.services.length - shown.length;
     const photo = doctorPhoto(doctor.sex, doctor.profile.avatarUrl);
+    const reason = reasons.get(doctor.id);
     return (
       <article className={CARD_SHELL}>
         {/* Identity band: photo (own or placeholder by sex), else the clinic's logo */}
@@ -156,6 +161,15 @@ export function DoctorsClient({
 
         {/* Dossier */}
         <div className="flex flex-1 flex-col px-[22px] pb-5 pt-4">
+          {reason && (
+            <p className="mb-3 flex min-w-0 items-center gap-1.5 rounded-lg bg-accent/10 px-2.5 py-1.5 font-sans text-xs text-heading">
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-accent" />
+              <span className="shrink-0 font-semibold">
+                يطابق بحثك — {REASON_LABEL[reason.field]}:
+              </span>
+              <span className="min-w-0 truncate">{reason.text}</span>
+            </p>
+          )}
           {shown.length > 0 && (
             <ul className="divide-y divide-border border-y border-border">
               {shown.map((service, i) => (
@@ -212,7 +226,7 @@ export function DoctorsClient({
           description="اختر التخصص ثم الطبيب لحجز موعدك"
         />
 
-        {/* Specialty filter + name search — applied in the database */}
+        {/* Specialty filter + smart search — both run in the browser */}
         <div className="mb-7 flex flex-col gap-3.5 lg:flex-row lg:items-start lg:justify-between">
           {/* Radix can't select an empty value, so "الكل" (id "") maps to ALL. */}
           <ToggleGroup
@@ -233,25 +247,46 @@ export function DoctorsClient({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="ابحث باسم الطبيب..."
-              className="h-auto rounded-xl bg-surface py-3 pe-4 ps-10 text-text placeholder:text-text/40 focus-visible:border-accent focus-visible:ring-accent/20"
+              placeholder="ابحث بالاسم أو التخصص أو الخدمة..."
+              aria-label="ابحث عن طبيب بالاسم أو التخصص أو الخدمة"
+              className="h-auto rounded-xl bg-surface py-3 pe-10 ps-10 text-text placeholder:text-text/40 focus-visible:border-accent focus-visible:ring-accent/20"
             />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                aria-label="مسح البحث"
+                className="absolute end-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-text/40 transition-colors hover:bg-background hover:text-text"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
         </div>
 
         {/* Empty state */}
-        {doctors.length === 0 &&
-          (loading ? (
-            <div className="flex justify-center py-16">
-              <Spinner className="text-accent" />
-            </div>
-          ) : (
-            <div className="flex flex-col items-center gap-3 rounded-[18px] border border-dashed border-border bg-surface py-16 text-center">
-              <p className="font-sans text-text/50">
-                {query ? "لا يوجد طبيب بهذا الاسم" : "لا يوجد أطباء في هذا التخصص حالياً"}
-              </p>
-            </div>
-          ))}
+        {doctors.length === 0 && (
+          <div className="flex flex-col items-center gap-3 rounded-[18px] border border-dashed border-border bg-surface px-6 py-16 text-center">
+            <p className="font-sans text-text/60">
+              {query ? `لا توجد نتائج لـ «${query}»` : "لا يوجد أطباء في هذا التخصص حالياً"}
+            </p>
+            {query && elsewhere > 0 ? (
+              <Button
+                variant="outline"
+                onClick={() => setSpecialtyId("")}
+                className="h-auto rounded-xl px-4 py-2 text-[13px]"
+              >
+                {`عرض ${elsewhere} ${elsewhere === 1 ? "نتيجة" : "نتائج"} في كل التخصصات`}
+              </Button>
+            ) : (
+              query && (
+                <p className="font-sans text-xs text-text/45">
+                  جرّب اسم الطبيب أو التخصص أو الخدمة، مثل «أسنان» أو «تقويم»
+                </p>
+              )
+            )}
+          </div>
+        )}
 
         {/* Deck + summary */}
         {doctors.length > 0 && current && (
@@ -263,17 +298,8 @@ export function DoctorsClient({
                 onIndexChange={setDeckIdx}
                 getKey={(d) => d.id}
                 renderCard={renderCard}
-                wrap={!hasMore}
-                onReachEnd={loadMore}
                 label="الأطباء"
               />
-              {error && (
-                <div className="mt-3 text-center">
-                  <Button variant="link" onClick={loadMore} className="h-auto p-0 text-sm">
-                    تعذّر تحميل المزيد — إعادة المحاولة
-                  </Button>
-                </div>
-              )}
             </div>
             <SummaryCard
               image={SUMMARY_BG}
