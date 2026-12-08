@@ -31,11 +31,14 @@ type Tab = (typeof TABS)[number];
  * and how is it trending; where does the money go; which clinics.
  */
 export default async function PlatformAiPage({ searchParams }: PageProps) {
-  await requirePlatformAdmin();
   const sp = await searchParams;
   const range = parseAiRange(sp);
   const tab: Tab = TABS.includes(sp.tab as Tab) ? (sp.tab as Tab) : "overview";
-  const analytics = getAiAnalytics(range);
+  // The admin check rides on the data promise instead of blocking the shell:
+  // nothing before the <Suspense> is awaited, so a tab or range switch commits
+  // (and the URL updates) at once. The shell itself shows no data. The check
+  // stays here because a ?tab= switch renders this page without its layout.
+  const analytics = requirePlatformAdmin().then(() => getAiAnalytics(range));
 
   const href = (t: Tab) =>
     `/platform/ai?${new URLSearchParams({ ...aiRangeParams(range), tab: t })}`;

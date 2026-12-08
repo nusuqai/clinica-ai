@@ -1,16 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import {
-  BarChart3,
-  Bot,
-  BookOpen,
-  Coins,
-  HeartPulse,
-  Info,
-  MessageCircle,
-  BookMarked,
-} from "lucide-react";
+import { BookMarked } from "lucide-react";
 import { requirePlatformAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { parseAiRange } from "@/lib/platform/ai-range";
@@ -20,10 +11,7 @@ import { getPlatformAiAgentsOverview } from "@/server/services/aiAgents";
 import { getPlatformWhatsappOverview } from "@/server/services/whatsappOverview";
 import { countAnswersByQuestion, getClinicForm } from "@/server/services/health-profile";
 import { getClinicAiStatus } from "@/server/services/aiCredit";
-import LinkTabs from "@/components/general/link-tabs";
-import { Skeleton } from "@/components/ui/skeleton";
 import AiSettingsForm from "@/components/admin/ai/ai-settings-form";
-import { RememberClinic } from "@/app/platform/_components/recent-clinics";
 import { FigureGroup } from "@/app/platform/_components/ai/figures";
 import RangePicker from "@/app/platform/_components/ai/range-picker";
 import {
@@ -34,7 +22,8 @@ import {
   TrendAndUnits,
 } from "@/app/platform/_components/ai/ai-sections";
 import { AiAnalyticsSkeleton } from "@/app/platform/_components/ai/skeleton";
-import ClinicHeader from "./_components/clinic-header";
+import { TabSkeleton } from "./_components/clinic-tabs";
+import { clinicTab, type ClinicTab } from "./tabs";
 import InfoForm from "./_components/info-form";
 import UnitsPanel from "./_components/units-panel";
 import KnowledgeManager from "./_components/knowledge-manager";
@@ -47,100 +36,64 @@ interface PageProps {
   searchParams: Promise<{ tab?: string; range?: string; from?: string; to?: string }>;
 }
 
-const TABS = [
-  { value: "info", label: "البيانات", icon: <Info /> },
-  { value: "knowledge", label: "قاعدة المعرفة", icon: <BookOpen /> },
-  { value: "health", label: "ملف المريض", icon: <HeartPulse /> },
-  { value: "whatsapp", label: "واتساب", icon: <MessageCircle /> },
-  { value: "agents", label: "المساعد الذكي", icon: <Bot /> },
-  { value: "ai", label: "الاستهلاك", icon: <BarChart3 /> },
-  { value: "units", label: "الوحدات", icon: <Coins /> },
-] as const;
-type Tab = (typeof TABS)[number]["value"];
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /**
- * Everything about one clinic, in tabs. Only the open tab's data is fetched;
- * switching tabs is a URL change (?tab=), so any tab can be linked to directly.
+ * The active tab's panel. The header and tab bar live in the [id] layout, which
+ * a ?tab= switch doesn't re-render, so this page is all the server renders then.
+ * Nothing is awaited before the <Suspense>, so the navigation (and the URL)
+ * commits at once and the panel's data, auth check included, streams in.
  */
 export default async function PlatformClinicPage({ params, searchParams }: PageProps) {
-  await requirePlatformAdmin();
-  const { id } = await params;
-  if (!UUID_RE.test(id)) notFound();
-  const sp = await searchParams;
-  const tab: Tab = TABS.some((t) => t.value === sp.tab) ? (sp.tab as Tab) : "info";
-
-  const clinic = await prisma.clinic.findUnique({
-    where: { id },
-    select: {
-      id: true,
-      name: true,
-      slug: true,
-      description: true,
-      logoUrl: true,
-      isActive: true,
-      kind: true,
-      aiCredit: { select: { unitBalance: true, lowUnitsThreshold: true, aiEnabled: true } },
-    },
-  });
-  if (!clinic) notFound();
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
+  const tab = clinicTab(sp.tab);
 
   return (
-    <div>
-      <RememberClinic clinic={{ id: clinic.id, name: clinic.name, logoUrl: clinic.logoUrl }} />
-      <ClinicHeader
-        clinic={{
-          id: clinic.id,
-          name: clinic.name,
-          slug: clinic.slug,
-          logoUrl: clinic.logoUrl,
-          isActive: clinic.isActive,
-          kind: clinic.kind,
-          unitBalance: clinic.aiCredit?.unitBalance ?? 0,
-          lowUnitsThreshold: clinic.aiCredit?.lowUnitsThreshold ?? 50,
-          aiEnabled: clinic.aiCredit?.aiEnabled ?? true,
-        }}
-      />
-
-      <LinkTabs
-        value={tab}
-        tabs={TABS.map((t) => ({ ...t, href: `/platform/clinics/${id}?tab=${t.value}` }))}
-        skeletons={Object.fromEntries(
-          TABS.map((t) => [
-            t.value,
-            t.value === "ai" ? <AiAnalyticsSkeleton key="s" /> : <TabSkeleton key="s" />,
-          ])
-        )}
-      >
-        <Suspense key={tab} fallback={tab === "ai" ? <AiAnalyticsSkeleton /> : <TabSkeleton />}>
-          {tab === "info" && (
-            <FigureGroup title="البيانات الأساسية" className="max-w-3xl">
-              <InfoForm
-                clinic={{
-                  id: clinic.id,
-                  name: clinic.name,
-                  description: clinic.description,
-                  logoUrl: clinic.logoUrl,
-                  kind: clinic.kind,
-                }}
-              />
-            </FigureGroup>
-          )}
-          {tab === "knowledge" && <KnowledgeTab clinicId={id} />}
-          {tab === "health" && <HealthTab clinicId={id} />}
-          {tab === "whatsapp" && <WhatsappTab clinicId={id} />}
-          {tab === "agents" && <AgentsTab clinicId={id} />}
-          {tab === "ai" && <AiTab clinicId={id} params={sp} />}
-          {tab === "units" && <UnitsPanel clinicId={id} />}
-        </Suspense>
-      </LinkTabs>
-    </div>
+    <Suspense key={tab} fallback={tab === "ai" ? <AiAnalyticsSkeleton /> : <TabSkeleton />}>
+      <TabPanel tab={tab} clinicId={id} sp={sp} />
+    </Suspense>
   );
 }
 
-function TabSkeleton() {
-  return <Skeleton className="h-96 rounded-2xl" />;
+async function TabPanel({
+  tab,
+  clinicId,
+  sp,
+}: {
+  tab: ClinicTab;
+  clinicId: string;
+  sp: { range?: string; from?: string; to?: string };
+}) {
+  // A ?tab= switch fetches this page without the layouts above it, so the
+  // page has to check access itself.
+  await requirePlatformAdmin();
+  switch (tab) {
+    case "info":
+      return <InfoTab clinicId={clinicId} />;
+    case "knowledge":
+      return <KnowledgeTab clinicId={clinicId} />;
+    case "health":
+      return <HealthTab clinicId={clinicId} />;
+    case "whatsapp":
+      return <WhatsappTab clinicId={clinicId} />;
+    case "agents":
+      return <AgentsTab clinicId={clinicId} />;
+    case "ai":
+      return <AiTab clinicId={clinicId} params={sp} />;
+    case "units":
+      return <UnitsPanel clinicId={clinicId} />;
+  }
+}
+
+async function InfoTab({ clinicId }: { clinicId: string }) {
+  const clinic = await prisma.clinic.findUnique({
+    where: { id: clinicId },
+    select: { id: true, name: true, description: true, logoUrl: true, kind: true },
+  });
+  if (!clinic) notFound();
+  return (
+    <FigureGroup title="البيانات الأساسية" className="max-w-3xl">
+      <InfoForm clinic={clinic} />
+    </FigureGroup>
+  );
 }
 
 async function KnowledgeTab({ clinicId }: { clinicId: string }) {

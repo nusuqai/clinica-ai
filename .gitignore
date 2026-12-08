@@ -47,3 +47,4 @@ supabase/.temp
 .claude/*
 !.claude/skills/
 .claude/settings.local.json
+/home/farouk/NusuqAi-projects/clinica-ai/in-shape-clinic (4).html
