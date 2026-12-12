@@ -182,6 +182,10 @@ export interface TokenUsage {
   completionTokens: number;
   /** Input tokens read from OpenAI's prompt cache (billed ~0.1x input). */
   cachedInputTokens: number;
+  /** Input tokens WRITTEN to the prompt cache (gpt-6+: billed 1.25x input).
+   *  Also a subset of promptTokens, disjoint from cachedInputTokens. Absent /
+   *  0 for models that don't bill cache writes. */
+  cacheWriteTokens?: number;
   totalTokens: number;
   model: string;
 }

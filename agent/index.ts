@@ -3,7 +3,7 @@ import { createReactAgent } from "@langchain/langgraph/prebuilt";
 import { HumanMessage, AIMessage, ToolMessage } from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
 import { SenderType } from "@prisma/client";
-import { createModel } from "./model";
+import { cacheWriteTokensOf, createModel, DEFAULT_MODEL as MODEL_DEFAULT } from "./model";
 import { getToolsForRole } from "./tools";
 import { buildSystemPrompt } from "./prompts";
 import { compactToolResult } from "./history";
@@ -51,7 +51,7 @@ export type AgentStreamEvent =
 
 /** The model assumed when a provider response carries no model name. Exported
  *  so billing can label a usage row it had to synthesize (see agentRunner). */
-export const DEFAULT_MODEL = process.env.OPENAI_MODEL ?? "gpt-5.6-luna";
+export const DEFAULT_MODEL = process.env.OPENAI_MODEL ?? MODEL_DEFAULT;
 
 // LangGraph's default (25 steps ≈ 12 tool rounds) is tight once the agent pages
 // through lists itself (up to 3 pages per question, see LIST_RULES in prompts).
@@ -63,10 +63,12 @@ type CallUsage = Omit<TokenUsage, "model">;
 /**
  * Reads one LLM call's billable token counts off its final AIMessage.
  *
- * All counts come from LangChain's usage_metadata; cache reads are a subset of
- * input_tokens, not extra.
+ * Counts come from LangChain's usage_metadata; cache writes (which it drops)
+ * come from the raw usage on response_metadata. Cache reads and cache writes
+ * are both subsets of input_tokens, not extra.
  */
 function readCallUsage(msg: {
+  response_metadata?: unknown;
   usage_metadata?: {
     input_tokens?: number;
     output_tokens?: number;
@@ -79,6 +81,7 @@ function readCallUsage(msg: {
     promptTokens: u?.input_tokens ?? 0,
     completionTokens: u?.output_tokens ?? 0,
     cachedInputTokens: u?.input_token_details?.cache_read ?? 0,
+    cacheWriteTokens: cacheWriteTokensOf(msg),
     totalTokens: u?.total_tokens ?? 0,
   };
 }
@@ -87,11 +90,18 @@ function addCallUsage(sum: CallUsage, call: CallUsage): void {
   sum.promptTokens += call.promptTokens;
   sum.completionTokens += call.completionTokens;
   sum.cachedInputTokens += call.cachedInputTokens;
+  sum.cacheWriteTokens = (sum.cacheWriteTokens ?? 0) + (call.cacheWriteTokens ?? 0);
   sum.totalTokens += call.totalTokens;
 }
 
 function emptyUsage(): CallUsage {
-  return { promptTokens: 0, completionTokens: 0, cachedInputTokens: 0, totalTokens: 0 };
+  return {
+    promptTokens: 0,
+    completionTokens: 0,
+    cachedInputTokens: 0,
+    cacheWriteTokens: 0,
+    totalTokens: 0,
+  };
 }
 
 async function buildAgent(ctx: AgentContext) {

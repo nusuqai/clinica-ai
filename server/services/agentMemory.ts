@@ -2,7 +2,7 @@ import "server-only";
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { AppointmentStatus, OperationStatus, Prisma, Role, SenderType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { createModel } from "@/agent/model";
+import { cacheWriteTokensOf, createModel } from "@/agent/model";
 import { compactToolResult } from "@/agent/history";
 import { DEFAULT_MODEL } from "@/agent";
 import type { AgentContext, TokenUsage } from "@/agent/types";
@@ -252,6 +252,7 @@ async function summarizeSegment(ctx: AgentContext, segment: SessionMessage[]): P
       promptTokens: u?.input_tokens ?? 0,
       completionTokens: u?.output_tokens ?? 0,
       cachedInputTokens: u?.input_token_details?.cache_read ?? 0,
+      cacheWriteTokens: cacheWriteTokensOf(res),
       totalTokens: u?.total_tokens ?? 0,
       model:
         (res.response_metadata as { model_name?: string } | undefined)?.model_name ?? DEFAULT_MODEL,

@@ -1,5 +1,6 @@
 import "server-only";
 import type { TokenUsage } from "@/agent/types";
+import { DEFAULT_MODEL } from "@/agent/model";
 
 /**
  * Image understanding for patient photos (issue #52).
@@ -18,8 +19,8 @@ import type { TokenUsage } from "@/agent/types";
  */
 
 const OPENAI_BASE = "https://api.openai.com/v1";
-/** Same model the agent runs on (gpt-5.6-luna is multimodal — verified). */
-const VISION_MODEL = process.env.OPENAI_VISION_MODEL ?? process.env.OPENAI_MODEL ?? "gpt-5.6-luna";
+/** Same model the agent runs on (gpt-6-luna takes image input — per its model page). */
+const VISION_MODEL = process.env.OPENAI_VISION_MODEL ?? process.env.OPENAI_MODEL ?? DEFAULT_MODEL;
 
 /** What the vision pass is asked to produce: a faithful Arabic description a
  *  clinic assistant can then reason over, NOT a diagnosis or an answer. */
@@ -106,7 +107,7 @@ export async function describeImage(input: {
           input_tokens?: number;
           output_tokens?: number;
           total_tokens?: number;
-          input_tokens_details?: { cached_tokens?: number };
+          input_tokens_details?: { cached_tokens?: number; cache_write_tokens?: number };
         }
       | undefined) ?? {};
   const model = typeof json.model === "string" ? json.model : VISION_MODEL;
@@ -117,6 +118,7 @@ export async function describeImage(input: {
       promptTokens: u.input_tokens ?? 0,
       completionTokens: u.output_tokens ?? 0,
       cachedInputTokens: u.input_tokens_details?.cached_tokens ?? 0,
+      cacheWriteTokens: u.input_tokens_details?.cache_write_tokens ?? 0,
       totalTokens: u.total_tokens ?? 0,
       model,
     },

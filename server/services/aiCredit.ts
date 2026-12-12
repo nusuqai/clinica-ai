@@ -61,17 +61,44 @@ interface TokenRate {
   inputPerM: Prisma.Decimal;
   /** Prompt-cache reads (the cached share of input_tokens) — a steep discount. */
   cachedInputPerM: Prisma.Decimal;
+  /** Prompt-cache WRITES (gpt-6+: 1.25x input, 30-minute retention — the
+   *  default; we never request 12h retention, which costs 2.5x). Omitted for
+   *  models that don't bill writes: those tokens fall back to inputPerM. */
+  cacheWritePerM?: Prisma.Decimal;
   outputPerM: Prisma.Decimal;
 }
 
 /** OpenAI Standard-tier list prices in USD per 1,000,000 tokens, from
- *  developers.openai.com/api/docs/pricing (checked 2026-10-16). Snapshotted onto
- *  each usage log so historical cost stays correct when these change.
+ *  developers.openai.com/api/docs/pricing (gpt-6 rows checked 2026-12-13,
+ *  gpt-5.6 rows 2026-10-16). Snapshotted onto each usage log so historical cost
+ *  stays correct when these change.
  *
- *  gpt-5.6 rates are the short-context (≤272K input tokens per request) tier;
- *  the agent's requests stay well under that. Not modelled: the >272K tier and
- *  the 10% regional/data-residency uplift (we call the global endpoint). */
+ *  gpt-5.6/gpt-6 rates are the short-context (≤272K input tokens per request)
+ *  tier; the agent's requests stay well under that. Not modelled: the >272K
+ *  tier (2x input/cache, 1.5x output), 12h cache retention, and the 10%
+ *  regional/data-residency uplift (we call the global endpoint). */
 const PRICING: Record<string, TokenRate> = {
+  // GPT-6 reasoning family. Cache writes are billed separately (1.25x input) and
+  // reported as input_tokens_details.cache_write_tokens — live-verified on Luna:
+  // the first turn of a cache window writes ~the whole prompt.
+  "gpt-6.2-sol": {
+    inputPerM: D("2"),
+    cachedInputPerM: D("0.1"),
+    cacheWritePerM: D("2.5"),
+    outputPerM: D("10"),
+  },
+  "gpt-6.1-terra": {
+    inputPerM: D("1"),
+    cachedInputPerM: D("0.05"),
+    cacheWritePerM: D("1.25"),
+    outputPerM: D("5"),
+  },
+  "gpt-6-luna": {
+    inputPerM: D("0.1"),
+    cachedInputPerM: D("0.01"),
+    cacheWritePerM: D("0.125"),
+    outputPerM: D("0.5"),
+  },
   // GPT-5.6 reasoning family. Reasoning (thinking) tokens are billed as output
   // tokens and are already included in the reply's output_tokens count, so no
   // separate handling is needed here.
@@ -139,34 +166,47 @@ export interface CostBreakdown {
   rawCost: Prisma.Decimal;
   inputRatePerM: Prisma.Decimal;
   cachedInputRatePerM: Prisma.Decimal;
+  /** Rate the cache-write tokens were billed at (inputPerM for models without a
+   *  separate write price). */
+  cacheWriteRatePerM: Prisma.Decimal;
   outputRatePerM: Prisma.Decimal;
   /** Cache-read count clamped to promptTokens — what was actually billed at the
    *  cached rate, and what the usage log should record. */
   cachedInputTokens: number;
+  /** Cache-write count clamped to the input left after cache reads. */
+  cacheWriteTokens: number;
 }
 
 /**
  * Raw OpenAI list cost for a turn. Decimal only.
  *
- * promptTokens INCLUDES the cached share: cached tokens go at the cached rate,
- * the rest at the ordinary input rate. Completions go at output. (Same formula
- * as LangSmith's cost.)
+ * promptTokens INCLUDES both the cache-read and the cache-write shares: reads go
+ * at the cached rate, writes at the cache-write rate, the rest at the ordinary
+ * input rate. Completions go at output.
  */
 export function computeCost(usage: TokenUsage): CostBreakdown {
   const rate = rateFor(usage.model);
   const cachedInputTokens = Math.min(Math.max(usage.cachedInputTokens ?? 0, 0), usage.promptTokens);
-  const uncachedInputTokens = usage.promptTokens - cachedInputTokens;
+  const cacheWriteTokens = Math.min(
+    Math.max(usage.cacheWriteTokens ?? 0, 0),
+    usage.promptTokens - cachedInputTokens
+  );
+  const plainInputTokens = usage.promptTokens - cachedInputTokens - cacheWriteTokens;
+  const cacheWriteRatePerM = rate.cacheWritePerM ?? rate.inputPerM;
   const rawCost = rate.inputPerM
-    .mul(uncachedInputTokens)
+    .mul(plainInputTokens)
     .plus(rate.cachedInputPerM.mul(cachedInputTokens))
+    .plus(cacheWriteRatePerM.mul(cacheWriteTokens))
     .plus(rate.outputPerM.mul(usage.completionTokens))
     .div(TOKENS_PER_MILLION);
   return {
     rawCost,
     inputRatePerM: rate.inputPerM,
     cachedInputRatePerM: rate.cachedInputPerM,
+    cacheWriteRatePerM,
     outputRatePerM: rate.outputPerM,
     cachedInputTokens,
+    cacheWriteTokens,
   };
 }
 
@@ -309,8 +349,15 @@ export async function chargeUsage(args: {
       FOR UPDATE`;
 
     // (2) Compute the raw cost (Decimal only) — telemetry, not charged.
-    const { rawCost, inputRatePerM, cachedInputRatePerM, outputRatePerM, cachedInputTokens } =
-      computeCost(usage);
+    const {
+      rawCost,
+      inputRatePerM,
+      cachedInputRatePerM,
+      cacheWriteRatePerM,
+      outputRatePerM,
+      cachedInputTokens,
+      cacheWriteTokens,
+    } = computeCost(usage);
 
     // (3) Atomic unit decrement; the returned values are post-decrement.
     const credit = await tx.clinicAiCredit.update({
@@ -336,9 +383,11 @@ export async function chargeUsage(args: {
         promptTokens: usage.promptTokens,
         completionTokens: usage.completionTokens,
         cachedInputTokens,
+        cacheWriteTokens,
         totalTokens: usage.totalTokens,
         inputRatePerM,
         cachedInputRatePerM,
+        cacheWriteRatePerM,
         outputRatePerM,
         rawCost,
         unitsCharged: UNITS_PER_REPLY,
@@ -542,8 +591,15 @@ export async function chargeExtraction(args: {
   usage: TokenUsage;
 }): Promise<void> {
   const { clinicId, sessionId, messageId, usage } = args;
-  const { rawCost, inputRatePerM, cachedInputRatePerM, outputRatePerM, cachedInputTokens } =
-    computeCost(usage);
+  const {
+    rawCost,
+    inputRatePerM,
+    cachedInputRatePerM,
+    cacheWriteRatePerM,
+    outputRatePerM,
+    cachedInputTokens,
+    cacheWriteTokens,
+  } = computeCost(usage);
 
   await prisma.aiUsageLog.create({
     data: {
@@ -555,9 +611,11 @@ export async function chargeExtraction(args: {
       promptTokens: usage.promptTokens,
       completionTokens: usage.completionTokens,
       cachedInputTokens,
+      cacheWriteTokens,
       totalTokens: usage.totalTokens,
       inputRatePerM,
       cachedInputRatePerM,
+      cacheWriteRatePerM,
       outputRatePerM,
       rawCost,
       // Vision never costs the clinic a unit — only the reply it feeds does.
@@ -579,8 +637,15 @@ export async function logMemoryUsage(
   args: { clinicId: string; sessionId: string | null; messageId: string; usage: TokenUsage }
 ): Promise<void> {
   const { clinicId, sessionId, messageId, usage } = args;
-  const { rawCost, inputRatePerM, cachedInputRatePerM, outputRatePerM, cachedInputTokens } =
-    computeCost(usage);
+  const {
+    rawCost,
+    inputRatePerM,
+    cachedInputRatePerM,
+    cacheWriteRatePerM,
+    outputRatePerM,
+    cachedInputTokens,
+    cacheWriteTokens,
+  } = computeCost(usage);
   await tx.aiUsageLog.create({
     data: {
       clinicId,
@@ -591,9 +656,11 @@ export async function logMemoryUsage(
       promptTokens: usage.promptTokens,
       completionTokens: usage.completionTokens,
       cachedInputTokens,
+      cacheWriteTokens,
       totalTokens: usage.totalTokens,
       inputRatePerM,
       cachedInputRatePerM,
+      cacheWriteRatePerM,
       outputRatePerM,
       rawCost,
       unitsCharged: 0,

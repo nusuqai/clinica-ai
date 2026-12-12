@@ -1891,11 +1891,18 @@ model AiUsageLog {
   // written before cached tokens were captured — those billed every prompt
   // token at the full input rate.
   cachedInputTokens   Int?
+  // The share of promptTokens WRITTEN to the prompt cache (gpt-6+ bills these
+  // at cacheWriteRatePerM ≈ 1.25x input). Disjoint from cachedInputTokens. Null
+  // on audio rows and rows written before writes were captured (billed at the
+  // plain input rate).
+  cacheWriteTokens    Int?
   // Billed audio length for TRANSCRIPTION/TTS rows; null for REPLY rows.
   audioSeconds        Int?
   inputRatePerM       Decimal     @db.Decimal(12, 4)
   // Snapshot of the cached-input list rate; null wherever cachedInputTokens is.
   cachedInputRatePerM Decimal?    @db.Decimal(12, 4)
+  // Snapshot of the cache-write rate; null wherever cacheWriteTokens is.
+  cacheWriteRatePerM  Decimal?    @db.Decimal(12, 4)
   outputRatePerM      Decimal     @db.Decimal(12, 4)
   // Real OpenAI list cost of this call (USD, Decimal — never a JS float).
   // Telemetry only: clinics are charged in units, never in dollars.

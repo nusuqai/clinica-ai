@@ -170,8 +170,13 @@ export async function getAiAnalytics(range: AiRange, clinicId?: string): Promise
                COALESCE(SUM(u."cachedInputTokens"), 0)::float8 AS "cachedTokens",
                COALESCE(SUM(u."completionTokens"), 0)::float8 AS "outputTokens",
                COALESCE(SUM(u."audioSeconds"), 0)::float8 AS "audioSeconds",
-               COALESCE(SUM((COALESCE(u."promptTokens", 0) - COALESCE(u."cachedInputTokens", 0))
-                            * u."inputRatePerM"), 0)::float8 / 1000000 AS "inputUsd",
+               -- Uncached input; cache writes (gpt-6+) are part of it but billed at
+               -- their own snapshotted rate.
+               COALESCE(SUM((COALESCE(u."promptTokens", 0) - COALESCE(u."cachedInputTokens", 0)
+                             - COALESCE(u."cacheWriteTokens", 0)) * u."inputRatePerM"
+                            + COALESCE(u."cacheWriteTokens", 0)
+                              * COALESCE(u."cacheWriteRatePerM", u."inputRatePerM")), 0)::float8
+                 / 1000000 AS "inputUsd",
                COALESCE(SUM(COALESCE(u."cachedInputTokens", 0)
                             * COALESCE(u."cachedInputRatePerM", 0)), 0)::float8 / 1000000 AS "cachedUsd",
                COALESCE(SUM(COALESCE(u."completionTokens", 0) * u."outputRatePerM"), 0)::float8

@@ -313,15 +313,19 @@ export async function getPlatformAiOverview(windowDays = 30): Promise<PlatformAi
     }),
     // Cost by (clinic, kind), plus each kind's input / cached / output parts
     // recomputed from the snapshotted rates. promptTokens includes the cached
-    // share, so it is subtracted for the uncached context part. Audio rows have
+    // share, so it is subtracted for the uncached context part; cache writes
+    // (gpt-6+) are uncached context billed at their own snapshotted rate. Audio rows have
     // null token columns and come out as 0 for the parts (only REPLY uses them).
     prisma.$queryRaw<KindCostRow[]>`
       SELECT "clinicId",
              "kind",
              COUNT(*)::int AS calls,
              COALESCE(SUM("rawCost"), 0)::float8 AS "rawUsd",
-             COALESCE(SUM((COALESCE("promptTokens", 0) - COALESCE("cachedInputTokens", 0))
-                          * "inputRatePerM"), 0)::float8 / 1000000 AS "contextUsd",
+             COALESCE(SUM((COALESCE("promptTokens", 0) - COALESCE("cachedInputTokens", 0)
+                           - COALESCE("cacheWriteTokens", 0)) * "inputRatePerM"
+                          + COALESCE("cacheWriteTokens", 0)
+                            * COALESCE("cacheWriteRatePerM", "inputRatePerM")), 0)::float8
+               / 1000000 AS "contextUsd",
              COALESCE(SUM(COALESCE("cachedInputTokens", 0)
                           * COALESCE("cachedInputRatePerM", 0)), 0)::float8 / 1000000 AS "cachedContextUsd",
              COALESCE(SUM(COALESCE("completionTokens", 0)
