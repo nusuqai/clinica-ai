@@ -11,6 +11,7 @@ import { getPlatformAiAgentsOverview } from "@/server/services/aiAgents";
 import { getPlatformWhatsappOverview } from "@/server/services/whatsappOverview";
 import { countAnswersByQuestion, getClinicForm } from "@/server/services/health-profile";
 import { getClinicAiStatus } from "@/server/services/aiCredit";
+import { getClinicAiProfile } from "@/server/services/clinicAiProfile";
 import AiSettingsForm from "@/components/admin/ai/ai-settings-form";
 import { FigureGroup } from "@/app/platform/_components/ai/figures";
 import RangePicker from "@/app/platform/_components/ai/range-picker";
@@ -28,6 +29,7 @@ import InfoForm from "./_components/info-form";
 import UnitsPanel from "./_components/units-panel";
 import KnowledgeManager from "./_components/knowledge-manager";
 import AgentsManager from "./_components/agents-manager";
+import AiInstructionsForm from "./_components/ai-instructions-form";
 import HealthProfileBuilder from "./_components/health-profile-builder";
 import WhatsappManager from "./_components/whatsapp/whatsapp-manager";
 
@@ -76,6 +78,8 @@ async function TabPanel({
       return <WhatsappTab clinicId={clinicId} />;
     case "agents":
       return <AgentsTab clinicId={clinicId} />;
+    case "instructions":
+      return <InstructionsTab clinicId={clinicId} />;
     case "ai":
       return <AiTab clinicId={clinicId} params={sp} />;
     case "units":
@@ -184,6 +188,19 @@ async function AgentsTab({ clinicId }: { clinicId: string }) {
         />
       </div>
     </div>
+  );
+}
+
+async function InstructionsTab({ clinicId }: { clinicId: string }) {
+  const profile = await getClinicAiProfile(clinicId);
+  return (
+    <FigureGroup
+      title="تعليمات المساعد"
+      hint="تعليمات خاصة بهذه العيادة يتبعها كل الموظفين الآليين فيها، وتُضاف بعد القواعد العامة للمنصة. الشخصية (الأسلوب) تبقى لكل موظف في تبويب المساعد الذكي. لا تتجاوز قواعد الأمان والبيانات. لا يراها مدير العيادة."
+      className="max-w-3xl"
+    >
+      <AiInstructionsForm clinicId={clinicId} initial={profile} />
+    </FigureGroup>
   );
 }
 

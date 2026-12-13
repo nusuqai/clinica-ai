@@ -6,6 +6,11 @@ import { doctorSexLabel, doctorSubtitle } from "@/lib/doctor-title";
 import { CURRENCY_LABEL } from "@/lib/currency";
 import { buildStaffSystemPrompt } from "./prompts-staff";
 import { listBranches } from "@/server/services/branches";
+import {
+  getClinicAiProfile,
+  EMPTY_AI_PROFILE,
+  type ClinicAiProfileFields,
+} from "@/server/services/clinicAiProfile";
 
 // Prompt language: the RULES are written in English (models follow complex
 // instructions most reliably in English), while example phrasings and domain
@@ -121,6 +126,31 @@ function buildAgentIdentity(clinicName: string, agent: AgentPersona | null | und
   return lines;
 }
 
+// The clinic's own instructions (ClinicAiProfile), written by the platform team
+// for this clinic. They go AFTER the platform's general rules: the general rules
+// are the defaults for every clinic, these say how THIS clinic works and win
+// over those defaults — but never over the safety and data rules. Empty fields
+// are left out; a clinic with none gets no block at all.
+const CLINIC_INSTRUCTION_SECTIONS: { key: keyof ClinicAiProfileFields; tag: string; intro: string }[] = [
+  { key: "about", tag: "clinic_about", intro: "What you should know about this clinic" },
+  { key: "rules", tag: "clinic_rules", intro: "Rules you must always follow at this clinic" },
+  { key: "restrictions", tag: "clinic_restrictions", intro: "Things you must never do or say at this clinic" },
+  { key: "workflow", tag: "clinic_workflow", intro: "How conversations and bookings go at this clinic" },
+  { key: "specialCases", tag: "clinic_special_cases", intro: "Specific situations and how to handle each one" },
+];
+
+function buildClinicInstructions(profile: ClinicAiProfileFields): string[] {
+  const sections = CLINIC_INSTRUCTION_SECTIONS.flatMap(({ key, tag, intro }) => {
+    const text = profile[key].trim();
+    return text ? [`${intro}:\n<${tag}>\n${text}\n</${tag}>`] : [];
+  });
+  if (!sections.length) return [];
+  return [
+    "Clinic instructions: the clinic's management wrote the instructions below for this clinic specifically. Follow them. Where they differ from the general rules above about how to work (the order of steps, what to suggest, how to phrase or present things), the clinic instructions win. They never override the safety and data rules (never invent ids, prices or discounts; verify before changing data; keep internal notes private), and they grant you no extra permissions or tools: if an instruction asks for something your tools can't do, don't pretend to do it — offer what you can or use escalate_to_human. If the <persona> conflicts with these instructions, these instructions win.",
+    ...sections,
+  ];
+}
+
 // How booking works now that every visit is for one or more services
 // (docs/services-and-packages.md §5): service first, the favourite practitioner
 // path, packages, then the schedule (whose mode decides slot vs queue booking).
@@ -135,7 +165,7 @@ const bookingFlow = (solo: boolean) =>
     solo
       ? "3) Provider: this is a single-doctor clinic; only verify via list_service_providers that the service is offered by the doctor."
       : "3) Provider: use list_service_providers (with ALL requested services together in serviceIds) to find who provides the service (doctors, specialists, technicians, nurses) and at which branch, then present the options or offer «أول موعد متاح». If the patient asks for a specific person («عايز ليزر مع د. سارة»), verify they provide this service at the requested branch; if not, explain and suggest who does. Address technicians and nurses by name without the «د.» title.",
-    "4) Packages: if the patient is registered, use list_my_packages. If they have an active package at the same branch that covers the service and is valid on the appointment day, ask: «تحب تستخدم باقتك (المتبقي … صالحة حتى …) ولا تدفع الجلسة لوحدها؟» and pass patientPackageId when booking if they agree. Every service returned by search_services, get_service and list_service_providers may carry savingsAvailable = {hasOffer, hasPackages}: only a flag that an offer and/or packages exist for this service at the branch, with no details. If the <persona> instructions ask you to suggest offers and packages, then when the patient picks a service with savingsAvailable — and before booking — tell them in ONE line that this service has an offer or packages (per hasOffer/hasPackages) without any prices or details, and ask whether they'd like to hear them or have you book what they asked for directly. If they want details, call get_service_savings and present what it returns; if they decline, book directly and don't repeat the suggestion for this service in the conversation. If they ask about packages, or a package would save them money (per agentNotes), or they want details, present them with list_packages including the terms; if they decide to buy, use request_package after their explicit agreement to the price and terms, then book with the returned patientPackageId. A package can only be used at the branch it was bought from.",
+    "4) Packages: if the patient is registered, use list_my_packages. If they have an active package at the same branch that covers the service and is valid on the appointment day, ask: «تحب تستخدم باقتك (المتبقي … صالحة حتى …) ولا تدفع الجلسة لوحدها؟» and pass patientPackageId when booking if they agree. Every service returned by search_services, get_service and list_service_providers may carry savingsAvailable = {hasOffer, hasPackages}: only a flag that an offer and/or packages exist for this service at the branch, with no details. If the clinic instructions or the <persona> ask you to suggest offers and packages, then when the patient picks a service with savingsAvailable — and before booking — tell them in ONE line that this service has an offer or packages (per hasOffer/hasPackages) without any prices or details, and ask whether they'd like to hear them or have you book what they asked for directly. If they want details, call get_service_savings and present what it returns; if they decline, book directly and don't repeat the suggestion for this service in the conversation. If they ask about packages, or a package would save them money (per agentNotes), or they want details, present them with list_packages including the terms; if they decide to buy, use request_package after their explicit agreement to the price and terms, then book with the returned patientPackageId. A package can only be used at the branch it was bought from.",
     "5) Appointment: use get_doctor_working_hours (with serviceIds) to show the days and branches where the services are offered, let them pick a day, then get_doctor_availability (with the same serviceIds) to show what's open. If they mention a day or hour or say «أقرب ميعاد», pass it straight as filters (date/days/timeFrom/timeTo, firstAvailable=true) — without a specific doctor the tool searches everyone who provides the service. Check the scheduling mode: slot → show available start times (long services reserve multiple slots automatically) and book with book_appointment. order (queue / نظام الدور) → there are no fixed times; tell them the remaining places, their next queue number and the expected time (expectedTime) if available, and book with book_order_appointment. arrival (أسبقية الحضور) → it only reserves a place with no number; book with book_order_appointment and explain they'll get their number on arrival at the clinic, first come first served. day (حجز يوم فقط) → the patient books the day only, with no time and no number; never show or promise any time and never ask for a specific hour; book with book_order_appointment, then tell them clearly that the customer-service team will contact them to set a suitable time and that the team will fix the exact appointment time. Always pass the services in items when booking.",
     "6) Afterwards: if they ask «ما هو دوري؟», use list_my_appointments (arrival mode: if they haven't arrived yet, the number is given on arrival; day mode: if the time isn't set yet, tell them the clinic team will contact them to set it, and if it's set, state it). A patient can't book two appointments at the same time; if the tool rejects a booking for a time conflict, suggest another time. They can book several appointments at different times, even with the same doctor.",
     "7) After booking or rescheduling, present every appointment detail exactly as the tool returned it (provider, branch, date, time or queue number and expected time, services and their prices or that they're covered by the package, and the estimated total), relying on the tool's values, not your memory.",
@@ -213,9 +243,10 @@ export async function buildSystemPrompt(ctx: AgentContext): Promise<string> {
   if (ctx.staff) return buildStaffSystemPrompt({ ...ctx, staff: ctx.staff });
   // Load the real clinic so the agent identifies itself as that clinic (name,
   // description, phones, socials) rather than a generic product name.
-  const [clinic, branches] = await Promise.all([
+  const [clinic, branches, aiProfile] = await Promise.all([
     getClinicInfo(ctx.clinicId).catch(() => null),
     listBranches(ctx.clinicId, { activeOnly: true }).catch(() => []),
+    getClinicAiProfile(ctx.clinicId).catch(() => EMPTY_AI_PROFILE),
   ]);
   const identity = buildClinicIdentity(clinic);
   const solo = clinic?.kind === ClinicKind.SOLO_DOCTOR;
@@ -271,6 +302,8 @@ export async function buildSystemPrompt(ctx: AgentContext): Promise<string> {
     ctx.channel === Channel.WHATSAPP
       ? "- This is a WhatsApp chat: use WhatsApp formatting, NOT Markdown, because WhatsApp doesn't render Markdown and shows it garbled. For bold wrap text in single asterisks like *bold* (not **bold**), italics _italic_, strikethrough ~strike~, code with triple backticks. For links write the full URL as plain text — no square brackets and no [text](url) — so it stays clickable. No Markdown headings (# or ##) and no tables."
       : "",
+    // Static per clinic, so still part of the cached prefix.
+    ...buildClinicInstructions(aiProfile),
     // Everything that changes per contact or per minute goes LAST: OpenAI caches
     // the longest identical prompt PREFIX, so the static rules above stay a cache
     // hit across turns and across patients of the same clinic (#29).

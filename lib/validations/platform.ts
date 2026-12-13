@@ -63,6 +63,16 @@ export const updateClinicSchema = z.object({
 });
 export type UpdateClinicValues = z.infer<typeof updateClinicSchema>;
 
+/** The clinic's AI instructions (ClinicAiProfile): five optional free-text fields. */
+export const clinicAiProfileSchema = z.object({
+  about: z.string(),
+  rules: z.string(),
+  restrictions: z.string(),
+  workflow: z.string(),
+  specialCases: z.string(),
+});
+export type ClinicAiProfileValues = z.infer<typeof clinicAiProfileSchema>;
+
 /** A clinic knowledge document; mirrors the server's checks in server/services/knowledge.ts. */
 export const knowledgeDocSchema = z.object({
   title: z.string().trim().min(1, "العنوان مطلوب."),
