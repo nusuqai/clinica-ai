@@ -4,6 +4,7 @@ export const CLINIC_TABS = [
   { value: "health", label: "ملف المريض" },
   { value: "whatsapp", label: "واتساب" },
   { value: "agents", label: "المساعد الذكي" },
+  { value: "instructions", label: "تعليمات المساعد" },
   { value: "ai", label: "الاستهلاك" },
   { value: "units", label: "الوحدات" },
 ] as const;

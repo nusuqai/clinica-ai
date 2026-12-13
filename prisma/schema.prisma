@@ -287,6 +287,7 @@ model Clinic {
   whatsappConfigs           WhatsappConfig[]
   whatsappHistorySyncs      WhatsappHistorySync[]
   aiCredit                  ClinicAiCredit?
+  aiProfile                 ClinicAiProfile?
   aiUsage                   AiUsageLog[]
   aiUnitLedger              AiUnitLedger[]
   branchHours               BranchHours[]
@@ -1821,6 +1822,32 @@ enum ConversationProcessingStatus {
 // AiUnitLedger (SUM(ledger.amount) must equal it). It is the only meter, and
 // the only thing that gates the agent (see getClinicAiStatus). The real USD
 // cost of each call is telemetry on AiUsageLog.rawCost — never charged.
+// The clinic's own instructions for its AI assistant, written by the platform
+// team (/platform/clinics/[id]?tab=instructions). All free text, all optional.
+// Injected into the patient-facing system prompt after the platform's general
+// rules (agent/prompts.ts): they shape how THIS clinic works and apply to every
+// AI employee of the clinic, while AiAgent.persona stays the employee's own
+// tone. They never override the platform's safety/data rules.
+model ClinicAiProfile {
+  clinicId     String   @id @db.Uuid
+  // What the AI should know about the clinic beyond the public description:
+  // positioning, target patients, what sets it apart.
+  about        String   @default("") @db.Text
+  // Things the AI must always do.
+  rules        String   @default("") @db.Text
+  // Things the AI must never do or say.
+  restrictions String   @default("") @db.Text
+  // How a conversation / booking should go at this clinic.
+  workflow     String   @default("") @db.Text
+  // Specific situations and how to handle each (if X → do Y).
+  specialCases String   @default("") @db.Text
+  updatedAt    DateTime @updatedAt
+
+  clinic Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  @@map("clinic_ai_profiles")
+}
+
 model ClinicAiCredit {
   id                    String    @id @default(uuid()) @db.Uuid
   clinicId              String    @unique @db.Uuid

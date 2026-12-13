@@ -11,6 +11,8 @@ import { paginate, pageRequest } from "@/lib/pagination";
 import { ensureClinicAiCredit } from "@/server/services/aiCredit";
 import { seedDefaultClinicRoles } from "@/server/services/team";
 import { setClinicKind } from "@/server/services/clinic-kind";
+import { saveClinicAiProfile } from "@/server/services/clinicAiProfile";
+import { clinicAiProfileSchema } from "@/lib/validations/platform";
 import { registerClinicDomain } from "@/lib/vercel/domains";
 import { createClinicLogoUploadUrl, CLINIC_LOGO_MAX_BYTES } from "@/lib/supabase/storage";
 import { sendClinicApprovedInvite, sendClinicCreatedInvite } from "@/lib/email/send-auth-email";
@@ -440,6 +442,23 @@ export async function updateClinic(clinicId: string, formData: FormData) {
     return { success: true as const };
   } catch (e) {
     return { error: e instanceof Error ? e.message : "فشل تحديث العيادة" };
+  }
+}
+
+/**
+ * Save the clinic's AI instructions (about / rules / restrictions / workflow /
+ * special cases). Platform admin only — clinic admins never see or edit them.
+ */
+export async function updateClinicAiProfileAction(clinicId: string, values: unknown) {
+  await requirePlatform();
+  const parsed = clinicAiProfileSchema.safeParse(values);
+  if (!parsed.success) return { error: "بيانات غير صالحة" };
+  try {
+    await saveClinicAiProfile(clinicId, parsed.data);
+    revalidatePlatform();
+    return { success: true as const };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "فشل حفظ تعليمات المساعد" };
   }
 }
 
