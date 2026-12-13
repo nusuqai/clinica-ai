@@ -3,7 +3,7 @@ import { HistorySyncStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { inngest, type WhatsappHistoryImportData } from "@/lib/inngest/client";
 import { getWhatsappTransportById } from "@/lib/whatsapp/transport";
-import { listDirectChats } from "@/lib/evolution/client";
+import { listDirectChats, listSavedContactNames } from "@/lib/evolution/client";
 import { importChatHistory } from "@/server/services/evolutionSync";
 import { isHistorySyncActive } from "@/server/services/evolutionHistorySync";
 
@@ -74,9 +74,18 @@ export const whatsappHistoryImport = inngest.createFunction(
           data: { chats, totalChats: chats.length },
         });
       }
+      // Names the clinic saved in its phone, only for the chats we'll walk.
+      // Best-effort: without them the sync still imports, with profile names.
+      const allNames = await listSavedContactNames(transport.instanceName).catch((err) => {
+        console.error("[wa] could not load saved contact names:", err);
+        return {} as Record<string, string>;
+      });
+      const savedNames: Record<string, string> = {};
+      for (const jid of chats) if (allNames[jid]) savedNames[jid] = allNames[jid];
       return {
         instanceName: transport.instanceName,
         chats,
+        savedNames,
         start: row.nextIndex,
         since: row.since.toISOString(),
       };
@@ -93,7 +102,8 @@ export const whatsappHistoryImport = inngest.createFunction(
           plan.instanceName,
           plan.chats[i],
           since,
-          active
+          active,
+          plan.savedNames[plan.chats[i]] ?? null
         );
         // Count what was written even if stopped mid-chat; only a finished
         // chat moves the resume point forward.

@@ -392,6 +392,29 @@ export async function listDirectChats(instanceName: string): Promise<string[]> {
     .filter((j) => j.endsWith("@s.whatsapp.net") || j.endsWith("@lid"));
 }
 
+/**
+ * The names the clinic saved for its contacts in the linked phone's address
+ * book, keyed by WhatsApp jid (both `@s.whatsapp.net` and `@lid` forms, as
+ * Evolution stores them). Contacts that aren't saved, or have no name, are
+ * left out — their profile name is all we know.
+ */
+export async function listSavedContactNames(instanceName: string): Promise<Record<string, string>> {
+  const res = await evo<
+    Array<{ remoteJid?: string; pushName?: string | null; isSaved?: boolean; type?: string }>
+  >("POST", `/chat/findContacts/${enc(instanceName)}`, {});
+  const names: Record<string, string> = {};
+  for (const c of Array.isArray(res) ? res : []) {
+    const jid = c.remoteJid ?? "";
+    const name = c.pushName?.trim();
+    if (!c.isSaved || !name) continue;
+    if (!jid.endsWith("@s.whatsapp.net") && !jid.endsWith("@lid")) continue;
+    // A name that's just the number isn't a saved name.
+    if (name.replace(/[\s+()-]/g, "") === jid.split("@")[0]) continue;
+    names[jid] = name;
+  }
+  return names;
+}
+
 export interface StoredMessagesPage {
   /** Raw Baileys message records, newest first. */
   records: Record<string, unknown>[];

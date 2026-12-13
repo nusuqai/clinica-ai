@@ -216,7 +216,11 @@ export async function resolveConversation(
   const patch: { whatsappPhone?: string; whatsappUserId?: string; whatsappName?: string } = {};
   if (phone && !conversation.whatsappPhone) patch.whatsappPhone = phone;
   if (userId && !conversation.whatsappUserId) patch.whatsappUserId = userId;
-  if (name && conversation.whatsappName !== name) patch.whatsappName = name;
+  // A name the clinic saved in its phone (history sync) isn't replaced by the
+  // contact's profile name.
+  if (name && !conversation.whatsappNameSaved && conversation.whatsappName !== name) {
+    patch.whatsappName = name;
+  }
   if (Object.keys(patch).length > 0) {
     try {
       conversation = await prisma.conversation.update({

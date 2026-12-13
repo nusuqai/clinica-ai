@@ -81,7 +81,10 @@ export async function mergeConversations(aId: string, bId: string): Promise<stri
         data: {
           whatsappPhone: keep.whatsappPhone ?? drop.whatsappPhone,
           whatsappUserId: keep.whatsappUserId ?? drop.whatsappUserId,
-          whatsappName: keep.whatsappName ?? drop.whatsappName,
+          // A name saved in the clinic's phone beats a profile name.
+          ...(!keep.whatsappNameSaved && drop.whatsappNameSaved
+            ? { whatsappName: drop.whatsappName, whatsappNameSaved: true }
+            : { whatsappName: keep.whatsappName ?? drop.whatsappName }),
           userId: keep.userId ?? drop.userId,
           assignedToId: keep.assignedToId ?? drop.assignedToId,
           updatedAt: keep.updatedAt > drop.updatedAt ? keep.updatedAt : drop.updatedAt,

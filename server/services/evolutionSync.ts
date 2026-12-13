@@ -80,7 +80,8 @@ export async function importChatHistory(
   instanceName: string,
   remoteJid: string,
   since: Date,
-  shouldContinue: () => Promise<boolean> = async () => true
+  shouldContinue: () => Promise<boolean> = async () => true,
+  savedName: string | null = null
 ): Promise<{ written: number; complete: boolean }> {
   let written = 0;
   let complete = true;
@@ -103,7 +104,16 @@ export async function importChatHistory(
         // Prefer a patient-sent message: it carries the contact's own name.
         const named = rows.find((r) => !r.record.fromMe) ?? rows[0];
         const { phone, userId, name } = named.record.envelope;
-        conversationId = (await resolveConversation(clinicId, { phone, userId, name })).id;
+        const conv = await resolveConversation(clinicId, { phone, userId, name });
+        conversationId = conv.id;
+        // The name the clinic saved for this contact in its phone wins over
+        // the contact's own profile name, and is kept from now on.
+        if (savedName && (conv.whatsappName !== savedName || !conv.whatsappNameSaved)) {
+          await prisma.conversation.update({
+            where: { id: conv.id },
+            data: { whatsappName: savedName, whatsappNameSaved: true },
+          });
+        }
       }
       const convId = conversationId;
 
