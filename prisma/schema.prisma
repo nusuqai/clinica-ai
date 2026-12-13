@@ -1556,6 +1556,10 @@ model Conversation {
   // stable per-clinic key for those threads. Null for web + legacy WhatsApp rows.
   whatsappUserId         String?
   whatsappName           String?
+  // True when whatsappName is the name the clinic saved for this contact in its
+  // own WhatsApp phone (imported by the history sync). The contact's profile
+  // name (pushName) on incoming messages then no longer overwrites it.
+  whatsappNameSaved      Boolean          @default(false)
   channel                Channel
   createdAt              DateTime         @default(now())
   updatedAt              DateTime         @updatedAt
@@ -1640,7 +1644,8 @@ model ChatSession {
   expiresAt      DateTime // startedAt + SESSION_MINUTES (env, default 30 min)
   // AI auto-reply for this session. Defaults on for every new session; the
   // admin can pause it, or the escalate_to_human tool turns it off when the
-  // user asks for a human. Does not carry over to the next session.
+  // user asks for a human. A manual pause (aiToggledById set) carries over to
+  // every next session until staff turn it back on; automatic pauses don't.
   aiEnabled      Boolean   @default(true)
   // The staff member who last paused / resumed the AI by hand, and when. Null
   // when the flag was never toggled manually (default, or the escalation tool).
