@@ -55,8 +55,6 @@ const DAYS: { key: DayOfWeek; label: string }[] = [
   { key: DayOfWeek.FRI, label: "الجمعة" },
 ];
 
-const PERSONA_MAX = 2000;
-
 const labelCls = "font-sans text-foreground";
 const hintCls = "text-xs text-muted-foreground font-sans";
 // A checkbox or switch with its caption beside it.
@@ -384,13 +382,11 @@ function AgentModal({
             value={persona}
             onChange={(e) => setPersona(e.target.value)}
             rows={5}
-            maxLength={PERSONA_MAX}
             placeholder="مثال: ودودة ومرحة، تتحدث باللهجة المصرية، ردودها قصيرة، وتستخدم الإيموجي باعتدال."
             className="resize-y leading-relaxed"
           />
           <p className={hintCls}>
-            تحدّد النبرة والأسلوب فقط — لا تغيّر ما يستطيع الموظف تنفيذه. {persona.length}/
-            {PERSONA_MAX}
+            تحدّد النبرة والأسلوب فقط — لا تغيّر ما يستطيع الموظف تنفيذه. {persona.length} حرف
           </p>
         </div>
 

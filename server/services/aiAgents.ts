@@ -27,7 +27,6 @@ import { ok, err, type Result } from "./_result";
 //     never replies until the platform team adds an agent.
 
 export const MAX_AI_AGENTS = 10;
-const MAX_PERSONA_LENGTH = 4000;
 const MAX_UNIT_CAP = 100_000;
 // Usage caps are counted over a rolling window, not a calendar day: a night
 // shift crossing midnight would otherwise get a fresh allowance mid-shift.
@@ -199,9 +198,6 @@ function cleanAgentInput(input: AiAgentInput): Result<CleanAgent> {
   const jobTitle = input.jobTitle?.trim() || null;
   if (jobTitle && jobTitle.length > 60) return err("المسمّى الوظيفي طويل جداً");
   const persona = input.persona?.trim() ?? "";
-  if (persona.length > MAX_PERSONA_LENGTH) {
-    return err(`وصف الشخصية طويل جداً (الحد الأقصى ${MAX_PERSONA_LENGTH} حرف)`);
-  }
 
   const hours: AgentShift[] = [];
   const seen = new Set<string>();
