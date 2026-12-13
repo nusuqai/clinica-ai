@@ -1823,7 +1823,7 @@ enum ConversationProcessingStatus {
 // the only thing that gates the agent (see getClinicAiStatus). The real USD
 // cost of each call is telemetry on AiUsageLog.rawCost — never charged.
 // The clinic's own instructions for its AI assistant, written by the platform
-// team (/platform/clinics/[id]?tab=instructions). All free text, all optional.
+// team (/platform/clinics/[id]?tab=agents). All free text, all optional.
 // Injected into the patient-facing system prompt after the platform's general
 // rules (agent/prompts.ts): they shape how THIS clinic works and apply to every
 // AI employee of the clinic, while AiAgent.persona stays the employee's own

@@ -386,8 +386,8 @@ function AgentModal({
             className="resize-y leading-relaxed"
           />
           <p className={hintCls}>
-            تحدّد النبرة والأسلوب فقط — قواعد العيادة وطريقة الشغل مكانها تبويب «تعليمات المساعد».{" "}
-            {persona.length} حرف
+            تحدّد النبرة والأسلوب فقط — قواعد العيادة وطريقة الشغل مكانها قسم «تعليمات المساعد» أسفل
+            الصفحة. {persona.length} حرف
           </p>
         </div>
 

@@ -78,8 +78,6 @@ async function TabPanel({
       return <WhatsappTab clinicId={clinicId} />;
     case "agents":
       return <AgentsTab clinicId={clinicId} />;
-    case "instructions":
-      return <InstructionsTab clinicId={clinicId} />;
     case "ai":
       return <AiTab clinicId={clinicId} params={sp} />;
     case "units":
@@ -160,10 +158,11 @@ async function WhatsappTab({ clinicId }: { clinicId: string }) {
 }
 
 async function AgentsTab({ clinicId }: { clinicId: string }) {
-  const [{ clinics }, status, settings] = await Promise.all([
+  const [{ clinics }, status, settings, aiProfile] = await Promise.all([
     getPlatformAiAgentsOverview(clinicId),
     getClinicAiStatus(clinicId),
     prisma.clinic.findUnique({ where: { id: clinicId }, select: { debounceSeconds: true } }),
+    getClinicAiProfile(clinicId),
   ]);
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
@@ -187,20 +186,16 @@ async function AgentsTab({ clinicId }: { clinicId: string }) {
           sufficient={status.sufficient}
         />
       </div>
+      <FigureGroup
+        title="تعليمات المساعد"
+        hint="تعليمات خاصة بهذه العيادة يتبعها كل الموظفين الآليين فيها، وتُضاف بعد القواعد العامة للمنصة. الشخصية (الأسلوب) تبقى لكل موظف. لا تتجاوز قواعد الأمان والبيانات، ولا يراها مدير العيادة."
+        className="xl:col-span-5"
+      >
+        <div className="max-w-3xl">
+          <AiInstructionsForm clinicId={clinicId} initial={aiProfile} />
+        </div>
+      </FigureGroup>
     </div>
-  );
-}
-
-async function InstructionsTab({ clinicId }: { clinicId: string }) {
-  const profile = await getClinicAiProfile(clinicId);
-  return (
-    <FigureGroup
-      title="تعليمات المساعد"
-      hint="تعليمات خاصة بهذه العيادة يتبعها كل الموظفين الآليين فيها، وتُضاف بعد القواعد العامة للمنصة. الشخصية (الأسلوب) تبقى لكل موظف في تبويب المساعد الذكي. لا تتجاوز قواعد الأمان والبيانات. لا يراها مدير العيادة."
-      className="max-w-3xl"
-    >
-      <AiInstructionsForm clinicId={clinicId} initial={profile} />
-    </FigureGroup>
   );
 }
 
