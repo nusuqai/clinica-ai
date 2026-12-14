@@ -1,47 +1,30 @@
-import { continueHrefFor, getCurrentUser, getHostClinicOrNotFound } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
-import { ClinicLanding } from "@/components/landing/clinic-landing";
-import { MarketingNav } from "@/components/marketing/marketing-nav";
-import {
-  SaasHero,
-  SaasHowItWorks,
-  SaasFeatures,
-  RequestClinicSection,
-  MarketingFooter,
-} from "@/components/marketing/marketing-sections";
-import { SaasFaq } from "@/components/marketing/saas-faq";
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { getHostClinic, getHostClinicOrNotFound } from "@/lib/auth";
+import { ClinicHome, clinicHomeMetadata } from "@/components/site/clinic-home";
+import { LandingSkeleton } from "@/components/landing/landing-skeleton";
+import { PlatformLanding } from "@/components/marketing/platform-landing";
 
-// `/` is host-dependent: a clinic's subdomain serves that clinic's public
-// landing page, and the root domain serves the master SaaS landing page below,
-// which markets the platform to clinics and routes a signed-in visitor onward
-// into their own clinic.
+// A clinic's own website sets its own title, description and link previews.
+export async function generateMetadata(): Promise<Metadata> {
+  const clinic = await getHostClinic();
+  return clinic ? clinicHomeMetadata(clinic, null) : {};
+}
+
+// `/` is host-dependent: a clinic's subdomain serves that clinic's website
+// (its published site, the older shared landing page, or an under-construction
+// page — see components/site/clinic-home.tsx), and the root domain serves the
+// master SaaS landing page (components/marketing/platform-landing.tsx).
+//
+// There is no loading.tsx for this route on purpose: a clinic's website must
+// arrive whole in the first response. The pages that do show a skeleton while
+// loading wrap themselves in <Suspense> (here, and the older clinic landing).
 export default async function LandingPage() {
   const clinic = await getHostClinicOrNotFound();
-  if (clinic) return <ClinicLanding clinic={clinic} />;
-
-  const user = await getCurrentUser();
-  const isAuthenticated = !!user;
-  const continueHref = user ? await continueHrefFor(user) : "/login";
-
-  const clinicCount = await prisma.clinic.count({ where: { isActive: true } });
-
+  if (clinic) return <ClinicHome clinic={clinic} requested={null} />;
   return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <MarketingNav isAuthenticated={isAuthenticated} continueHref={continueHref} />
-
-      <main className="flex-1">
-        <SaasHero
-          isAuthenticated={isAuthenticated}
-          continueHref={continueHref}
-          clinicCount={clinicCount}
-        />
-        <SaasHowItWorks />
-        <SaasFeatures />
-        <SaasFaq />
-        <RequestClinicSection />
-      </main>
-
-      <MarketingFooter />
-    </div>
+    <Suspense fallback={<LandingSkeleton />}>
+      <PlatformLanding />
+    </Suspense>
   );
 }

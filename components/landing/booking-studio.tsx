@@ -110,7 +110,13 @@ export function BookingStudioProvider({
 const STEPS = ["اختر الطبيب", "الخدمة والموعد", "التأكيد"];
 
 interface SectionProps {
-  index: number;
+  /** Section number in the legacy landing's sequence. */
+  index?: number;
+  /**
+   * Render only the booking steps, with no section band, container or heading.
+   * Used by clinic websites (components/site), which supply their own.
+   */
+  bare?: boolean;
   /** First page of doctors (center clinics); null on a solo clinic. */
   initialDoctors: Paginated<PublicDoctor> | null;
   isAuthenticated: boolean;
@@ -127,6 +133,7 @@ interface SectionProps {
  */
 export function BookingStudioSection({
   index,
+  bare = false,
   initialDoctors,
   isAuthenticated,
   isPatient,
@@ -139,21 +146,24 @@ export function BookingStudioSection({
   const solo = initialDoctors === null;
 
   const uiStep = !doctor ? 0 : progress && (progress.step === 2 || progress.success) ? 2 : 1;
+  const Outer = bare ? "div" : "section";
 
   return (
-    <section id="book" className={BAND_WHITE}>
+    <Outer id={bare ? undefined : "book"} className={bare ? undefined : BAND_WHITE}>
       <MotionConfig reducedMotion="user">
-        <div className={LANDING_CONTAINER}>
-          <SectionIntro
-            index={index}
-            kicker="الحجز الإلكتروني"
-            title="احجز موعدك في 3 خطوات"
-            description={
-              solo
-                ? "اختر الخدمة ثم اليوم والوقت المناسبين لك، وأكّد موعدك مباشرة."
-                : "اختر الطبيب ثم الخدمة، وحدد اليوم والوقت لتأكيد موعدك مباشرة."
-            }
-          />
+        <div className={bare ? undefined : LANDING_CONTAINER}>
+          {!bare && (
+            <SectionIntro
+              index={index}
+              kicker="الحجز الإلكتروني"
+              title="احجز موعدك في 3 خطوات"
+              description={
+                solo
+                  ? "اختر الخدمة ثم اليوم والوقت المناسبين لك، وأكّد موعدك مباشرة."
+                  : "اختر الطبيب ثم الخدمة، وحدد اليوم والوقت لتأكيد موعدك مباشرة."
+              }
+            />
+          )}
 
           {/* Steps bar */}
           <ol className="mb-8 grid grid-cols-3 gap-1.5 rounded-2xl border border-border bg-background p-1.5">
@@ -258,7 +268,7 @@ export function BookingStudioSection({
           </div>
         </div>
       </MotionConfig>
-    </section>
+    </Outer>
   );
 }
 

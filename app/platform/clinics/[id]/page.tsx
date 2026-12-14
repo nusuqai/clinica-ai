@@ -32,6 +32,7 @@ import AgentsManager from "./_components/agents-manager";
 import AiInstructionsForm from "./_components/ai-instructions-form";
 import HealthProfileBuilder from "./_components/health-profile-builder";
 import WhatsappManager from "./_components/whatsapp/whatsapp-manager";
+import { SiteTab } from "./_components/site/site-tab";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -70,6 +71,8 @@ async function TabPanel({
   switch (tab) {
     case "info":
       return <InfoTab clinicId={clinicId} />;
+    case "site":
+      return <SiteTab clinicId={clinicId} />;
     case "knowledge":
       return <KnowledgeTab clinicId={clinicId} />;
     case "health":

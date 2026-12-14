@@ -1,10 +1,13 @@
 import type { PatientAppointment } from "@/server/services/appointments";
 import type { TreatmentRecordView } from "@/server/services/treatments";
 import type { Paginated } from "@/lib/pagination";
-import { PatientHistoryPanels } from "@/components/landing/patient-history-panels";
-import { RecordsPanel } from "@/components/landing/records-panel";
-import { PastVisitsList, type PastVisit } from "@/components/landing/past-visits-list";
-import { UpcomingAppointments } from "@/components/landing/upcoming-appointments";
+import type { PastVisit } from "@/components/landing/past-visits-list";
+import {
+  PastVisitsList,
+  PatientHistoryPanels,
+  RecordsPanel,
+  UpcomingAppointments,
+} from "@/components/landing/lazy";
 import Link from "next/link";
 import { CalendarCheck, CalendarDays, FileText, LogIn, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,8 +22,9 @@ export { describeWhen } from "./appointment-when";
 // this clinic.
 
 interface MyAppointmentsSectionProps {
-  /** Section numbers in the page sequence: upcoming, then past visits. */
-  index: number;
+  /** Section numbers in the page sequence: upcoming, then past visits. Omitted
+      where the page does not number its sections (the patient's /me page). */
+  index?: number;
   clinicName: string;
   /** Upcoming bookings, nearest first. */
   appointments: PatientAppointment[];
@@ -70,7 +74,7 @@ export function MyAppointmentsSection({
         <section id="past-visits" className={BAND_WHITE}>
           <div className={LANDING_CONTAINER}>
             <SectionIntro
-              index={index + 1}
+              index={index == null ? undefined : index + 1}
               kicker="زياراتي السابقة"
               title="سجل زياراتي"
               description="زياراتك المكتملة وسجلك العلاجي في هذه العيادة، مع إمكانية البحث والتصفية."

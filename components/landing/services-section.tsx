@@ -400,12 +400,13 @@ export function ServicesSection({
   );
 }
 
-function ProviderPicker({
+/** Also used by clinic websites (components/site/booking-actions.tsx). */
+export function ProviderPicker({
   service,
   onClose,
   onPick,
 }: {
-  service: LandingService;
+  service: Pick<LandingService, "id" | "name">;
   onClose: () => void;
   onPick: (doctor: { id: string; name: string; specialty: string }) => void;
 }) {
@@ -442,7 +443,8 @@ function ProviderPicker({
         ) : providers.length === 0 ? (
           <Alert>لا يوجد من يقدّم هذه الخدمة حالياً.</Alert>
         ) : (
-          <div className="flex flex-col gap-2">
+          // A big center has dozens of practitioners: the list scrolls, the dialog stays on screen.
+          <div className="-me-2 flex max-h-[min(60vh,26rem)] flex-col gap-2 overflow-y-auto pe-2">
             {providers.map((p) => (
               <button
                 key={p.id}
@@ -466,7 +468,8 @@ function ProviderPicker({
   );
 }
 
-function RequestPackageDialog({
+/** Also used by clinic websites (components/site/booking-actions.tsx). */
+export function RequestPackageDialog({
   pkg,
   canRequest,
   loginHref = "/login",

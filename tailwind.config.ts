@@ -26,6 +26,13 @@ const config: Config = {
         text: "rgb(var(--ink) / <alpha-value>)",
         surface: "rgb(var(--surface) / <alpha-value>)",
         heading: "rgb(var(--heading) / <alpha-value>)",
+        // Clinic websites only (components/site): set by the site theme
+        // (lib/site/theme.ts) and re-set inside each section band's tone.
+        tint: "rgb(var(--site-tint) / <alpha-value>)",
+        brand: "rgb(var(--site-brand) / <alpha-value>)",
+        line: "rgb(var(--site-line) / <alpha-value>)",
+        "muted-ink": "rgb(var(--site-muted-ink) / <alpha-value>)",
+        "on-accent": "rgb(var(--site-on-accent) / <alpha-value>)",
         // shadcn/ui semantic tokens (driven by CSS variables in globals.css)
         secondary: {
           DEFAULT: "hsl(var(--secondary))",

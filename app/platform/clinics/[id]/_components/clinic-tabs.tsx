@@ -1,6 +1,15 @@
 "use client";
 
-import { BarChart3, Bot, BookOpen, Coins, HeartPulse, Info, MessageCircle } from "lucide-react";
+import {
+  BarChart3,
+  Bot,
+  BookOpen,
+  Coins,
+  Globe,
+  HeartPulse,
+  Info,
+  MessageCircle,
+} from "lucide-react";
 import UrlTabs from "@/components/general/url-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AiAnalyticsSkeleton } from "@/app/platform/_components/ai/skeleton";
@@ -8,6 +17,7 @@ import { CLINIC_TABS } from "../tabs";
 
 const ICONS = {
   info: <Info />,
+  site: <Globe />,
   knowledge: <BookOpen />,
   health: <HeartPulse />,
   whatsapp: <MessageCircle />,

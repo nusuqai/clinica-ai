@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { TENANT_HEADER, tenantFromHost } from "@/lib/clinic-url";
+import { PATH_HEADER, TENANT_HEADER, tenantFromHost } from "@/lib/clinic-url";
 
 // The app has ONE set of routes; the Host decides which clinic they belong to.
 // Nothing is rewritten and nothing is redirected between hosts here — the
@@ -15,6 +15,9 @@ const PUBLIC_ROOT_ROUTES = ["/", "/login", "/forgot-password", "/reset-password"
 // stays authenticated.
 const PUBLIC_TENANT_ROUTES = [
   "/",
+  // The clinic website in its second language.
+  "/ar",
+  "/en",
   "/login",
   "/register",
   "/verify-otp",
@@ -31,6 +34,11 @@ const PUBLIC_TENANT_ROUTES = [
 // `nextUrl` carries the server's own origin in dev, so Next rewrites the
 // Location back to a relative path and the request bounces here in a loop.
 const TENANT_ONLY_PREFIXES = [
+  // Clinic website: language pages, the patient's own page, draft previews.
+  "/ar",
+  "/en",
+  "/me",
+  "/site-preview",
   "/admin",
   "/doctor",
   "/profile",
@@ -57,6 +65,13 @@ const PUBLIC_API_ROUTES = [
   "/api/cron/staff-alerts",
 ];
 
+// Search-engine files, served on every host without a session.
+const PUBLIC_FILES = ["/robots.txt", "/sitemap.xml"];
+
+// A clinic website's draft preview: the secret in the address is the access
+// check (app/site-preview), so it opens without a session.
+const SITE_PREVIEW_PREFIX = "/site-preview/";
+
 // API handlers scope themselves (the WhatsApp webhook identifies its clinic by
 // token) and emailed auth links must resolve on whichever host they were built
 // for, so neither is gated on which host it arrived at.
@@ -81,6 +96,7 @@ export async function middleware(request: NextRequest) {
     const h = new Headers(request.headers);
     if (tenant) h.set(TENANT_HEADER, tenant);
     else h.delete(TENANT_HEADER);
+    h.set(PATH_HEADER, pathname);
     return h;
   };
   const passThrough = () => NextResponse.next({ request: { headers: requestHeaders() } });
@@ -143,7 +159,10 @@ export async function middleware(request: NextRequest) {
     // Emailed auth links (verify token → set session → redirect). These must run
     // BEFORE any session exists, so they can't be gated on `user`.
     pathname.startsWith("/auth/") ||
-    (tenant ? PUBLIC_TENANT_ROUTES.includes(pathname) : PUBLIC_ROOT_ROUTES.includes(pathname));
+    PUBLIC_FILES.includes(pathname) ||
+    (tenant
+      ? PUBLIC_TENANT_ROUTES.includes(pathname) || pathname.startsWith(SITE_PREVIEW_PREFIX)
+      : PUBLIC_ROOT_ROUTES.includes(pathname));
   const isPublicApi = PUBLIC_API_ROUTES.some((r) => pathname.startsWith(r));
 
   if (!user && !isPublic && !isPublicApi) {

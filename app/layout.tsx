@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { prisma } from "@/lib/prisma";
 import { getTenantSlug } from "@/lib/tenant";
 import { clinicOrigin, rootOrigin } from "@/lib/clinic-url";
+import { documentLocale } from "@/lib/site/document-locale";
 
 // Brand fonts (preserved from the original app's Google Fonts link).
 const tajawal = Tajawal({
@@ -105,11 +106,13 @@ function safeUrl(origin: string): URL | undefined {
   }
 }
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Arabic everywhere, except a clinic website shown in English.
+  const locale = await documentLocale();
   return (
     <html
-      lang="ar"
-      dir="rtl"
+      lang={locale}
+      dir={locale === "ar" ? "rtl" : "ltr"}
       suppressHydrationWarning
       className={`${tajawal.variable} ${cairo.variable} ${amiri.variable}`}
     >

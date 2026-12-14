@@ -26,6 +26,13 @@ export const ROOT_DOMAIN = process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "localhost:300
  */
 export const TENANT_HEADER = "x-clinic-slug";
 
+/**
+ * Request header the middleware stamps with the request's path, so the root
+ * layout can set `<html lang dir>` for a clinic website in another language.
+ * Always overwritten by the middleware, like TENANT_HEADER.
+ */
+export const PATH_HEADER = "x-request-path";
+
 /** Local dev runs over http; everything else is https. */
 function protocolFor(host: string): "http" | "https" {
   const name = host.split(":")[0];

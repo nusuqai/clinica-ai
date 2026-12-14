@@ -1,7 +1,13 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card } from "@/components/ui/card";
 
-export default function Loading() {
+/**
+ * Placeholder for the platform landing page and the older shared clinic
+ * landing page while their data loads. A clinic's own website never shows it:
+ * that page is sent whole, so visitors and search engines get the content in
+ * the first response (see components/site/clinic-home.tsx).
+ */
+export function LandingSkeleton() {
   return (
     <div className="flex min-h-screen flex-col bg-background">
       {/* Nav */}

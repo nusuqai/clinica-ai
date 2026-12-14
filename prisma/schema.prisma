@@ -270,6 +270,10 @@ model Clinic {
   // Max services (AppointmentItem rows) per appointment. null = unlimited,
   // 1 = single-service bookings. See docs/services-and-packages.md.
   maxServicesPerAppointment Int?
+  // True for clinics created before the website builder: their host keeps
+  // serving the shared landing page until a site is published. New clinics
+  // show the under-construction page instead. See docs/website-builder.md.
+  legacyLanding             Boolean                       @default(false)
   messages                  Message[]
   escalations               Escalation[]
   members                   ClinicMember[]
@@ -339,6 +343,11 @@ model Clinic {
   operationAttachments      OperationAttachment[]
   dataReportSettings        DataReportSettings?
   dataReportDeliveries      DataReportDelivery[]
+  site                      ClinicSite?
+  siteVersions              ClinicSiteVersion[]
+  faqs                      ClinicFaq[]
+  testimonials              ClinicTestimonial[]
+  siteMedia                 SiteMedia[]
 
   @@map("clinics")
 }
@@ -827,6 +836,7 @@ model Doctor {
   qualifications         String? // المؤهلات العلمية
   expertiseAreas         String? // مجالات الخبرة الدقيقة
   bio                    String?
+  photoUrl               String? // public portrait, shown on the clinic's website
   yearsOfExperience      Int?
   requiresAdvanceBooking Boolean      @default(true) // يحتاج حجزاً مسبقاً؟
   acceptsChildren        Boolean      @default(false) // يكشف على الأطفال؟
@@ -1137,6 +1147,7 @@ model Service {
   categoryId          String      @db.Uuid
   name                String
   description         String? // public
+  imageUrl            String? // public, shown on the clinic's website
   prepInstructions    String? // public: before/after the visit
   agentNotes          String? // AI agent only — never shown to patients
   kind                ServiceKind
@@ -2999,4 +3010,108 @@ model OperationAttachment {
   @@index([clinicId])
   @@index([uploadedById])
   @@map("operation_attachments")
+}
+
+// ─── Website builder ──────────────────────────────────────────────────────────
+// One landing page per clinic, assembled by a platform admin from sections, a
+// per-site theme and the clinic's own data. See docs/website-builder.md.
+
+enum SiteStatus {
+  DRAFT
+  PUBLISHED
+}
+
+model ClinicSite {
+  id           String     @id @default(uuid()) @db.Uuid
+  clinicId     String     @unique @db.Uuid
+  status       SiteStatus @default(DRAFT)
+  templateKey  String
+  // SiteDocument (lib/site/schema.ts): `draft` is what the editor changes,
+  // `published` is the snapshot visitors see. Null until the first publish.
+  draft        Json
+  published    Json?
+  publishedAt  DateTime?
+  // Secret in the private preview link (/site-preview/<token>).
+  previewToken String     @unique
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  clinic   Clinic              @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  versions ClinicSiteVersion[]
+
+  @@map("clinic_sites")
+}
+
+// A snapshot of the document at each publish, so a site can be rolled back.
+model ClinicSiteVersion {
+  id          String   @id @default(uuid()) @db.Uuid
+  siteId      String   @db.Uuid
+  clinicId    String   @db.Uuid
+  number      Int
+  document    Json
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+
+  site   ClinicSite @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  clinic Clinic     @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  @@unique([siteId, number])
+  @@index([clinicId])
+  @@map("clinic_site_versions")
+}
+
+// Frequently asked questions shown on the clinic's website. `question` and
+// `answer` are localized text: { "ar": "...", "en": "..." }.
+model ClinicFaq {
+  id        String   @id @default(uuid()) @db.Uuid
+  clinicId  String   @db.Uuid
+  question  Json
+  answer    Json
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  clinic Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  @@index([clinicId, sortOrder])
+  @@map("clinic_faqs")
+}
+
+// Patient testimonials, typed in by hand. `authorNote` and `quote` are
+// localized text like ClinicFaq.
+model ClinicTestimonial {
+  id         String   @id @default(uuid()) @db.Uuid
+  clinicId   String   @db.Uuid
+  authorName String
+  authorNote Json?
+  quote      Json
+  rating     Int?
+  sortOrder  Int      @default(0)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  clinic Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  @@index([clinicId, sortOrder])
+  @@map("clinic_testimonials")
+}
+
+// Images uploaded for a clinic's website (public clinic-assets bucket, under
+// `site/<clinicId>/`). The site document stores the public url.
+model SiteMedia {
+  id        String   @id @default(uuid()) @db.Uuid
+  clinicId  String   @db.Uuid
+  path      String
+  url       String
+  width     Int?
+  height    Int?
+  alt       String?
+  createdAt DateTime @default(now())
+
+  clinic Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  @@index([clinicId, createdAt])
+  @@map("site_media")
 }

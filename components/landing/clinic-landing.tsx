@@ -5,49 +5,47 @@ import * as DoctorService from "@/server/services/doctors";
 import * as AppointmentService from "@/server/services/appointments";
 import { getSoloDoctor } from "@/server/services/clinic-kind";
 import { doctorSubtitle } from "@/lib/doctor-title";
-import { SoloDoctorSection } from "@/components/landing/solo-doctor-section";
+import type { LandingPackage, LandingService } from "@/components/landing/services-section";
+// The interactive parts come through ./lazy: see that file for why.
 import {
+  BookingStudioProvider,
+  BookingStudioSection,
+  ChatBubble,
+  DoctorsClient,
+  FAQSection,
+  HeroSection,
+  LandingNav,
   ServicesSection,
-  type LandingPackage,
-  type LandingService,
-} from "@/components/landing/services-section";
+  SoloDoctorSection,
+} from "@/components/landing/lazy";
 import { MyPackagesSection } from "@/components/landing/my-packages-section";
 import { listCategories, listPublicServices } from "@/server/services/catalog";
 import { listPackages, listPatientPackages } from "@/server/services/packages";
 import { listBranches } from "@/server/services/branches";
 import { creditLineText } from "@/lib/packages";
-import { LandingNav } from "@/components/landing/landing-nav";
-import { HeroSection } from "@/components/landing/hero-section";
 import { HowItWorksSection } from "@/components/landing/how-it-works-section";
 import {
   MyAppointmentsSection,
   MyAppointmentsSignIn,
   describeWhen,
 } from "@/components/landing/my-appointments-section";
-import ChatBubble from "@/components/chat/chat-bubble";
 import {
   myPastVisitsPageAction,
   myRecordsPageAction,
   myHistoryDoctorsAction,
   publicDoctorDirectoryAction,
 } from "@/server/actions/patient";
-import { DoctorsClient } from "@/components/landing/doctors-client";
 import { completePage } from "@/lib/pagination";
 import { FeaturesSection } from "@/components/landing/features-section";
 import { SpecialtiesSection } from "@/components/landing/specialties-section";
 import { StatsSection } from "@/components/landing/stats-section";
-import { FAQSection } from "@/components/landing/faq-section";
 import { FooterSection } from "@/components/landing/footer-section";
 import { Button } from "@/components/ui/button";
 import { clinicThemeCss } from "@/lib/brand-colors-server";
 import { THEME_INIT_SCRIPT } from "@/components/landing/theme-toggle";
 import { landingBody, landingDisplay } from "@/components/landing/landing-fonts";
 import { BAND_CANVAS, LANDING_CONTAINER, doctorPhoto } from "@/components/landing/landing-ui";
-import {
-  BookingStudioProvider,
-  BookingStudioSection,
-  type StudioDoctor,
-} from "@/components/landing/booking-studio";
+import type { StudioDoctor } from "@/components/landing/booking-studio";
 
 // Public per-clinic landing page — what `/` serves on a clinic's own subdomain.
 // Visitors book here and sign up scoped to this clinic.

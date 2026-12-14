@@ -1,5 +1,6 @@
 export const CLINIC_TABS = [
   { value: "info", label: "البيانات" },
+  { value: "site", label: "الموقع" },
   { value: "knowledge", label: "قاعدة المعرفة" },
   { value: "health", label: "ملف المريض" },
   { value: "whatsapp", label: "واتساب" },

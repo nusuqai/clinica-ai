@@ -10,7 +10,7 @@ import {
   Building2,
   Stethoscope,
 } from "lucide-react";
-import { RequestClinicForm } from "./request-clinic-form";
+import { RequestClinicForm } from "./lazy";
 import { Button } from "@/components/ui/button";
 
 // ─── Hero ───────────────────────────────────────────────────────────────────

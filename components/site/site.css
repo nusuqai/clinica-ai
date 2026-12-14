@@ -1,0 +1,235 @@
+/* Clinic websites (components/site). Scoped to pages that render a site: the
+   `.site-root` wrapper, and `html:has(.site-root)` for what sits outside it.
+   Colours come from the site theme's variables (lib/site/theme.ts). */
+
+html:has(.site-root) {
+  scroll-padding-top: 5.5rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.site-root) {
+    scroll-behavior: smooth;
+  }
+}
+/* The platform's film-grain overlay is not part of a clinic's site. */
+html:has(.site-root) .noise-overlay {
+  display: none;
+}
+
+.site-root {
+  font-family: var(--font-tajawal), system-ui, sans-serif;
+  line-height: 1.8;
+  background: rgb(var(--canvas));
+  color: rgb(var(--ink));
+  -webkit-font-smoothing: antialiased;
+}
+.site-root[dir="ltr"] {
+  line-height: 1.65;
+}
+.site-root :where(h1, h2, h3) {
+  font-family: var(--font-cairo), sans-serif;
+}
+.site-root :where(h1, h2, h3, h4) {
+  color: rgb(var(--heading));
+  text-wrap: balance;
+}
+.site-root :where(p, li, blockquote) {
+  text-wrap: pretty;
+}
+.site-root :where(a, button, summary):focus-visible {
+  outline: 2px solid rgb(var(--site-brand));
+  outline-offset: 3px;
+}
+.site-display {
+  font-family: var(--font-cairo), sans-serif;
+}
+
+/* The booking flow, its dialogs and the chat are Arabic on every site language.
+   Dialogs and menus render outside the site wrapper, so on an English page
+   (<html dir="ltr">) they are turned back to right-to-left here. */
+html[dir="ltr"]:has(.site-root)
+  body
+  > :is([role="dialog"], [role="alertdialog"], [data-radix-popper-content-wrapper]) {
+  direction: rtl;
+}
+
+/* ── Type scale. Arabic needs more line height than Latin at display sizes, and
+      is never letter-spaced (tracking breaks the joins between letters). ── */
+.site-h1 {
+  font-size: clamp(2.3rem, 1.1rem + 5vw, 4.6rem);
+  font-weight: var(--site-hero-weight, 600);
+  line-height: 1.3;
+}
+.site-h2 {
+  font-size: clamp(1.65rem, 1.2rem + 2vw, 2.75rem);
+  font-weight: var(--site-h-weight, 600);
+  line-height: 1.35;
+}
+.site-h3 {
+  font-size: clamp(1.15rem, 1.05rem + 0.5vw, 1.4rem);
+  font-weight: var(--site-h-weight, 600);
+  line-height: 1.5;
+}
+.site-lead {
+  font-size: clamp(1.05rem, 1rem + 0.4vw, 1.25rem);
+  line-height: 1.95;
+}
+.site-root[dir="ltr"] .site-h1 {
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+}
+.site-root[dir="ltr"] .site-h2 {
+  line-height: 1.12;
+  letter-spacing: -0.018em;
+}
+.site-root[dir="ltr"] .site-h3 {
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+.site-root[dir="ltr"] .site-lead {
+  line-height: 1.65;
+}
+
+/* ── Layout ── */
+.site-section {
+  padding-block: var(--site-pad);
+  background: rgb(var(--canvas));
+  color: rgb(var(--ink));
+}
+.site-container {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 76rem;
+  padding-inline: 1.25rem;
+}
+@media (min-width: 640px) {
+  .site-container {
+    padding-inline: 2rem;
+  }
+}
+
+/* ── Buttons ── */
+.site-btn {
+  display: inline-flex;
+  min-height: 2.875rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: var(--site-btn-radius);
+  padding: 0.6rem 1.4rem;
+  font-size: 0.975rem;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.12s ease;
+}
+.site-btn:active {
+  transform: scale(0.98);
+}
+.site-btn[data-size="sm"] {
+  min-height: 2.5rem;
+  padding: 0.4rem 1rem;
+  font-size: 0.9rem;
+}
+
+/* A dotted leader between a name and its price, as on a printed price list. */
+.site-leader {
+  flex: 1 1 2rem;
+  min-width: 1.5rem;
+  align-self: flex-end;
+  margin-bottom: 0.45em;
+  border-bottom: 2px dotted rgb(var(--site-line));
+}
+
+/* Horizontal scroller without a scrollbar (tab strips, chips). */
+.site-scroll-x {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.site-scroll-x::-webkit-scrollbar {
+  display: none;
+}
+
+/* Native <details> used as an accordion. */
+.site-root details > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.site-root details > summary::-webkit-details-marker {
+  display: none;
+}
+.site-root details .site-plus {
+  transition: transform 0.25s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.site-root details[open] .site-plus {
+  transform: rotate(45deg);
+}
+
+/* Continuous strip (offers band). Two copies of the track sit side by side. */
+@keyframes site-marquee {
+  to {
+    transform: translateX(var(--site-marquee-to, -50%));
+  }
+}
+.site-marquee {
+  display: flex;
+  width: max-content;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-root:not([data-motion="none"]) .site-marquee {
+    animation: site-marquee var(--site-marquee-time, 40s) linear infinite;
+  }
+  .site-root .site-marquee:hover,
+  .site-root .site-marquee:focus-within {
+    animation-play-state: paused;
+  }
+}
+.site-root[dir="rtl"] .site-marquee {
+  --site-marquee-to: 50%;
+}
+
+/* ── Scroll reveals ───────────────────────────────────────────────────────────
+   Elements carry `data-reveal`; components/site/reveal-root.tsx sets `data-in`
+   when they enter the viewport. Nothing is hidden unless the inline script in
+   the renderer has confirmed JavaScript runs (`html.site-js`), and nothing
+   moves when the visitor prefers reduced motion or the site's motion is off. */
+@media (prefers-reduced-motion: no-preference) {
+  html.site-js .site-root:not([data-motion="none"]) [data-reveal] {
+    transition:
+      opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+      transform 0.8s cubic-bezier(0.22, 1, 0.36, 1),
+      clip-path 1s cubic-bezier(0.22, 1, 0.36, 1);
+    transition-delay: calc(var(--i, 0) * 75ms);
+  }
+  html.site-js .site-root:not([data-motion="none"]) [data-reveal]:not([data-in]) {
+    opacity: 0;
+  }
+  html.site-js .site-root[data-motion="expressive"] [data-reveal="rise"]:not([data-in]) {
+    transform: translateY(1.5rem);
+  }
+  /* Never clipped to nothing: an element with no visible area is not seen by
+     the IntersectionObserver, and would stay hidden. */
+  html.site-js .site-root[data-motion="expressive"] [data-reveal="unveil"]:not([data-in]) {
+    clip-path: inset(0 0 65% 0);
+    transform: translateY(0.35em);
+  }
+  html.site-js .site-root[data-motion="expressive"] [data-reveal="unveil"][data-in] {
+    clip-path: inset(0 0 0 0);
+  }
+  /* Subtle: a short fade only, whatever the section asks for. */
+  html.site-js .site-root[data-motion="subtle"] [data-reveal] {
+    transition-duration: 0.45s;
+    transition-delay: calc(var(--i, 0) * 40ms);
+  }
+}
+/* JavaScript started but the page never hydrated: show everything. */
+html.site-reveal-all .site-root [data-reveal] {
+  opacity: 1 !important;
+  transform: none !important;
+  clip-path: none !important;
+}

@@ -48,3 +48,5 @@ supabase/.temp
 !.claude/skills/
 .claude/settings.local.json
 in-shape-clinic (4).html
+# Python caches (skill scripts)
+__pycache__/

@@ -334,3 +334,47 @@ export async function createClinicLogoUploadUrl(args: {
   } = supabase.storage.from(CLINIC_ASSETS_BUCKET).getPublicUrl(path);
   return { path, token: data.token, bucket: CLINIC_ASSETS_BUCKET, publicUrl };
 }
+
+// ─── Clinic website images ─────────────────────────────────────────────────────
+
+/** Photo types accepted for a clinic website (hero, doctor, service images). */
+export const SITE_IMAGE_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+
+/** Upper bound for one website image — the bucket's own file limit. The editor
+ *  downsizes a photo in the browser before uploading, so real files are smaller. */
+export const SITE_IMAGE_MAX_BYTES = CLINIC_LOGO_MAX_BYTES;
+
+/**
+ * Mints a one-time signed upload URL for a website image, in the same PUBLIC
+ * bucket as the logos, and returns the object's public URL.
+ *
+ * Layout: `site/<clinicId>/<uuid>.<ext>`.
+ */
+export async function createSiteImageUploadUrl(args: {
+  clinicId: string;
+  mimeType: string;
+}): Promise<UploadTarget & { publicUrl: string }> {
+  const mime = baseMime(args.mimeType);
+  if (!(SITE_IMAGE_MIME_TYPES as readonly string[]).includes(mime)) {
+    throw new Error("نوع الملف غير مدعوم. استخدم JPG أو PNG أو WEBP.");
+  }
+  await ensureClinicAssetsBucket();
+  const supabase = createAdminClient();
+  const path = `site/${args.clinicId}/${crypto.randomUUID()}.${LOGO_EXT[mime]}`;
+  const { data, error } = await supabase.storage
+    .from(CLINIC_ASSETS_BUCKET)
+    .createSignedUploadUrl(path);
+  if (error || !data?.token) {
+    throw new Error(`failed to create image upload url: ${error?.message ?? "unknown"}`);
+  }
+  const {
+    data: { publicUrl },
+  } = supabase.storage.from(CLINIC_ASSETS_BUCKET).getPublicUrl(path);
+  return { path, token: data.token, bucket: CLINIC_ASSETS_BUCKET, publicUrl };
+}
+
+/** Whether a URL points into the public clinic-assets bucket of this project. */
+export function isClinicAssetUrl(url: string): boolean {
+  const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  return !!base && url.startsWith(`${base}/storage/v1/object/public/${CLINIC_ASSETS_BUCKET}/`);
+}
