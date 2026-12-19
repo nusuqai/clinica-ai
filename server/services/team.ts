@@ -386,6 +386,71 @@ export async function inviteTeamMember(args: {
 }
 
 /**
+ * Creates a clinic ADMIN whose login works at once: the caller picks the email
+ * and the password, the account is pre-confirmed, and no email of any kind is
+ * sent. Platform console only — it is how a demo or hand-delivered account is
+ * made, so the email need not be a real inbox.
+ *
+ * Always a brand-new account. An email that already has one is refused rather
+ * than attached: setting a password on someone's existing account would be a
+ * takeover, and attaching it would silently ignore the password just typed.
+ */
+export async function createAdminWithPassword(args: {
+  clinicId: string;
+  email: string;
+  fullName: string;
+  password: string;
+}): Promise<Result<{ userId: string }>> {
+  const email = args.email.trim().toLowerCase();
+  const fullName = args.fullName.trim();
+  if (!EMAIL_RE.test(email)) return err("البريد الإلكتروني غير صالح");
+  if (fullName.length < 2) return err("الاسم مطلوب");
+
+  const clinic = await prisma.clinic.findUnique({
+    where: { id: args.clinicId },
+    select: { id: true },
+  });
+  if (!clinic) return err("العيادة غير موجودة");
+
+  const taken = "هذا البريد الإلكتروني مسجّل بحساب آخر، استخدم بريداً مختلفاً";
+  if (await findAuthUserIdByEmail(email)) return err(taken);
+
+  const admin = createAdminClient();
+  const { data, error } = await admin.auth.admin.createUser({
+    email,
+    password: args.password,
+    email_confirm: true,
+    user_metadata: { full_name: fullName },
+  });
+  if (error || !data.user) {
+    // Lost a race with another create for the same email.
+    if (error?.code === "email_exists" || /already (been )?registered/i.test(error?.message ?? ""))
+      return err(taken);
+    if (error?.code === "weak_password") return err("كلمة المرور ضعيفة، اختر كلمة أقوى");
+    return err(error?.message ?? "تعذّر إنشاء الحساب");
+  }
+  const userId = data.user.id;
+
+  try {
+    // The auth trigger normally creates the Profile; upsert covers trigger lag.
+    await prisma.profile.upsert({
+      where: { id: userId },
+      update: {},
+      create: { id: userId, fullName },
+    });
+    await prisma.clinicMember.create({
+      data: { userId, clinicId: clinic.id, role: Role.ADMIN },
+    });
+    return ok({ userId });
+  } catch (e) {
+    // Don't leave a login behind that belongs to no clinic.
+    console.error("Failed to create clinic admin:", e);
+    await admin.auth.admin.deleteUser(userId).catch(() => {});
+    return err("تعذّرت إضافة المدير");
+  }
+}
+
+/**
  * Re-sends the invite to a team member who has not signed in yet — typically
  * because the first email was lost or its set-password link expired. A fresh
  * set-password link is minted each time. Refused once they have logged in: from

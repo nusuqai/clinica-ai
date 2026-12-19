@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { BookMarked } from "lucide-react";
+import { Role } from "@prisma/client";
 import { requirePlatformAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { parseAiRange } from "@/lib/platform/ai-range";
@@ -12,6 +13,7 @@ import { getPlatformWhatsappOverview } from "@/server/services/whatsappOverview"
 import { countAnswersByQuestion, getClinicForm } from "@/server/services/health-profile";
 import { getClinicAiStatus } from "@/server/services/aiCredit";
 import { getClinicAiProfile } from "@/server/services/clinicAiProfile";
+import { listTeamMembers } from "@/server/services/team";
 import AiSettingsForm from "@/components/admin/ai/ai-settings-form";
 import { FigureGroup } from "@/app/platform/_components/ai/figures";
 import RangePicker from "@/app/platform/_components/ai/range-picker";
@@ -26,6 +28,7 @@ import { AiAnalyticsSkeleton } from "@/app/platform/_components/ai/skeleton";
 import { TabSkeleton } from "./_components/clinic-tabs";
 import { clinicTab, type ClinicTab } from "./tabs";
 import InfoForm from "./_components/info-form";
+import ClinicAdmins from "./_components/clinic-admins";
 import UnitsPanel from "./_components/units-panel";
 import KnowledgeManager from "./_components/knowledge-manager";
 import AgentsManager from "./_components/agents-manager";
@@ -86,23 +89,38 @@ async function TabPanel({
 }
 
 async function InfoTab({ clinicId }: { clinicId: string }) {
-  const clinic = await prisma.clinic.findUnique({
-    where: { id: clinicId },
-    select: {
-      id: true,
-      name: true,
-      description: true,
-      logoUrl: true,
-      primaryColor: true,
-      accentColor: true,
-      kind: true,
-    },
-  });
+  const [clinic, team] = await Promise.all([
+    prisma.clinic.findUnique({
+      where: { id: clinicId },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        logoUrl: true,
+        primaryColor: true,
+        accentColor: true,
+        kind: true,
+      },
+    }),
+    listTeamMembers(clinicId),
+  ]);
   if (!clinic) notFound();
+  const admins = team
+    .filter((m) => m.role === Role.ADMIN)
+    .map((m) => ({ id: m.id, fullName: m.fullName, email: m.email, hasSignedIn: m.hasSignedIn }));
   return (
-    <FigureGroup title="البيانات الأساسية" className="max-w-3xl">
-      <InfoForm clinic={clinic} />
-    </FigureGroup>
+    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-5">
+      <FigureGroup title="البيانات الأساسية" className="xl:col-span-3">
+        <InfoForm clinic={clinic} />
+      </FigureGroup>
+      <FigureGroup
+        title="مدراء العيادة"
+        hint="أصحاب الصلاحية الكاملة على لوحة تحكم العيادة."
+        className="xl:col-span-2"
+      >
+        <ClinicAdmins clinicId={clinicId} admins={admins} />
+      </FigureGroup>
+    </div>
   );
 }
 
