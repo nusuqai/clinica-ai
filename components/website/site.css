@@ -1,0 +1,65 @@
+/* Base styles of a clinic website. Scoped to .site-root so dashboards are
+   untouched. Colours and fonts come from variables set by SiteRoot. */
+.site-root {
+  background-color: rgb(var(--canvas));
+  color: rgb(var(--ink));
+  font-family: var(--font-tajawal), sans-serif;
+  font-size: var(--step-0);
+  line-height: 1.7;
+  --motion-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --motion-fast: 180ms;
+  --motion-slow: 420ms;
+}
+.site-root[data-motion="rich"] {
+  --motion-fast: 240ms;
+  --motion-slow: 800ms;
+}
+.site-heading {
+  font-family: var(--font-cairo), sans-serif;
+  font-weight: var(--heading-weight);
+  line-height: var(--heading-leading);
+  text-wrap: balance;
+}
+.site-heading-gradient {
+  background-image: var(--gradient-text);
+  background-clip: text;
+  color: transparent;
+  /* The gradient only paints inside the box; Arabic tails hang below it. */
+  padding-bottom: 0.2em;
+}
+.site-root :focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 3px;
+}
+/* Room for the fixed call / WhatsApp / book dock on phones and tablets. */
+@media (max-width: 1023px) {
+  .site-root:has([data-site-dock]) {
+    padding-bottom: 72px;
+  }
+}
+
+/* One entrance, used by footers at the "rich" level only. */
+@keyframes site-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-root[data-motion="rich"] [data-in-view="true"] .site-rise {
+    animation: site-rise var(--motion-slow) var(--motion-ease) backwards;
+    animation-delay: calc(var(--i, 0) * 70ms);
+  }
+}
+.site-root[data-motion="none"] *,
+.site-root[data-motion="none"] *::before {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-root *,
+  .site-root *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}

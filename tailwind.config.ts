@@ -26,6 +26,9 @@ const config: Config = {
         text: "rgb(var(--ink) / <alpha-value>)",
         surface: "rgb(var(--surface) / <alpha-value>)",
         heading: "rgb(var(--heading) / <alpha-value>)",
+        // Readable version of the brand colour for links and icons. Only website
+        // builder themes set it; elsewhere it is the brand colour itself.
+        "brand-ink": "rgb(var(--brand-ink, var(--brand-primary)) / <alpha-value>)",
         // shadcn/ui semantic tokens (driven by CSS variables in globals.css)
         secondary: {
           DEFAULT: "hsl(var(--secondary))",

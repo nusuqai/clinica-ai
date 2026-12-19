@@ -1,0 +1,245 @@
+"use client";
+
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  Baby,
+  Bone,
+  Ear,
+  Eye,
+  Facebook,
+  HeartPulse,
+  Instagram,
+  Smile,
+  Sparkles,
+  Stethoscope,
+  Youtube,
+  type LucideIcon,
+} from "lucide-react";
+import { actionVars, backgroundProps } from "@/lib/website/colors";
+import { t, type Background, type SiteData } from "@/lib/website/types";
+import { cn } from "@/lib/utils";
+import { useSite } from "./site-root";
+
+/** Small interface words the components own; everything else is config or data. */
+export const WORDS = {
+  menu: { ar: "القائمة", en: "Menu" },
+  close: { ar: "إغلاق", en: "Close" },
+  call: { ar: "اتصال", en: "Call" },
+  whatsapp: { ar: "واتساب", en: "WhatsApp" },
+  directions: { ar: "افتح الموقع على الخريطة", en: "Open in maps" },
+  hours: { ar: "مواعيد العمل", en: "Opening hours" },
+  contact: { ar: "تواصل معنا", en: "Contact" },
+  branches: { ar: "الفروع", en: "Branches" },
+  otherLocale: { ar: "English", en: "العربية" },
+  nav: { ar: "أقسام الموقع", en: "Site sections" },
+  rights: { ar: "جميع الحقوق محفوظة", en: "All rights reserved" },
+};
+
+const SOCIAL_ICONS = { facebook: Facebook, instagram: Instagram, youtube: Youtube };
+
+const SPECIALTY_ICONS: Record<string, LucideIcon> = {
+  smile: Smile,
+  sparkles: Sparkles,
+  eye: Eye,
+  baby: Baby,
+  bone: Bone,
+  heart: HeartPulse,
+  ear: Ear,
+};
+export const specialtyIcon = (key: string) => SPECIALTY_ICONS[key] ?? Stethoscope;
+
+export const telHref = (phone: string) => `tel:${phone.replace(/\s/g, "")}`;
+export const waHref = (number: string) => `https://wa.me/${number}`;
+
+/** Paints a background and re-colours everything inside it. */
+export function useBackground(background: Background) {
+  const { palette } = useSite();
+  return backgroundProps(background, palette) as { "data-tone"?: string; style?: CSSProperties };
+}
+
+/** Centred content column with an exact width. */
+export function Container({
+  maxWidth,
+  className,
+  children,
+}: {
+  maxWidth: number;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={cn("mx-auto w-full px-5 md:px-8", className)} style={{ maxWidth }}>
+      {children}
+    </div>
+  );
+}
+
+export function SiteLogo({
+  data,
+  size,
+  showName = true,
+  className,
+}: {
+  data: SiteData;
+  size: number;
+  showName?: boolean;
+  className?: string;
+}) {
+  const { locale } = useSite();
+  const name = t(data.name, locale);
+  // The letter people recognise: the clinic's own name, not "مركز" / "عيادة".
+  const words = name.split(" ");
+  const letter = (words.length > 1 && locale === "ar" ? words[1] : words[0])[0];
+  return (
+    <a href="#" aria-label={name} className={cn("flex min-w-0 items-center gap-3", className)}>
+      {data.logoUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={data.logoUrl} alt="" style={{ height: size }} className="w-auto object-contain" />
+      ) : (
+        <span
+          aria-hidden
+          className="site-heading flex shrink-0 items-center justify-center bg-primary text-primary-foreground"
+          style={{ width: size, height: size, borderRadius: size * 0.28, fontSize: size * 0.5 }}
+        >
+          {letter}
+        </span>
+      )}
+      {showName && (
+        <span className="site-heading truncate py-1.5 text-[length:var(--step-1)] text-heading">
+          {name}
+        </span>
+      )}
+    </a>
+  );
+}
+
+export type ButtonLook = "solid" | "gradient" | "outline" | "soft";
+
+export const BUTTON_LOOKS = [
+  { value: "solid", label: "ممتلئ" },
+  { value: "gradient", label: "متدرج" },
+  { value: "outline", label: "بإطار" },
+  { value: "soft", label: "خفيف" },
+];
+
+const LOOK_CLASS: Record<ButtonLook, string> = {
+  solid: "bg-primary text-primary-foreground hover:bg-primary/90",
+  gradient:
+    "bg-[image:var(--gradient-brand)] text-[hsl(var(--gradient-brand-ink))] hover:brightness-110",
+  outline: "border border-current text-brand-ink hover:bg-secondary",
+  soft: "bg-secondary text-heading hover:bg-border",
+};
+
+export function SiteButton({
+  href = "#",
+  look = "solid",
+  color = null,
+  radius,
+  size = "md",
+  className,
+  children,
+}: {
+  href?: string;
+  look?: ButtonLook;
+  /** Exact colour; null follows the palette. Applies to the solid look. */
+  color?: string | null;
+  radius: number;
+  size?: "md" | "lg";
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <a
+      href={href}
+      className={cn(
+        "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap font-bold",
+        "transition-[background-color,filter,transform] [transition-duration:var(--motion-fast)] active:scale-[0.97]",
+        size === "lg" ? "min-h-14 px-8 text-[length:var(--step-1)]" : "min-h-11 px-5",
+        LOOK_CLASS[look],
+        className
+      )}
+      style={{ ...(look === "solid" ? actionVars(color) : undefined), borderRadius: radius }}
+    >
+      {children}
+    </a>
+  );
+}
+
+export function SocialLinks({ data, className }: { data: SiteData; className?: string }) {
+  if (!data.socials.length) return null;
+  return (
+    <ul className={cn("flex items-center gap-1", className)}>
+      {data.socials.map(({ platform, url }) => {
+        const Icon = SOCIAL_ICONS[platform];
+        return (
+          <li key={platform}>
+            <a
+              href={url}
+              aria-label={platform}
+              className="flex size-10 items-center justify-center rounded-full text-text/75 transition-colors [transition-duration:var(--motion-fast)] hover:bg-secondary hover:text-brand-ink"
+            >
+              <Icon className="size-[18px]" />
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export function LocaleLink({ className }: { className?: string }) {
+  const { locale } = useSite();
+  return (
+    <a
+      href="#"
+      lang={locale === "ar" ? "en" : "ar"}
+      className={cn(
+        "inline-flex min-h-10 items-center transition-colors hover:text-brand-ink",
+        className
+      )}
+    >
+      {WORDS.otherLocale[locale]}
+    </a>
+  );
+}
+
+/** Phone number: always left-to-right, figures aligned. */
+export function Phone({ number, className }: { number: string; className?: string }) {
+  return (
+    <a
+      href={telHref(number)}
+      dir="ltr"
+      className={cn(
+        "whitespace-nowrap tabular-nums transition-colors hover:text-brand-ink",
+        className
+      )}
+    >
+      {number}
+    </a>
+  );
+}
+
+/** Marks a section once it has been seen, for the "rich" entrance in site.css. */
+export function useInView<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [inView, setInView] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setInView(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.15 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return { ref, "data-in-view": inView };
+}
+
+/** Position in the entrance order. */
+export const rise = (i: number) => ({ "--i": i }) as CSSProperties;

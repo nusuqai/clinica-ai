@@ -25,7 +25,11 @@ export default async function PlatformLayout({ children }: { children: React.Rea
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <MobileBar />
           <main className="flex-1 overflow-y-auto">
-            <div className="mx-auto w-full max-w-7xl px-4 py-6 md:px-8 md:py-8">{children}</div>
+            {/* Workspace pages (the website studio) mark themselves data-workspace
+                to use the whole area instead of the reading column. */}
+            <div className="mx-auto w-full max-w-7xl px-4 py-6 has-[[data-workspace]]:h-full has-[[data-workspace]]:max-w-none has-[[data-workspace]]:p-0 md:px-8 md:py-8 md:has-[[data-workspace]]:p-0">
+              {children}
+            </div>
           </main>
         </div>
       </SidebarProvider>

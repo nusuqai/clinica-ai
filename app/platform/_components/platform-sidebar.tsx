@@ -6,6 +6,7 @@ import {
   Building2,
   ClipboardList,
   Gauge,
+  LayoutTemplate,
   MessageCircle,
   LogOut,
   ChevronRight,
@@ -67,6 +68,7 @@ export default function PlatformSidebar({ email, pendingRequests }: Props) {
     },
     { href: "/platform/ai", label: "استهلاك الذكاء الاصطناعي", icon: Gauge },
     { href: "/platform/whatsapp", label: "حالة واتساب", icon: MessageCircle },
+    { href: "/platform/website", label: "مكتبة المواقع", icon: LayoutTemplate },
   ];
 
   const onNavigate = () => {
