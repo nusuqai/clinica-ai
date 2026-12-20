@@ -26,7 +26,8 @@ export function VariantPicker({
   value: string;
   onChange: (id: string) => void;
 }) {
-  const { variants } = component;
+  // A retired shape stays in the list only where it is already chosen.
+  const variants = component.variants.filter((v) => !v.retired || v.id === value);
   if (variants.length < 2) return null;
   const at = variants.findIndex((v) => v.id === value);
   const step = (by: number) => onChange(variants[(at + by + variants.length) % variants.length].id);

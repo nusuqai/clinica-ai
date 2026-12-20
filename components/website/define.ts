@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import type { ConfigValues, Field } from "@/lib/website/fields";
+import { same } from "@/lib/website/same";
 import type { DataKey, SiteData, SiteSection } from "@/lib/website/types";
 
 export interface SectionProps<C> {
@@ -33,6 +34,8 @@ export interface Variant {
   name: string;
   design: Design;
   config: ConfigValues;
+  /** Still drawn where a site uses it, but no longer offered. */
+  retired?: boolean;
 }
 
 export type ComponentGroup = "frame" | "intro" | "care" | "trust" | "flows" | "custom";
@@ -45,12 +48,15 @@ export interface SiteComponent {
   description: string;
   /** The first is the component as it opens. */
   variants: Variant[];
+  /** Still drawn where a site uses it, but no longer offered. */
+  retired?: boolean;
 }
 
 interface DesignVariant<C> {
   id: string;
   name: string;
   config: Partial<C>;
+  retired?: boolean;
 }
 export type DesignWithVariants = Design & { variants: DesignVariant<ConfigValues>[] };
 
@@ -74,7 +80,7 @@ export function defineDesign<C extends object>(
     ...[...keys].filter((k) => !(k in def.defaults)),
   ];
   if (mismatch.length) throw new Error(`${def.id}: fields and defaults differ: ${mismatch}`);
-  const variants = def.variants ?? [
+  const variants: DesignVariant<C>[] = def.variants ?? [
     { id: def.id.slice(def.id.indexOf("-") + 1), name: def.name, config: {} },
   ];
   for (const field of def.fields)
@@ -100,8 +106,6 @@ export function defineComponent({
 }
 
 // ─── A section and its variant ─────────────────────────────────────────────────
-
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export const variantOf = (component: SiteComponent, section: Pick<SiteSection, "variant">) =>
   component.variants.find((v) => v.id === section.variant) ?? component.variants[0];

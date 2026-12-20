@@ -1,6 +1,13 @@
 "use client";
 
-import { Blocks, LayoutTemplate, Palette as PaletteIcon, Type } from "lucide-react";
+import {
+  Blocks,
+  Globe,
+  LayoutTemplate,
+  ListChecks,
+  Palette as PaletteIcon,
+  Type,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -8,10 +15,12 @@ import { getFontPair } from "@/lib/website/typography";
 import { useStudio } from "./studio-provider";
 
 const PAGES = [
+  { href: "/platform/website/clinics", label: "مواقع العيادات", icon: Globe },
   { href: "/platform/website", label: "المكونات", icon: Blocks },
-  { href: "/platform/website/pages", label: "مواقع كاملة", icon: LayoutTemplate },
+  { href: "/platform/website/pages", label: "نماذج مواقع", icon: LayoutTemplate },
   { href: "/platform/website/colors", label: "الألوان", icon: PaletteIcon },
   { href: "/platform/website/fonts", label: "الخطوط", icon: Type },
+  { href: "/platform/website/usage", label: "استخدام المكونات", icon: ListChecks },
 ];
 
 /** Title, the pages, and the theme every page is currently wearing. */
@@ -24,9 +33,10 @@ export function StudioBar() {
   return (
     <header className="flex shrink-0 flex-wrap items-center gap-x-8 gap-y-2 border-b border-border bg-card px-4 py-2 md:px-5">
       <h1 className="font-heading text-lg font-bold text-foreground">مكتبة المواقع</h1>
-      <nav aria-label="أقسام المكتبة" className="flex gap-1">
+      <nav aria-label="أقسام المكتبة" className="flex flex-wrap gap-1">
         {PAGES.map(({ href, label, icon: Icon }) => {
-          const active = pathname === href;
+          const active =
+            pathname === href || (href !== "/platform/website" && pathname.startsWith(`${href}/`));
           return (
             <Link
               key={href}

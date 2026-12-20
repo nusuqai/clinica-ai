@@ -11,13 +11,11 @@ import {
   type SiteSection,
 } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { blockType, canEmbed } from "../blocks";
+import { blockType } from "../blocks";
 import { ALIGN_ROW, ALIGN_TEXT, type Align } from "../align";
 import { defineDesign, type SectionProps } from "../define";
 import { EmbedContext, rise } from "../parts";
-import { getSiteComponent } from "../registry";
-import { SiteSectionView } from "../site-sections";
-import { useSite } from "../site-root";
+import { useNestedSection, useSite } from "../site-root";
 import { Actions, BOOK_ACTION, StatRow, VideoCard, WHATSAPP_ACTION } from "./kit";
 import { Photo, SIZE_FIELDS, Section } from "./shared";
 
@@ -101,6 +99,7 @@ const HEADING = {
 
 function Piece({ block, data, radius }: { block: Block; data: SiteData; radius: number }) {
   const { locale } = useSite();
+  const Nested = useNestedSection();
   const v = { ...blockType(block.type)?.defaults, ...block.config } as Record<string, unknown>;
   const text = (key: string) => t((v[key] ?? { ar: "", en: "" }) as L10n, locale);
   const align = (v.align ?? "start") as Align;
@@ -171,13 +170,13 @@ function Piece({ block, data, radius }: { block: Block; data: SiteData; radius: 
     case "numbers":
       return <StatRow items={v.items as ListItem[]} />;
     case "component": {
-      const section = block.config as unknown as SiteSection;
-      const component = getSiteComponent(section.component);
-      return component && canEmbed(component) ? (
-        <EmbedContext.Provider value={true}>
-          <SiteSectionView section={section} data={data} />
-        </EmbedContext.Provider>
-      ) : null;
+      return (
+        Nested && (
+          <EmbedContext.Provider value={true}>
+            <Nested section={block.config as unknown as SiteSection} data={data} />
+          </EmbedContext.Provider>
+        )
+      );
     }
     default:
       return null;

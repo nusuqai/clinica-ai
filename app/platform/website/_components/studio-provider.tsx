@@ -13,6 +13,7 @@ import {
 import { SITE_COMPONENTS } from "@/components/website/registry";
 import { PALETTES } from "@/lib/website/palettes";
 import { SAMPLE_IMAGES } from "@/lib/website/sample-data";
+import { same } from "@/lib/website/same";
 import { SAMPLE_SITES } from "@/lib/website/sites";
 import { DEFAULT_TYPE } from "@/lib/website/typography";
 import type {
@@ -52,6 +53,8 @@ interface Studio {
   deletePalette: (id: string) => void;
   setType: (type: TypeSettings) => void;
   setMotion: (motion: MotionLevel) => void;
+  /** Puts on the colours, fonts and motion a site was saved with. */
+  wearTheme: (theme: SiteTheme) => void;
   locale: Locale;
   setLocale: (locale: Locale) => void;
   device: Device;
@@ -110,6 +113,19 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     setCustomPalettes((list) => list.filter((p) => p.id !== id));
   }, []);
 
+  const wearTheme = useCallback(
+    ({ palette, type, motion }: SiteTheme) => {
+      const ready = PALETTES.find((p) => p.id === palette.id);
+      const unchanged = ready && same(ready, palette);
+      // A ready palette that changed since: the site keeps the colours it had.
+      if (unchanged) setPaletteId(palette.id);
+      else savePalette(ready ? { ...palette, id: `${palette.id}-saved` } : palette);
+      setType(type);
+      setMotion(motion);
+    },
+    [savePalette]
+  );
+
   const sectionOf = useCallback(
     (id: string): SiteSection => sections[id] ?? UNTOUCHED[id] ?? { component: id },
     [sections]
@@ -151,6 +167,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         deletePalette,
         setType,
         setMotion,
+        wearTheme,
         locale,
         setLocale,
         device,

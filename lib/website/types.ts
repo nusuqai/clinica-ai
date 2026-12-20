@@ -127,6 +127,10 @@ export interface SiteDoctor {
   nextSlot: L10n | null;
   /** The same moment as an ISO date, to find the soonest doctor. */
   nextSlotAt: string | null;
+  /** Its own page on this website. */
+  href?: string | null;
+  /** What this doctor provides, when the clinic says so. */
+  serviceIds?: string[];
 }
 
 /** Mirrors the clinic's pricing types. "after" = decided by the doctor. */
@@ -145,6 +149,10 @@ export interface SiteService {
   imageUrl: string | null;
   /** The longer text behind "read more". */
   details: L10n | null;
+  /** Its own page on this website. */
+  href?: string | null;
+  /** Before and after the visit. */
+  preparation?: L10n | null;
 }
 
 export interface SitePackage {
@@ -180,6 +188,8 @@ export interface SiteReview {
   /** The original post, when it is public. */
   url: string | null;
   photoUrl: string | null;
+  serviceId?: string | null;
+  doctorId?: string | null;
 }
 
 /** A public average, as the platform shows it. */
@@ -205,6 +215,7 @@ export interface SiteResult {
   serviceId: string | null;
   beforeUrl: string;
   afterUrl: string;
+  doctorId?: string | null;
 }
 
 /**
@@ -229,6 +240,12 @@ export interface SiteData {
   ratings: SiteRating[];
   faqs: SiteFaq[];
   results: SiteResult[];
+}
+
+/** The service or doctor a details page is about (see SitePage.record). */
+export interface CurrentRecord {
+  kind: RecordKind;
+  id: string;
 }
 
 /** Name, logo, numbers and social pages: what a header or footer shows. */
@@ -269,15 +286,35 @@ export interface SitePage {
   required?: boolean;
   /** Shown without the header, footer and floating buttons. */
   bare?: boolean;
+  /**
+   * One design for every service or doctor. The last part of its address is
+   * the record's own: "/services/*" is drawn at /services/teeth-whitening.
+   */
+  record?: RecordKind;
+  /** What search engines and shared links show. Empty = written automatically. */
+  seo?: PageSeo;
   sections: SiteSection[];
 }
 
-export interface Site {
-  id: string;
-  name: string;
-  description: string;
-  paletteId: string;
-  fontPairId: string;
+export type RecordKind = "service" | "doctor";
+
+export interface PageSeo {
+  title?: L10n;
+  description?: L10n;
+  imageUrl?: string | null;
+  /** Asks search engines to leave the page out. */
+  noindex?: boolean;
+}
+
+/** What booking buttons do: go to /book, or open the same steps in a window. */
+export type BookingMode = "page" | "popup";
+
+/** The design of a website, as it is saved. Never holds the clinic's records. */
+export interface SiteDesign {
+  /** Shape of this JSON. Older ones are upgraded in lib/website/design.ts. */
+  schemaVersion: number;
+  theme: SiteTheme;
+  booking: BookingMode;
   /** The same on every page. */
   header: SiteSection;
   footer: SiteSection;
@@ -286,5 +323,12 @@ export interface Site {
   /** The AI assistant, open from every page. */
   chat: SiteSection;
   pages: SitePage[];
+}
+
+/** A design with the clinic it is drawn for, as the builder works on it. */
+export interface Site extends SiteDesign {
+  id: string;
+  name: string;
+  description: string;
   data: SiteData;
 }

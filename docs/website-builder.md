@@ -22,7 +22,7 @@ by plain data (typed options, defaults, descriptions), never by code.
 
 | Topic           | Decision                                                                                                           |
 | --------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Order of work   | Components first, UI only. No database, saving, publishing or integrations until the components are approved       |
+| Order of work   | Components first (done, UI only). The logic phase is agreed in section 7: table design approved first, then code   |
 | Where it lives  | Platform admin dashboard only (`/platform/website`)                                                                |
 | Two ways in     | **المكونات**: open one component and test it. **مواقع كاملة**: a whole website with all its configuration          |
 | Composition     | Pick components from the pool and order them freely. Also build a section from smaller pieces                      |
@@ -167,7 +167,10 @@ cannot be deleted or moved, but their design is free.
 - The account addresses are the ones the app already uses. These pages have no header or
   footer by default (a switch in the page settings) and are not in the menu.
 - The form itself cannot be hidden or removed from its page; anything can be added around it.
-- `/book` was added by us to the owner's list, because every website books.
+- `/book` exists on every site (agreed 2026-12-20). A setting in the platform dashboard
+  chooses what booking buttons do: open this page, or open booking as a popup.
+- `/account` joins the list in the logic phase: the patient's appointments and packages,
+  which are on the old landing page today.
 - Services, doctors and contact are now ordinary pages. The samples have them; any site
   can delete them.
 - Custom pages (about us, an offer, a campaign, one specialty) are free: any name,
@@ -223,34 +226,80 @@ Rules worth knowing:
 - All sample numbers, reviews, cases and doctors are invented. The two sample videos
   were made from the landing page photos.
 
-## 7. Waiting for the logic phase
+## 7. Logic phase
 
-Nothing below exists yet. It needs approval of the components first.
+Nothing here is built yet. The table design (7.3) waits for approval.
 
-- **Saving and publishing** sites, pages and their history; the public site on the clinic's address.
-- **Media storage**: a place for website images and videos, apart from patient files,
-  with size limits and automatic resizing. Today an uploaded file lives in the open
-  browser tab only.
-- **New clinic data**: before/after cases (with written patient consent), website
-  reviews and their source, questions per service, quiz questions, diagram
-  points, photos for services, doctor photos, patient complaints.
-- **Reviews**: patient feedback already exists in `AppointmentFeedback`, but showing it
-  publicly needs the patient's consent. Google reviews need a Google connection, whose
-  limits must be checked before we promise "all reviews". Instagram and Facebook reviews
-  would be typed in with a link.
-- **Social links**: read them from `ClinicSocial`, which already exists. Messenger is not
-  one of its platforms, so its address is typed in the button.
-- **Nearest date** in the quiz and doctor cards from real availability.
-- **Quiz answers** sent on WhatsApp are health information: decide whether to store them.
-- **Account, booking and chat screens**: connect them to the real sign-in, free times and
-  assistant. Booking shows sample times today.
-- **AI assembly** of a site from the registry.
+### 7.1 Decisions (owner, 2026-12-20)
+
+| Topic                               | Decision                                                                                                      |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Who edits                           | Platform team now; permissions ready for clinics later                                                        |
+| Existing clinics                    | Keep the old landing page until their new site is published. The old page is deleted only when the owner asks |
+| Component updates                   | Rules in 7.2                                                                                                  |
+| Address                             | The subdomain, until the clinic gives us its own domain                                                       |
+| Language                            | Arabic at launch, English later                                                                               |
+| Doctor and service photos           | On the doctor and service records                                                                             |
+| Reviews, cases, questions           | Clinic tables, usable in any section                                                                          |
+| Patient consent                     | The clinic is responsible. The system has no check                                                            |
+| Videos                              | Both: upload a short one, or paste a link                                                                     |
+| Booking                             | Needs a patient account: choose a time, then sign in or register                                              |
+| Patient's appointments and packages | A required page, `/account`                                                                                   |
+| `/book`                             | Both page and popup, chosen per site in the platform dashboard                                                |
+| Quiz answers                        | Postponed (section 8). Nothing is stored or sent until it is decided                                          |
+
+### 7.2 Saving and updating
+
+- The design of a site is JSON, checked on the server against the component registry.
+  Clinic records are never copied into it, except a section's own content (`own`).
+- The JSON has a `schemaVersion`. A new option needs nothing (old sites use its default);
+  a renamed or restructured one needs a small tested upgrade function.
+- Publishing saves the full options of every section, so changing a default later does not
+  change live sites.
+- A fix or small polish reaches every site. A big change to the look is a new variant.
+- A component or variant is retired, not removed: hidden from the picker, still drawn.
+  Its code is deleted only when no site uses it. A check fails the build otherwise.
+
+### 7.3 Proposed tables
+
+| Table               | Holds                                                                                                                                                            |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `websites`          | One per clinic: draft JSON, `schemaVersion`, draft revision (so two editors do not overwrite each other), the published version, live or not, secret preview key |
+| `website_versions`  | Every published copy, never edited: number, JSON, who, when. Restoring copies one back to the draft                                                              |
+| `website_media`     | Images and videos of the website: uploaded file or link, size, dimensions, description                                                                           |
+| `website_redirects` | Old address to new address, when a page, service or doctor is renamed                                                                                            |
+| `clinic_domains`    | A clinic's own domains: name, verified or not, which is the main one                                                                                             |
+| `clinic_reviews`    | Author, text, stars, source, link, photo; optional service and doctor                                                                                            |
+| `clinic_ratings`    | The public average per source (Google 4.8 from 320), typed by hand                                                                                               |
+| `clinic_cases`      | Before and after photos, title, note; optional service and doctor                                                                                                |
+| `clinic_faqs`       | Question and answer; optional service                                                                                                                            |
+
+| Existing table       | New optional columns                                                                                                                                                       |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `clinics`            | `tagline`, `email`                                                                                                                                                         |
+| `doctors`            | `photoUrl`, `slug`                                                                                                                                                         |
+| `services`           | `imageUrl`, `details` (the long text), `slug`                                                                                                                              |
+| `specialties`        | `description`, `imageUrl`, `icon`, `concerns`, `slug`                                                                                                                      |
+| `catalog_categories` | `specialtyId`: the components group services by specialty, but the database groups them by category. This links the two; a category with no link is shown as its own group |
+
+Every new table has `clinicId` (or belongs to a website that has it) and row-level
+security on, like the other recent tables. Only public fields reach the site:
+`agentNotes` never does. Migrations run on the local database only until the owner asks.
+
+### 7.4 SEO
+
+- Title, description and share image for every page: written automatically, editable.
+- `/services/[slug]` and `/doctors/[slug]`: one design filled from each record.
+- Per clinic: sitemap, robots, canonical address, structured data (clinic, doctors, FAQs).
+- Cached pages that load only the components they use.
 
 ## 8. Open questions
 
-1. `/book` as a required page: agreed?
-2. Should clinics edit their own site later, or only the platform team?
-3. Who confirms that a patient agreed to show their before/after photos?
+1. **Quiz answers (postponed by the owner, 2026-12-20).** They are health information. Either
+   do not store them, and send them only if the patient taps WhatsApp, or save them as
+   leads for the clinic. Build nothing for this until it is answered.
+2. When does AI assemble sites: after saving, publishing and real data work, or alongside?
+3. Is the logic phase delivered in steps to review, or all together?
 
 ## 9. Work log
 
@@ -266,3 +315,4 @@ Nothing below exists yet. It needs approval of the components first.
 | 2026-12-20 | Chat window larger by default (480 × 720), with three sizes to choose from                                                                                                                                                                                           |
 | 2026-12-20 | Centred-logo headers replaced by two others: a hanging sign and a full-screen menu. The card deck of the clinic landing page added as the `deck` variant of doctors, services, packages, offers, results, reviews, gallery and reels (`components/website/deck.tsx`) |
 | 2026-12-20 | `data` component (10 variants) replaces `insurance`, and the `insurers` list is gone from the clinic data. Titles can sit at the end of the line                                                                                                                     |
+| 2026-12-20 | Logic phase: 13 questions answered (one postponed), tables proposed, waiting for approval. No code yet                                                                                                                                                               |

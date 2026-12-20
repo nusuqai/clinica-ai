@@ -16,7 +16,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { SiteData, SiteSection } from "@/lib/website/types";
 
-const POOL = SITE_COMPONENTS.filter((c) => c.group !== "frame");
+const POOL = SITE_COMPONENTS.filter((c) => c.group !== "frame" && !c.retired);
 const POOL_GROUPS = GROUPS.filter((g) => POOL.some((c) => c.group === g.id));
 
 /** The component pool: pick a component, or one of its ready shapes. */
@@ -81,18 +81,20 @@ export function AddSectionDialog({
                   </p>
                 )}
                 <div className="mt-2.5 flex flex-wrap gap-1.5">
-                  {c.variants.map((v) => (
-                    <Button
-                      key={v.id}
-                      variant="outline"
-                      size="sm"
-                      aria-label={`إضافة ${c.name}: ${v.name}`}
-                      onClick={() => add({ component: c.id, variant: v.id })}
-                    >
-                      <Plus />
-                      {v.name}
-                    </Button>
-                  ))}
+                  {c.variants
+                    .filter((v) => !v.retired)
+                    .map((v) => (
+                      <Button
+                        key={v.id}
+                        variant="outline"
+                        size="sm"
+                        aria-label={`إضافة ${c.name}: ${v.name}`}
+                        onClick={() => add({ component: c.id, variant: v.id })}
+                      >
+                        <Plus />
+                        {v.name}
+                      </Button>
+                    ))}
                 </div>
               </li>
             ))}

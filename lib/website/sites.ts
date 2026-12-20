@@ -1,9 +1,14 @@
 import type { LinkItem } from "./fields";
 import { SAMPLE_PAGES, type SamplePage } from "./sample-pages";
-import type { L10n, Site, SitePage, SiteSection } from "./types";
+import { PALETTES } from "./palettes";
+import type { L10n, RecordKind, Site, SiteDesign, SitePage, SiteSection } from "./types";
+import { DEFAULT_TYPE } from "./typography";
 
-const account = (screen: string) => (sample: SamplePage) => [
-  { ...sample.account, component: "account", config: { ...sample.account?.config, screen } },
+/** Goes up when the saved JSON changes shape, with a step in UPGRADES (design.ts). */
+export const SCHEMA_VERSION = 1;
+
+const account = (screen: string) => (sample?: SamplePage) => [
+  { ...sample?.account, component: "account", config: { ...sample?.account?.config, screen } },
 ];
 
 /**
@@ -15,17 +20,19 @@ export const REQUIRED_PAGES: {
   path: string;
   title: L10n;
   bare?: boolean;
-  sections: (sample: SamplePage) => SiteSection[];
+  record?: RecordKind;
+  /** Without a sample: how the page starts on a site that does not have it yet. */
+  sections: (sample?: SamplePage) => SiteSection[];
 }[] = [
   {
     path: "/",
     title: { ar: "الرئيسية", en: "Home" },
-    sections: (sample) => sample.sections.slice(1, -1),
+    sections: (sample) => sample?.sections.slice(1, -1) ?? [],
   },
   {
     path: "/book",
     title: { ar: "حجز موعد", en: "Book a visit" },
-    sections: (sample) => [{ ...sample.booking, component: "booking" }],
+    sections: (sample) => [{ ...sample?.booking, component: "booking" }],
   },
   {
     path: "/login",
@@ -108,23 +115,37 @@ const linkTo = (page: Pick<SitePage, "path" | "title">): LinkItem => ({
   href: page.path,
 });
 
-function toSite(sample: SamplePage): Site {
-  const header = sample.sections[0];
-  const footer = sample.sections.at(-1)!;
-  const required = REQUIRED_PAGES.map(({ sections, ...page }) => ({
+const requiredPages = (sample?: SamplePage): SitePage[] =>
+  REQUIRED_PAGES.map(({ sections, ...page }) => ({
     ...page,
-    id: page.path === "/" ? "home" : page.path.slice(1),
+    id: page.path === "/" ? "home" : page.path.slice(1).replace("/*", "-details"),
     required: true,
     sections: sections(sample),
   }));
+
+/** Adds the required pages a design was saved without. */
+export function ensureRequiredPages(design: SiteDesign): SiteDesign {
+  const missing = requiredPages().filter((p) => !design.pages.some((x) => x.path === p.path));
+  return missing.length ? { ...design, pages: [...design.pages, ...missing] } : design;
+}
+
+function toSite(sample: SamplePage): Site {
+  const header = sample.sections[0];
+  const footer = sample.sections.at(-1)!;
+  const required = requiredPages(sample);
   const own = [...COMMON_PAGES, ...(sample.extraPages ?? [])];
   const links = [required[0], ...own].map(linkTo);
   return {
     id: sample.id,
     name: sample.name,
     description: sample.description,
-    paletteId: sample.paletteId,
-    fontPairId: sample.fontPairId,
+    schemaVersion: SCHEMA_VERSION,
+    theme: {
+      palette: PALETTES.find((p) => p.id === sample.paletteId) ?? PALETTES[0],
+      type: { ...DEFAULT_TYPE, pairId: sample.fontPairId },
+      motion: "subtle",
+    },
+    booking: "page",
     header: { ...header, config: { ...header.config, links } },
     footer: { ...footer, config: { ...footer.config, links } },
     floating: { ...sample.floating, component: "floating" },
@@ -138,29 +159,33 @@ export const SAMPLE_SITES: Site[] = SAMPLE_PAGES.map(toSite);
 
 // ─── Editing a site ────────────────────────────────────────────────────────────
 
-const menuOf = (site: Site) => (site.header.config?.links ?? []) as LinkItem[];
+const menuOf = (site: SiteDesign) => (site.header.config?.links ?? []) as LinkItem[];
 
-export const isInMenu = (site: Site, page: SitePage) =>
+export const isInMenu = (site: SiteDesign, page: SitePage) =>
   menuOf(site).some((l) => l.href === page.path);
 
-const withMenu = (site: Site, links: LinkItem[]): Site => ({
+const withMenu = <S extends SiteDesign>(site: S, links: LinkItem[]): S => ({
   ...site,
   header: { ...site.header, config: { ...site.header.config, links } },
 });
 
-export const setInMenu = (site: Site, page: SitePage, on: boolean): Site =>
+export const setInMenu = <S extends SiteDesign>(site: S, page: SitePage, on: boolean): S =>
   withMenu(
     site,
     on ? [...menuOf(site), linkTo(page)] : menuOf(site).filter((l) => l.href !== page.path)
   );
 
-export const updatePage = (site: Site, id: string, change: (page: SitePage) => SitePage): Site => ({
+export const updatePage = <S extends SiteDesign>(
+  site: S,
+  id: string,
+  change: (page: SitePage) => SitePage
+): S => ({
   ...site,
   pages: site.pages.map((p) => (p.id === id ? change(p) : p)),
 });
 
 /** Renames a page, keeping the menu item in step when it still had the old name. */
-export function renamePage(site: Site, id: string, title: L10n): Site {
+export function renamePage<S extends SiteDesign>(site: S, id: string, title: L10n): S {
   const old = site.pages.find((p) => p.id === id)!;
   const links = menuOf(site).map((l) =>
     l.href === old.path && l.label.ar === old.title.ar && l.label.en === old.title.en
@@ -182,19 +207,26 @@ export const cleanPath = (text: string) =>
     .replace(/-{2,}/g, "-")
     .replace(/^-/, "");
 
-export function pathProblem(site: Site, id: string | null, path: string): string | null {
+/** Addresses the app itself answers on a clinic's host. */
+const RESERVED = [
+  ...["admin", "doctor", "profile", "appointments", "platform", "dashboard", "set-password"],
+  ...["api", "auth", "ar", "en", "landing", "website-samples", "preview"],
+].map((word) => `/${word}`);
+
+export function pathProblem(site: SiteDesign, id: string | null, path: string): string | null {
   if (path === "/" || path.endsWith("-")) return "اكتب عنوانًا بالإنجليزية، مثل about.";
+  if (RESERVED.includes(path)) return "هذا العنوان يستخدمه النظام. اختر غيره.";
   if (site.pages.some((p) => p.path === path && p.id !== id)) return "توجد صفحة بهذا العنوان.";
   return null;
 }
 
 export const newPageId = () => `page-${Date.now().toString(36)}`;
 
-export const removePage = (site: Site, page: SitePage): Site =>
+export const removePage = <S extends SiteDesign>(site: S, page: SitePage): S =>
   setInMenu({ ...site, pages: site.pages.filter((p) => p.id !== page.id) }, page, false);
 
 /** "/offers", or "/offers-2" when it is taken. */
-export function freePath(site: Site, wanted: string): string {
+export function freePath(site: SiteDesign, wanted: string): string {
   const taken = (path: string) => site.pages.some((p) => p.path === path);
   let path = wanted;
   for (let n = 2; taken(path); n++) path = `${wanted}-${n}`;
@@ -202,7 +234,7 @@ export function freePath(site: Site, wanted: string): string {
 }
 
 /** Moves a page to another address, along with every link that points at it. */
-export function movePage(site: Site, id: string, path: string): Site {
+export function movePage<S extends SiteDesign>(site: S, id: string, path: string): S {
   const old = site.pages.find((p) => p.id === id)!.path;
   const follow = <T>(part: T): T =>
     JSON.parse(JSON.stringify(part), (key, value) =>

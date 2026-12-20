@@ -5,12 +5,20 @@ import {
   useContext,
   useId,
   useState,
+  type ComponentType,
   type CSSProperties,
   type ReactNode,
 } from "react";
 import { paletteCss } from "@/lib/website/colors";
 import { typeVars } from "@/lib/website/typography";
-import type { Locale, MotionLevel, Palette, SiteData, SiteTheme } from "@/lib/website/types";
+import type {
+  Locale,
+  MotionLevel,
+  Palette,
+  SiteData,
+  SiteSection,
+  SiteTheme,
+} from "@/lib/website/types";
 import "./fonts/fonts.css";
 import "./site.css";
 
@@ -37,6 +45,16 @@ const DataContext = createContext<SiteData | null>(null);
 /** Lets small parts (a WhatsApp button deep in a card) reach the clinic's data. */
 export const SiteDataProvider = DataContext.Provider;
 export const useSiteData = () => useContext(DataContext);
+
+export type NestedSection = ComponentType<{ section: SiteSection; data: SiteData }>;
+const NestedContext = createContext<NestedSection | null>(null);
+
+/**
+ * How a custom section draws a ready component inside it. The studio and the
+ * public site load components differently, so each brings its own.
+ */
+export const NestedSectionProvider = NestedContext.Provider;
+export const useNestedSection = () => useContext(NestedContext);
 
 /** Applies a theme (palette, fonts, motion) and a language to everything inside. */
 export function SiteRoot({

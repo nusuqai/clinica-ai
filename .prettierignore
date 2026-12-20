@@ -13,3 +13,5 @@ next-env.d.ts
 .env*
 .claude/skills
 .agents/skills
+lib/website/manifest.json
+components/website/designs.generated.tsx
