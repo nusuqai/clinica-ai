@@ -122,6 +122,15 @@ export function resolveFrame({ design }: HostSite, data: SiteData) {
   };
 }
 
+/** The booking steps of /book, when buttons open them over the page they are on. */
+export function bookingWindow({ design }: HostSite, data: SiteData): ResolvedSection | null {
+  if (design.booking !== "popup") return null;
+  const steps = design.pages
+    .find((p) => p.path === "/book")
+    ?.sections.find((s) => s.component === "booking" && !s.hidden);
+  return steps ? resolveSection(steps, data) : null;
+}
+
 const designOf = (s: ResolvedSection) => MANIFEST.designs[s.design];
 
 export const anchorsOf = (sections: ResolvedSection[]) =>
@@ -139,6 +148,12 @@ export function topHeading(sections: ResolvedSection[]): number | "own" | null {
   );
   return at < 0 ? null : at;
 }
+
+/** Where the patient's own pages lead back to, on a website or the standard landing page. */
+export const patientLinks = async () =>
+  (await getHostSite())
+    ? { visits: "/account", book: "/book" }
+    : { visits: "/#my-appointments", book: "/#book" };
 
 /** Addresses a menu can open. "/services/*" is not one by itself. */
 export const pagePaths = ({ design }: HostSite) =>

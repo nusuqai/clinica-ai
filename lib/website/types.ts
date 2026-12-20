@@ -153,6 +153,8 @@ export interface SiteService {
   href?: string | null;
   /** Before and after the visit. */
   preparation?: L10n | null;
+  /** false = shown on the website, but not booked through it. */
+  bookable?: boolean;
 }
 
 export interface SitePackage {

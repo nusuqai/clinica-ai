@@ -18,8 +18,11 @@ export function TextField({
   radius: number;
   hint?: string;
 }) {
-  const id = useId();
-  const { locale } = useSite();
+  const own = useId();
+  const { locale, live } = useSite();
+  // A page has one form, so the name is enough. React's own ids can differ
+  // between the server and a design that is downloaded separately.
+  const id = live && props.name ? `field-${props.name}` : own;
   const [seen, setSeen] = useState(false);
   const secret = props.type === "password";
   return (

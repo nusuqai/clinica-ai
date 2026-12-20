@@ -213,8 +213,11 @@ export async function publicDoctorDirectoryAction() {
 // branch-limited staff member is then only offered days / slots / queues in
 // their own branches (the booking action enforces the same). Patients, guests
 // and all-branch members have no scope → null → everything.
-async function callerBranchScope(): Promise<BranchScope> {
-  return (await getClinicContext())?.branchIds ?? null;
+// `branchId` narrows the answer to the one branch a patient chose on the website.
+async function callerBranchScope(branchId?: string | null): Promise<BranchScope> {
+  const scope = (await getClinicContext())?.branchIds ?? null;
+  if (!branchId) return scope;
+  return !scope || scope.includes(branchId) ? [branchId] : [];
 }
 
 /** Only well-formed ids reach the queries. */
@@ -223,9 +226,10 @@ const serviceIdList = (ids?: string[] | null) =>
 
 export async function getAvailableDaysAction(
   doctorId: string,
-  serviceIds?: string[] | null
+  serviceIds?: string[] | null,
+  branchId?: string | null
 ): Promise<DoctorService.AvailableDay[]> {
-  return DoctorService.getAvailableDaysForBooking(doctorId, 60, await callerBranchScope(), {
+  return DoctorService.getAvailableDaysForBooking(doctorId, 60, await callerBranchScope(branchId), {
     serviceIds: serviceIdList(serviceIds),
   });
 }
@@ -233,13 +237,14 @@ export async function getAvailableDaysAction(
 export async function getAvailableSlotsAction(
   doctorId: string,
   dateStr: string,
-  serviceIds?: string[] | null
+  serviceIds?: string[] | null,
+  branchId?: string | null
 ): Promise<{ id: string; startTime: string; endTime: string }[]> {
   const date = new Date(dateStr);
   const slots = await DoctorService.getAvailableSlotsForBooking(
     doctorId,
     date,
-    await callerBranchScope(),
+    await callerBranchScope(branchId),
     { serviceIds: serviceIdList(serviceIds) }
   );
   return slots.map((s) => ({
@@ -256,7 +261,8 @@ export async function getAvailableSlotsAction(
 export async function getOrderBookingInfoAction(
   doctorId: string,
   dateStr: string,
-  serviceIds?: string[] | null
+  serviceIds?: string[] | null,
+  branchId?: string | null
 ): Promise<{
   mode: DayModeTag;
   available: boolean;
@@ -267,28 +273,18 @@ export async function getOrderBookingInfoAction(
   expectedTime: string | null;
 } | null> {
   const ids = serviceIdList(serviceIds);
+  const scope = await callerBranchScope(branchId);
   const [length, fit] = await Promise.all([
     BookingService.visitMinutes(doctorId, ids),
     BookingService.serviceFit(doctorId, ids),
   ]);
-  const probe = await QueueService.getOrderBookingInfo(
-    doctorId,
-    new Date(dateStr),
-    null,
-    await callerBranchScope()
-  );
+  const probe = await QueueService.getOrderBookingInfo(doctorId, new Date(dateStr), null, scope);
   if (!probe) return null;
   const need = BookingService.lengthWith(length, probe.estimatedDurationMin ?? 15) ?? undefined;
   const info = need
-    ? await QueueService.getOrderBookingInfo(
-        doctorId,
-        new Date(dateStr),
-        null,
-        await callerBranchScope(),
-        {
-          durationMin: need,
-        }
-      )
+    ? await QueueService.getOrderBookingInfo(doctorId, new Date(dateStr), null, scope, {
+        durationMin: need,
+      })
     : probe;
   if (!info) return null;
   if (fit && !fit(info.ruleId, info.branchId)) info.available = false;
@@ -366,7 +362,8 @@ export async function bookOrderAppointmentAction(
   doctorId: string,
   dateStr: string,
   patientNotes?: string,
-  items?: BookingService.BookingItemRequest[]
+  items?: BookingService.BookingItemRequest[],
+  branchId?: string | null
 ): Promise<{
   ok: boolean;
   error?: string;
@@ -386,6 +383,7 @@ export async function bookOrderAppointmentAction(
     date: new Date(dateStr),
     notes: patientNotes,
     clinicId: ctx.clinic.id,
+    branchId: branchId || undefined,
     items: sanitizeItems(items),
   });
   if (!result.ok) return { ok: false, error: result.error };

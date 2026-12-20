@@ -1,7 +1,9 @@
 "use client";
 
 import { Check, CircleCheckBig } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { formatClock } from "@/lib/slot-time";
 import { t, type L10n, type SiteDoctor, type SiteService } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
 import { defineDesign, type SectionProps } from "../define";
@@ -15,6 +17,19 @@ import {
   sectionFields,
   type SectionConfig,
 } from "../sections/shared";
+import { ConfirmBooking } from "./booking-confirm";
+import {
+  clinicCalendar,
+  keepBooking,
+  provides,
+  sampleCalendar,
+  takeKeptBooking,
+  type Ask,
+  type Free,
+  type FreeDay,
+  type KeptBooking,
+} from "./booking-source";
+import { Choice, ChoiceCard } from "./choice";
 import { FormButton } from "./form";
 
 interface Config extends SectionConfig {
@@ -36,56 +51,183 @@ const STEP_NAMES: Record<Step, L10n> = {
   confirm: { ar: "التأكيد", en: "Confirm" },
 };
 
-// Stand-ins until the real free times are connected.
-const SAMPLE_TIMES = ["10:00", "10:30", "12:00", "13:30", "17:00", "18:30", "19:00", "20:30"];
-const nextDays = () =>
-  Array.from({ length: 7 }, (_, i) => {
-    const day = new Date();
-    day.setHours(0, 0, 0, 0);
-    day.setDate(day.getDate() + i);
-    return day;
-  });
+const StartContext = createContext<string | null>(null);
+/** What the pressed button already chose ("doctor=…"), for the booking window. */
+export const BookingStartProvider = StartContext.Provider;
 
-function BookingFlow({ config: c, data }: SectionProps<Config>) {
-  const { locale } = useSite();
+const DAYS_AT_ONCE = 7;
+
+function BookingFlow(props: SectionProps<Config>) {
+  const address = useSearchParams()?.toString() ?? "";
+  const start = useContext(StartContext) ?? address;
+  return <Booking key={start} start={new URLSearchParams(start)} {...props} />;
+}
+
+function Booking({ config: c, data, start }: SectionProps<Config> & { start: URLSearchParams }) {
+  const { locale, live } = useSite();
   const ar = locale === "ar";
   const tag = ar ? "ar-EG" : "en-US";
-  const [days] = useState(nextDays);
-  const [specialty, setSpecialty] = useState<string | null>(null);
-  const [doctorId, setDoctorId] = useState<string | null>(null);
-  const [serviceIds, setServiceIds] = useState<string[]>([]);
-  const [branchId, setBranchId] = useState<string | null>(null);
-  const [day, setDay] = useState(0);
-  const [time, setTime] = useState<string | null>(null);
-  const [at, setAt] = useState(0);
-  const [done, setDone] = useState(false);
+  const calendar = live ? clinicCalendar : sampleCalendar;
+  const radius = c.radius * 0.75;
 
+  // Only what can really be booked: a service with a doctor, a doctor with a service.
+  const allServices = data.services.filter(
+    (s) => s.bookable !== false && data.doctors.some((d) => provides(d, s))
+  );
+  const able = data.doctors.filter((d) => allServices.some((s) => provides(d, s)));
+  const inBranch = able.filter((d) => d.branchIds.includes(start.get("branch") ?? ""));
+  const allDoctors = inBranch.length ? inBranch : able;
+
+  const askedDoctor = allDoctors.find((d) => d.id === start.get("doctor"));
+  const askedService = allServices.find((s) => s.id === start.get("service"));
   const steps: Step[] =
-    c.first === "doctor"
+    (askedService ? "service" : askedDoctor ? "doctor" : c.first) === "doctor"
       ? ["doctor", "service", "time", "confirm"]
       : ["service", "doctor", "time", "confirm"];
-  const doctor = data.doctors.find((d) => d.id === doctorId) ?? null;
-  const services = data.services.filter((s) => serviceIds.includes(s.id));
-  // Whatever was chosen first narrows what comes after it.
-  const bound = c.first === "doctor" ? doctor?.specialtyId : services[0]?.specialtyId;
+
+  const [specialty, setSpecialty] = useState<string | null>(
+    allDoctors.find((d) => d.specialtyId === start.get("specialty"))?.specialtyId ?? null
+  );
+  const [doctorId, setDoctorId] = useState<string | null>(askedDoctor?.id ?? null);
+  const [serviceIds, setServiceIds] = useState<string[]>(askedService ? [askedService.id] : []);
+  const [branchId, setBranchId] = useState<string | null>(start.get("branch"));
+  const [at, setAt] = useState(askedDoctor || askedService ? 1 : 0);
+  const [days, setDays] = useState<FreeDay[] | null>(null);
+  const [shownDays, setShownDays] = useState(DAYS_AT_ONCE);
+  const [day, setDay] = useState<FreeDay | null>(null);
+  const [times, setTimes] = useState<Free[] | null>(null);
+  const [free, setFree] = useState<Free | null>(null);
+  const [lost, setLost] = useState(false);
+  const [gone, setGone] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [notes, setNotes] = useState("");
+  const [done, setDone] = useState<{ order: number | null } | null>(null);
+  /** A choice made before signing in, until its day and time are found again. */
+  const kept = useRef<KeptBooking | null>(null);
+
+  const doctor = allDoctors.find((d) => d.id === doctorId) ?? null;
+  const services = allServices.filter((s) => serviceIds.includes(s.id));
   const branches = data.branches.filter((b) => !doctor || doctor.branchIds.includes(b.id));
   const branch = branches.find((b) => b.id === branchId) ?? branches[0] ?? null;
   const single = c.layout === "single";
 
-  const dayText = (date: Date) =>
-    new Intl.DateTimeFormat(tag, { weekday: "long", day: "numeric", month: "long" }).format(date);
-  const timeText = (value: string) =>
-    new Intl.DateTimeFormat(tag, { hour: "numeric", minute: "2-digit" }).format(
-      new Date(`2000-01-01T${value}`)
+  useEffect(() => {
+    const before = live?.user ? takeKeptBooking() : null;
+    if (!before) return;
+    kept.current = before;
+    setDoctorId(before.doctorId);
+    setServiceIds(before.serviceIds);
+    setBranchId(before.branchId);
+    setNotes(before.notes);
+    setAt(3);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
+  }, []);
+
+  // ── Free days, then the free times of the chosen day ──
+  const ask: Ask | null =
+    doctor && services.length
+      ? { doctorId: doctor.id, serviceIds: services.map((s) => s.id), branchId: branch?.id ?? null }
+      : null;
+  const askKey = ask && JSON.stringify(ask);
+  useEffect(() => {
+    setDays(null);
+    setDay(null);
+    setFree(null);
+    setLost(false);
+    if (!ask) return;
+    let stale = false;
+    calendar
+      .days(ask)
+      .then((found) => {
+        if (stale) return;
+        const before = found.findIndex((d) => d.date === kept.current?.date);
+        if (kept.current && before < 0) giveUpKept();
+        setDays(found);
+        setShownDays(Math.max(DAYS_AT_ONCE, before + 1));
+        setDay(found[Math.max(before, 0)] ?? null);
+      })
+      .catch(() => !stale && setLost(true));
+    return () => {
+      stale = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `askKey` is the whole question
+  }, [askKey, attempt]);
+
+  useEffect(() => {
+    setTimes(null);
+    setFree(null);
+    if (!ask || !day) return;
+    let stale = false;
+    calendar
+      .free(ask, day)
+      .then((found) => {
+        if (stale) return;
+        setTimes(found);
+        const before = found.find((f) => f.id === kept.current?.freeId);
+        if (kept.current && !before) giveUpKept();
+        kept.current = null;
+        // A day without exact times has one thing to choose: the day.
+        setFree(before ?? (day.timed ? null : (found[0] ?? null)));
+      })
+      .catch(() => !stale && setLost(true));
+    return () => {
+      stale = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `day` follows the question
+  }, [day]);
+
+  /** Someone else took the time while the patient was signing in. */
+  const giveUpKept = () => {
+    kept.current = null;
+    setGone(true);
+    setAt(2);
+  };
+
+  // ── Wording ──
+  const dayText = (date: string) =>
+    new Intl.DateTimeFormat(tag, {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      timeZone: "UTC",
+    }).format(new Date(date));
+  const timeText = (iso: string) =>
+    new Intl.DateTimeFormat(tag, { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(
+      new Date(iso)
     );
+  const turnText = ({ at, turn }: Free) => {
+    if (at) return timeText(at);
+    if (turn?.kind === "order")
+      return ar
+        ? `دورك رقم ${turn.number.toLocaleString(tag)}${turn.expected ? `، قرابة ${formatClock(turn.expected)}` : ""}`
+        : `Number ${turn.number}${turn.expected ? `, around ${turn.expected}` : ""}`;
+    if (turn?.kind === "arrival") return ar ? "بأسبقية الحضور" : "First come, first served";
+    return ar ? "تتصل بك العيادة لتحديد الساعة" : "The clinic calls you to set the time";
+  };
 
   const answered: Record<Step, string | null> = {
     doctor: doctor && t(doctor.name, locale),
     service: services.length ? services.map((s) => t(s.name, locale)).join(ar ? "، " : ", ") : null,
-    time: time && `${dayText(days[day])}، ${timeText(time)}`,
+    time: day && free && `${dayText(day.date)}${ar ? "، " : ", "}${turnText(free)}`,
     confirm: null,
   };
   const ready = steps.slice(0, 3).every((s) => answered[s]);
+
+  // ── Choosing ──
+  const pickDoctor = (d: SiteDoctor) => {
+    setDoctorId(d.id);
+    setServiceIds(services.filter((s) => provides(d, s)).map((s) => s.id));
+  };
+  const pickService = (s: SiteService) => {
+    if (serviceIds.includes(s.id)) return setServiceIds(serviceIds.filter((id) => id !== s.id));
+    const all = [...services, s];
+    const canDoAll = (d: SiteDoctor) => all.every((x) => provides(d, x));
+    // One visit is with one doctor. With nobody for all of them, start again from this one.
+    setServiceIds(allDoctors.some(canDoAll) ? all.map((x) => x.id) : [s.id]);
+    if (doctor && !canDoAll(doctor)) setDoctorId(null);
+  };
+  const inReach = (step: Step, specialtyId: string | null, fits: boolean) =>
+    step === steps[0] ? !specialty || specialtyId === specialty : fits;
 
   const chips = (
     <div
@@ -104,35 +246,28 @@ function BookingFlow({ config: c, data }: SectionProps<Config>) {
       ))}
     </div>
   );
-  /** The first step is open to all; the second follows what the first allows. */
-  const inReach = (step: Step, id: string | null) =>
-    step === steps[0] ? !specialty || id === specialty : !bound || id === bound;
-
-  const pickDoctor = (d: SiteDoctor) => {
-    setDoctorId(d.id);
-    setTime(null);
-    if (c.first === "doctor" && d.specialtyId !== doctor?.specialtyId) setServiceIds([]);
-  };
-  const pickService = (s: SiteService) => {
-    const on = serviceIds.includes(s.id);
-    // One visit is one specialty, as in the clinic's own calendar.
-    const kept = serviceIds.filter(
-      (id) => data.services.find((x) => x.id === id)?.specialtyId === s.specialtyId
-    );
-    setServiceIds(on ? serviceIds.filter((id) => id !== s.id) : [...kept, s.id]);
-    if (c.first === "service" && doctor && doctor.specialtyId !== s.specialtyId) setDoctorId(null);
-  };
+  const quiet = (text: string) => (
+    <p role="status" className="py-6 text-muted-foreground">
+      {text}
+    </p>
+  );
 
   const body: Record<Step, ReactNode> = {
     doctor: (
       <>
         {steps[0] === "doctor" && data.specialties.length > 1 && chips}
         <ul className="grid gap-3 sm:grid-cols-2">
-          {data.doctors
-            .filter((d) => inReach("doctor", d.specialtyId))
+          {allDoctors
+            .filter((d) =>
+              inReach(
+                "doctor",
+                d.specialtyId,
+                services.every((s) => provides(d, s))
+              )
+            )
             .map((d) => (
               <li key={d.id}>
-                <Card on={d.id === doctorId} radius={c.radius} onPick={() => pickDoctor(d)}>
+                <ChoiceCard on={d.id === doctorId} radius={c.radius} onPick={() => pickDoctor(d)}>
                   {c.showPhotos && (
                     <DoctorPhoto doctor={d} className="size-16 shrink-0 rounded-full" />
                   )}
@@ -142,7 +277,7 @@ function BookingFlow({ config: c, data }: SectionProps<Config>) {
                     </span>
                     <span className="block">{t(d.title, locale)}</span>
                   </span>
-                </Card>
+                </ChoiceCard>
               </li>
             ))}
         </ul>
@@ -152,11 +287,11 @@ function BookingFlow({ config: c, data }: SectionProps<Config>) {
       <>
         {steps[0] === "service" && data.specialties.length > 1 && chips}
         <ul className="grid gap-3 sm:grid-cols-2">
-          {data.services
-            .filter((s) => inReach("service", s.specialtyId))
+          {allServices
+            .filter((s) => inReach("service", s.specialtyId, !doctor || provides(doctor, s)))
             .map((s) => (
               <li key={s.id}>
-                <Card
+                <ChoiceCard
                   on={serviceIds.includes(s.id)}
                   radius={c.radius}
                   onPick={() => pickService(s)}
@@ -165,7 +300,7 @@ function BookingFlow({ config: c, data }: SectionProps<Config>) {
                     <span className="block font-bold text-heading">{t(s.name, locale)}</span>
                     {c.showPrices && <span className="block">{priceText(s.price, locale)}</span>}
                   </span>
-                </Card>
+                </ChoiceCard>
               </li>
             ))}
         </ul>
@@ -173,13 +308,20 @@ function BookingFlow({ config: c, data }: SectionProps<Config>) {
     ),
     time: (
       <div className="space-y-6">
+        {gone && (
+          <p role="alert" className="font-bold text-heading">
+            {ar
+              ? "حُجز الموعد الذي اخترته قبل أن تكمل. اختر موعدًا آخر."
+              : "The time you chose was taken meanwhile. Choose another."}
+          </p>
+        )}
         {branches.length > 1 && (
           <div role="group" aria-label={ar ? "الفرع" : "Branch"} className="flex flex-wrap gap-2">
             {branches.map((b) => (
               <Choice
                 key={b.id}
                 on={b.id === branch?.id}
-                radius={c.radius * 0.75}
+                radius={radius}
                 onPick={() => setBranchId(b.id)}
               >
                 {t(b.name, locale)}
@@ -187,85 +329,168 @@ function BookingFlow({ config: c, data }: SectionProps<Config>) {
             ))}
           </div>
         )}
-        <div
-          role="group"
-          aria-label={ar ? "اليوم" : "Day"}
-          className="grid grid-cols-4 gap-2 sm:grid-cols-7"
-        >
-          {days.map((d, i) => (
-            <Choice
-              key={i}
-              on={i === day}
-              radius={c.radius * 0.75}
-              className="flex-col px-1 py-2.5"
-              onPick={() => {
-                setDay(i);
-                setTime(null);
-              }}
+        {!ask ? (
+          quiet(ar ? "اختر الطبيب والخدمة أولًا." : "Choose the doctor and service first.")
+        ) : lost ? (
+          <div role="alert" className="space-y-4">
+            <p>{ar ? "تعذر تحميل المواعيد." : "The free times did not load."}</p>
+            <FormButton look="outline" radius={radius} onClick={() => setAttempt(attempt + 1)}>
+              {ar ? "حاول مرة أخرى" : "Try again"}
+            </FormButton>
+          </div>
+        ) : !days ? (
+          quiet(ar ? "نبحث عن أقرب المواعيد…" : "Looking for the nearest times…")
+        ) : !days.length ? (
+          quiet(
+            ar
+              ? "لا توجد مواعيد متاحة الآن. اختر طبيبًا أو فرعًا آخر، أو اتصل بنا."
+              : "Nothing is free right now. Try another doctor or branch, or call us."
+          )
+        ) : (
+          <>
+            <div
+              role="group"
+              aria-label={ar ? "اليوم" : "Day"}
+              className="grid grid-cols-4 gap-2 sm:grid-cols-7"
             >
-              <span className="text-[length:var(--step-sm)]">
-                {new Intl.DateTimeFormat(tag, { weekday: "short" }).format(d)}
-              </span>
-              <span className="site-heading text-[length:var(--step-2)] leading-none">
-                {new Intl.DateTimeFormat(tag, { day: "numeric" }).format(d)}
-              </span>
-            </Choice>
-          ))}
-        </div>
-        <div
-          role="group"
-          aria-label={ar ? "الساعة" : "Time"}
-          className="grid grid-cols-3 gap-2 sm:grid-cols-4"
-        >
-          {SAMPLE_TIMES.map((value) => (
-            <Choice
-              key={value}
-              on={value === time}
-              radius={c.radius * 0.75}
-              onPick={() => setTime(value)}
-            >
-              {timeText(value)}
-            </Choice>
-          ))}
-        </div>
+              {days.slice(0, shownDays).map((d) => (
+                <Choice
+                  key={d.date}
+                  on={d === day}
+                  radius={radius}
+                  className="flex-col px-1 py-2.5"
+                  onPick={() => setDay(d)}
+                >
+                  <span className="sr-only">{dayText(d.date)}</span>
+                  <span aria-hidden className="text-[length:var(--step-sm)]">
+                    {new Intl.DateTimeFormat(tag, { weekday: "short", timeZone: "UTC" }).format(
+                      new Date(d.date)
+                    )}
+                  </span>
+                  <span
+                    aria-hidden
+                    className="site-heading text-[length:var(--step-2)] leading-none"
+                  >
+                    {new Intl.DateTimeFormat(tag, { day: "numeric", timeZone: "UTC" }).format(
+                      new Date(d.date)
+                    )}
+                  </span>
+                  <span aria-hidden className="text-[length:var(--step-sm)]">
+                    {new Intl.DateTimeFormat(tag, { month: "short", timeZone: "UTC" }).format(
+                      new Date(d.date)
+                    )}
+                  </span>
+                </Choice>
+              ))}
+            </div>
+            {shownDays < days.length && (
+              <button
+                type="button"
+                onClick={() => setShownDays(shownDays + DAYS_AT_ONCE)}
+                className="inline-flex min-h-11 items-center font-bold text-brand-ink underline underline-offset-4"
+              >
+                {ar ? "أيام أخرى" : "More days"}
+              </button>
+            )}
+            {!times ? (
+              quiet(ar ? "لحظة…" : "One moment…")
+            ) : !times.length ? (
+              quiet(ar ? "اكتمل الحجز في هذا اليوم. اختر يومًا آخر." : "This day is full.")
+            ) : (
+              <div
+                role="group"
+                aria-label={ar ? "الساعة" : "Time"}
+                className={cn("grid gap-2", day?.timed && "grid-cols-3 sm:grid-cols-4")}
+              >
+                {times.map((f) => (
+                  <Choice
+                    key={f.id}
+                    on={f.id === free?.id}
+                    radius={radius}
+                    onPick={() => {
+                      setFree(f);
+                      setGone(false);
+                    }}
+                  >
+                    {turnText(f)}
+                  </Choice>
+                ))}
+              </div>
+            )}
+          </>
+        )}
       </div>
     ),
-    confirm: (
-      <div className="space-y-6">
-        {c.layout === "steps" && (
-          <Summary steps={steps} answered={answered} branch={branch?.name} />
-        )}
-        {c.showNotes && (
-          <label className="block">
-            <span className="mb-1.5 block font-bold text-heading">
-              {ar
-                ? "شيء يعرفه الطبيب قبل الزيارة؟ (اختياري)"
-                : "Anything the doctor should know? (optional)"}
-            </span>
-            <textarea
-              rows={3}
-              className="w-full border border-border bg-surface p-4 text-text outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              style={{ borderRadius: c.radius * 0.75 }}
-            />
-          </label>
-        )}
-        <p>
-          {ar ? "تحتاج حسابًا لتأكيد الحجز. " : "You need an account to confirm. "}
-          <A href="/login" className="font-bold text-brand-ink underline underline-offset-4">
-            {ar ? "سجل دخولك" : "Sign in"}
-          </A>{" "}
-          {ar ? "أو" : "or"}{" "}
-          <A href="/register" className="font-bold text-brand-ink underline underline-offset-4">
-            {ar ? "أنشئ حسابًا" : "create one"}
-          </A>
-          .
-        </p>
-      </div>
-    ),
+    confirm: null,
   };
 
-  const finish = (
-    <FormButton radius={c.radius * 0.75} disabled={!ready} onClick={() => setDone(true)}>
+  const notesField = c.showNotes && (
+    <label className="block">
+      <span className="mb-1.5 block font-bold text-heading">
+        {ar
+          ? "شيء يعرفه الطبيب قبل الزيارة؟ (اختياري)"
+          : "Anything the doctor should know? (optional)"}
+      </span>
+      <textarea
+        rows={3}
+        maxLength={1000}
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+        className="w-full border border-border bg-surface p-4 text-text outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        style={{ borderRadius: radius }}
+      />
+    </label>
+  );
+  const link = "font-bold text-brand-ink underline underline-offset-4";
+  const keep = () =>
+    live && ask && day && free && keepBooking({ ...ask, date: day.date, freeId: free.id, notes });
+
+  body.confirm = (
+    <div className="space-y-6">
+      {c.layout === "steps" && <Summary steps={steps} answered={answered} branch={branch?.name} />}
+      {live?.user ? (
+        !live.user.patient ? (
+          <p>الحجز من الموقع لحسابات المرضى. احجز للمريض من لوحة العيادة.</p>
+        ) : (
+          ask &&
+          day &&
+          free && (
+            <ConfirmBooking
+              key={free.id}
+              ask={ask}
+              day={day}
+              free={free}
+              radius={radius}
+              notes={notes}
+              notesField={notesField}
+              onBooked={(order) => setDone({ order })}
+            />
+          )
+        )
+      ) : (
+        <>
+          {notesField}
+          <p>
+            {ar
+              ? "تحتاج حسابًا لتأكيد الحجز، ويبقى ما اخترته كما هو. "
+              : "You need an account to confirm. Your choices are kept. "}
+            <A href="/login" onClick={keep} className={link}>
+              {ar ? "سجل دخولك" : "Sign in"}
+            </A>{" "}
+            {ar ? "أو" : "or"}{" "}
+            <A href="/register" onClick={keep} className={link}>
+              {ar ? "أنشئ حسابًا" : "create one"}
+            </A>
+            .
+          </p>
+        </>
+      )}
+    </div>
+  );
+
+  /** In the studio only: a real booking is confirmed by the last step itself. */
+  const finish = !live && (
+    <FormButton radius={radius} disabled={!ready} onClick={() => setDone({ order: null })}>
       {ar ? "تأكيد الحجز" : "Confirm booking"}
     </FormButton>
   );
@@ -279,20 +504,29 @@ function BookingFlow({ config: c, data }: SectionProps<Config>) {
           <h2 className="site-heading mt-5 text-[length:var(--step-4)] text-heading">
             {ar ? "تم الحجز" : "You are booked"}
           </h2>
+          {done.order !== null && (
+            <p className="mt-2 text-[length:var(--step-2)] font-bold text-heading">
+              {ar ? `دورك رقم ${done.order.toLocaleString(tag)}` : `Number ${done.order}`}
+            </p>
+          )}
           <p className="mb-8 mt-2 text-[length:var(--step-1)]">{t(c.doneText, locale)}</p>
           <Summary steps={steps} answered={answered} branch={branch?.name} />
-          <FormButton
-            look="outline"
-            radius={c.radius * 0.75}
-            className="mt-8"
-            onClick={() => {
-              setDone(false);
-              setAt(0);
-              setTime(null);
-            }}
-          >
-            {ar ? "حجز موعد آخر" : "Book another visit"}
-          </FormButton>
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
+            <FormButton
+              look="outline"
+              radius={radius}
+              onClick={() => {
+                setDone(null);
+                setAt(0);
+                setAttempt(attempt + 1);
+              }}
+            >
+              {ar ? "حجز موعد آخر" : "Book another visit"}
+            </FormButton>
+            <A href="/account" className={cn(link, "inline-flex min-h-11 items-center")}>
+              {ar ? "مواعيدي" : "My visits"}
+            </A>
+          </div>
         </div>
       </Section>
     );
@@ -308,14 +542,18 @@ function BookingFlow({ config: c, data }: SectionProps<Config>) {
                 <StepMark n={i + 1} done={!!answered[step]} on />
                 {t(STEP_NAMES[step], locale)}
               </h3>
-              {body[step]}
+              {step !== "confirm" || ready || !live
+                ? body[step]
+                : quiet(ar ? "أكمل الخطوات السابقة أولًا." : "Finish the steps above first.")}
             </li>
           ))}
         </ol>
-        <div className="mx-auto mt-10 max-w-3xl border-t border-border pt-8">
-          {finish}
-          {note && <p className="mt-4 text-muted-foreground">{note}</p>}
-        </div>
+        {(finish || note) && (
+          <div className="mx-auto mt-10 max-w-3xl border-t border-border pt-8">
+            {finish}
+            {note && <p className="mt-4 text-muted-foreground">{note}</p>}
+          </div>
+        )}
       </Section>
     );
 
@@ -359,11 +597,11 @@ function BookingFlow({ config: c, data }: SectionProps<Config>) {
             ))}
           </ol>
           <div key={step} className="site-fade min-h-[320px]">
-            {body[step]}
+            {step === "confirm" && !ready ? quiet(ar ? "لحظة…" : "One moment…") : body[step]}
           </div>
           <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-6">
             {at > 0 ? (
-              <FormButton look="outline" radius={c.radius * 0.75} onClick={() => setAt(at - 1)}>
+              <FormButton look="outline" radius={radius} onClick={() => setAt(at - 1)}>
                 {ar ? "رجوع" : "Back"}
               </FormButton>
             ) : (
@@ -372,11 +610,7 @@ function BookingFlow({ config: c, data }: SectionProps<Config>) {
             {step === "confirm" ? (
               finish
             ) : (
-              <FormButton
-                radius={c.radius * 0.75}
-                disabled={!answered[step]}
-                onClick={() => setAt(at + 1)}
-              >
+              <FormButton radius={radius} disabled={!answered[step]} onClick={() => setAt(at + 1)}>
                 {ar ? "التالي" : "Next"}
               </FormButton>
             )}
@@ -448,54 +682,6 @@ function Summary({
   );
 }
 
-interface Pick {
-  on: boolean;
-  radius: number;
-  onPick: () => void;
-  className?: string;
-  children: ReactNode;
-}
-
-function Choice({ on, radius, onPick, className, children }: Pick) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onPick}
-      className={cn(
-        "flex min-h-11 items-center justify-center gap-1 border px-4 transition-colors [transition-duration:var(--motion-fast)]",
-        on
-          ? "border-primary bg-primary font-bold text-primary-foreground"
-          : "border-border bg-surface text-text hover:bg-secondary",
-        className
-      )}
-      style={{ borderRadius: radius }}
-    >
-      {children}
-    </button>
-  );
-}
-
-function Card({ on, radius, onPick, children }: Pick) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onPick}
-      className={cn(
-        "flex h-full min-h-[76px] w-full items-center gap-4 border bg-surface p-4 text-start text-text transition-[border-color,box-shadow] [transition-duration:var(--motion-fast)]",
-        on
-          ? "border-primary shadow-[inset_0_0_0_1px_hsl(var(--primary))]"
-          : "border-border hover:border-primary"
-      )}
-      style={{ borderRadius: radius }}
-    >
-      {children}
-      {on && <Check aria-hidden className="ms-auto size-5 shrink-0 text-brand-ink" />}
-    </button>
-  );
-}
-
 export const bookingFlow = defineDesign<Config>({
   id: "booking-flow",
   name: "حجز موعد",
@@ -517,8 +703,8 @@ export const bookingFlow = defineDesign<Config>({
       en: "Pay at the clinic. You can cancel from your account.",
     },
     doneText: {
-      ar: "أرسلنا التفاصيل إلى واتساب. احضر قبل موعدك بعشر دقائق.",
-      en: "We sent the details on WhatsApp. Please come ten minutes early.",
+      ar: "تجد الموعد في حسابك في أي وقت. احضر قبله بعشر دقائق.",
+      en: "Find the visit in your account at any time. Please come ten minutes early.",
     },
     paddingY: 72,
   },

@@ -17,6 +17,7 @@ import { getPatientStats } from "@/server/services/appointments";
 import { countPatientRecords } from "@/server/services/treatments";
 import { ProfileForm } from "@/components/dashboard/profile-form";
 import { getPatientHealthProfile } from "@/server/services/health-profile";
+import { patientLinks } from "@/server/services/liveSite";
 import HealthProfileEditor from "@/components/health-profile/health-profile-editor";
 import { ClinicPageShell, PageHero } from "@/components/landing/clinic-page-shell";
 import { CARD_SHELL, LANDING_CONTAINER } from "@/components/landing/landing-ui";
@@ -36,6 +37,7 @@ export default async function PatientProfilePage() {
     // Patient-visible questions only — staff-only ones never reach the patient.
     getPatientHealthProfile(clinic.id, user.id, { audience: "PATIENT" }),
   ]);
+  const links = await patientLinks();
   const hasHealthForm = health.sections.some((s) => s.questions.length > 0);
 
   const fullName = user.profile.fullName;
@@ -115,12 +117,12 @@ export default async function PatientProfilePage() {
           {/* Quick links */}
           <aside className="flex flex-col gap-3 lg:sticky lg:top-24">
             <QuickLink
-              href="/#my-appointments"
+              href={links.visits}
               icon={CalendarDays}
               label="مواعيدي"
               hint="القادمة والسابقة والسجل العلاجي"
             />
-            <QuickLink href="/#book" icon={Stethoscope} label="احجز موعداً" hint="اختر طبيبك" />
+            <QuickLink href={links.book} icon={Stethoscope} label="احجز موعداً" hint="اختر طبيبك" />
           </aside>
         </div>
       </div>

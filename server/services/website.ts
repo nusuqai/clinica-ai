@@ -240,8 +240,8 @@ export interface LiveWebsite {
 }
 
 /** What visitors see, kept until the next publish. null = no website of its own. */
-export const getLiveWebsite = (clinicId: string): Promise<LiveWebsite | null> =>
-  unstable_cache(
+export async function getLiveWebsite(clinicId: string): Promise<LiveWebsite | null> {
+  const saved = await unstable_cache(
     async () => {
       const site = await prisma.website.findUnique({
         where: { clinicId },
@@ -249,7 +249,7 @@ export const getLiveWebsite = (clinicId: string): Promise<LiveWebsite | null> =>
       });
       if (!site?.published) return null;
       return {
-        design: readDesign(site.published.content),
+        design: site.published.content,
         redirects: Object.fromEntries(site.redirects.map((r) => [r.fromPath, r.toPath])),
         publishedAt: site.published.publishedAt.toISOString(),
       };
@@ -257,6 +257,9 @@ export const getLiveWebsite = (clinicId: string): Promise<LiveWebsite | null> =>
     ["website", clinicId],
     { tags: [siteTag(clinicId)] }
   )();
+  // Outside the cache, so an app update reaches websites published before it.
+  return saved && { ...saved, design: readDesign(saved.design) };
+}
 
 export const refreshLiveWebsite = (clinicId: string) => revalidateTag(siteTag(clinicId));
 

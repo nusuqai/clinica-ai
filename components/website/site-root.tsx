@@ -11,6 +11,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
+import type { AccountView } from "@/lib/website/account";
 import { paletteCss } from "@/lib/website/colors";
 import { ANCHOR_PAGE } from "@/lib/website/links";
 import { typeVars } from "@/lib/website/typography";
@@ -34,8 +35,12 @@ export interface LiveInfo {
   anchors: string[];
   /** Description of each picture, by its address. */
   alts: Record<string, string>;
-  /** The patient who is signed in. */
-  user: { name: string } | null;
+  /** Who is signed in. The clinic's team may look around, but not book. */
+  user: { name: string; patient: boolean } | null;
+  /** On the account page: the patient's visits and packages. */
+  account?: AccountView;
+  /** On the code screen: seconds until another code can be sent. */
+  resendIn?: number;
 }
 
 interface SiteContextValue {

@@ -86,7 +86,7 @@ export const stepsTrust = defineDesign<Config>({
       {
         title: { ar: "تحجز", en: "You book" },
         text: {
-          ar: "من الموقع أو واتساب، ويصلك تأكيد بالموعد والعنوان.",
+          ar: "من الموقع أو واتساب، وتجد الموعد والعنوان في حسابك.",
           en: "On the site or WhatsApp. You get the time and address by message.",
         },
       },

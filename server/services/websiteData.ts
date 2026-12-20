@@ -348,6 +348,7 @@ export async function loadSiteData(clinicId: string): Promise<SiteData> {
         details: orNull(extra?.details),
         href: extra?.slug ? `/services/${extra.slug}` : null,
         preparation: orNull(s.prepInstructions),
+        bookable: s.bookable,
       };
     }),
     packages: shownPackages.map((p) => ({

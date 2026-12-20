@@ -10,6 +10,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { findAuthUserIdByEmail } from "@/lib/supabase/auth-users";
 import { encryptSecret, decryptSecret } from "@/lib/crypto/secret-box";
 import { sendPasswordReset, sendClinicSignupOtp } from "@/lib/email/send-auth-email";
+import { getHostSite } from "@/server/services/liveSite";
 import { otpCooldownRemaining, recordOtpSent } from "@/server/services/otpThrottle";
 import {
   firstIssue,
@@ -82,6 +83,18 @@ async function findAuthUserByEmail(email: string) {
   if (!id) return null;
   const { data } = await createAdminClient().auth.admin.getUserById(id);
   return data?.user ?? null;
+}
+
+/**
+ * Where a patient goes after signing in: back to the booking they were making,
+ * else to their account when the clinic has its own website.
+ */
+async function patientHome(): Promise<string> {
+  const jar = await cookies();
+  const wanted = jar.get("after_sign_in")?.value;
+  if (wanted) jar.delete("after_sign_in");
+  if (wanted === "/book") return wanted;
+  return (await getHostSite()) ? "/account" : roleHome(Role.PATIENT);
 }
 
 // ─── Shared auth ──────────────────────────────────────────────────────────────
@@ -162,7 +175,8 @@ export async function signIn(formData: FormData) {
     where: { userId_clinicId: { userId: data.user.id, clinicId: clinic.id } },
     select: { role: true },
   });
-  if (membership) redirect(roleHome(membership.role));
+  if (membership)
+    redirect(membership.role === Role.PATIENT ? await patientHome() : roleHome(membership.role));
 
   // A platform admin is a member of no clinic yet administers every one of them
   // — the same grant getClinicContext applies once they're inside. Without it
@@ -206,7 +220,7 @@ export async function joinClinic(formData: FormData) {
     update: {},
     create: { userId: data.user.id, clinicId: clinic.id, role: Role.PATIENT },
   });
-  redirect(roleHome(Role.PATIENT));
+  redirect(await patientHome());
 }
 
 // Step 1 of clinic sign-up: validate, guard against existing accounts, then have
@@ -299,7 +313,7 @@ export async function verifyClinicSignup(formData: FormData) {
     type: "signup",
   });
   if (error || !data.user) {
-    return { error: "الرمز غير صحيح أو منتهت صلاحيته." };
+    return { error: "الرمز غير صحيح أو انتهت صلاحيته." };
   }
 
   const meta = data.user.user_metadata ?? {};
@@ -315,7 +329,7 @@ export async function verifyClinicSignup(formData: FormData) {
   });
 
   await clearSignupPassword();
-  redirect(roleHome(Role.PATIENT));
+  redirect(await patientHome());
 }
 
 // Resend a signup verification code from the verify page (email only — the
@@ -409,5 +423,7 @@ export async function setNewPassword(formData: FormData) {
   const { error } = await supabase.auth.updateUser({ password });
   if (error) return { error: "تعذّر تحديث كلمة المرور. حاول مرة أخرى." };
 
-  redirect("/login?reset=success");
+  // The emailed link already signed them in, and a signed-in visitor never sees
+  // the login page. On a website their account is the next useful thing.
+  redirect((await getHostSite()) ? "/account" : "/login?reset=success");
 }

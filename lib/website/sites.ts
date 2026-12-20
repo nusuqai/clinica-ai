@@ -76,6 +76,11 @@ export const REQUIRED_PAGES: {
     ],
   },
   {
+    path: "/account",
+    title: { ar: "حسابي", en: "My account" },
+    sections: () => [{ component: "my-account" }],
+  },
+  {
     path: "/login",
     title: { ar: "تسجيل الدخول", en: "Sign in" },
     bare: true,

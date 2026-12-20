@@ -1,0 +1,374 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { SenderType } from "@prisma/client";
+import {
+  getGuestChatMessages,
+  getStaffChatMessages,
+  getWebChatMessages,
+  type WebChatMessage,
+} from "@/server/actions/chat";
+import { useRealtimeMessages } from "@/hooks/use-realtime-messages";
+import type { ChatMessage, ClientToolCall } from "@/components/chat/types";
+
+let idCounter = 0;
+const nextId = () => `local-${Date.now()}-${idCounter++}`;
+
+/** Builds the ChatMessage.media field from a stored message's metadata. The bytes
+ *  stream from the owner-scoped media endpoint (works for the signed-in patient). */
+function mediaFrom(id: string, metadata: unknown): ChatMessage["media"] | undefined {
+  const media = (
+    metadata as {
+      media?: {
+        kind: "image" | "video" | "audio" | "document" | "sticker";
+        mimeType?: string;
+        filename?: string;
+        caption?: string;
+        width?: number;
+        height?: number;
+      };
+    } | null
+  )?.media;
+  if (!media) return undefined;
+  return {
+    kind: media.kind,
+    url: `/api/agent/media/${id}`,
+    mimeType: media.mimeType,
+    filename: media.filename,
+    caption: media.caption,
+    width: media.width,
+    height: media.height,
+  };
+}
+
+function roleOf(senderType: SenderType): ChatMessage["role"] {
+  return senderType === SenderType.USER
+    ? "user"
+    : senderType === SenderType.ADMIN
+      ? "admin"
+      : "agent";
+}
+
+/** The quoted-message preview for a stored message, if it quotes one. */
+function replyToFrom(m: WebChatMessage): ChatMessage["replyTo"] {
+  return m.replyTo
+    ? { id: m.replyTo.id, role: roleOf(m.replyTo.senderType), snippet: m.replyTo.snippet }
+    : undefined;
+}
+
+// A guest's conversation isn't tied to an account, so its id is the browser's
+// only handle on it — persisted here so a reload doesn't start a new one.
+const GUEST_CONVERSATION_KEY = "clinica_guest_conversation_id";
+
+/** How often an open guest chat checks for staff replies. */
+const GUEST_POLL_MS = 10_000;
+
+const URLS = {
+  patient: { chat: "/api/agent/chat", voice: "/api/agent/voice" },
+  staff: { chat: "/api/agent/staff/chat", voice: "/api/agent/staff/voice" },
+} as const;
+
+/**
+ * A conversation with the clinic's assistant: history, sending text and voice,
+ * and replies from the team. How it looks is up to whoever draws it.
+ */
+export function useAssistantChat({
+  guest = false,
+  variant = "patient",
+  open,
+}: {
+  guest?: boolean;
+  /** "staff" = the team assistant on the clinic dashboards. */
+  variant?: keyof typeof URLS;
+  /** History loads the first time this is true. */
+  open: boolean;
+}) {
+  const url = URLS[variant];
+  const staff = variant === "staff";
+  const loadMemberChat = staff ? getStaffChatMessages : getWebChatMessages;
+  const [loaded, setLoaded] = useState(false);
+  const [conversationId, setConversationId] = useState<string | null>(() =>
+    guest && typeof window !== "undefined"
+      ? window.localStorage.getItem(GUEST_CONVERSATION_KEY)
+      : null
+  );
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [streaming, setStreaming] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  // Set when the user hits cancel, so `onstop` discards instead of sending.
+  const cancelledRef = useRef(false);
+
+  function rememberConversationId(id: string) {
+    setConversationId(id);
+    if (guest) window.localStorage.setItem(GUEST_CONVERSATION_KEY, id);
+  }
+
+  // TODO: why this is exists ?, the below useEffect it do the samething
+
+  // Resolve the conversation id as soon as the widget mounts, independent of
+  // whether the panel has been opened — otherwise the realtime subscription
+  // below never starts and admin replies sent before the first open are missed.
+  // Guests have no account to resolve a conversation from, so this only
+  // applies to logged-in users; a guest's conversationId is only known once
+  // it already exists (from localStorage) or after their first message.
+  useEffect(() => {
+    if (guest) return;
+    loadMemberChat().then((state) => {
+      if (state) setConversationId(state.conversationId);
+    });
+  }, [guest, loadMemberChat]);
+
+  // Load the recent history (across sessions) the first time the panel is opened.
+  useEffect(() => {
+    if (!open || loaded) return;
+    setLoaded(true);
+    if (guest) {
+      if (!conversationId) return;
+      getGuestChatMessages(conversationId).then((state) => {
+        if (!state) return;
+        setMessages(
+          state.messages.map((m) => ({
+            id: m.id,
+            role: roleOf(m.senderType),
+            content: m.content,
+            createdAt: m.createdAt,
+            toolCalls: (m.metadata?.toolCalls as ClientToolCall[] | undefined) ?? undefined,
+            replyTo: replyToFrom(m),
+          }))
+        );
+      });
+      return;
+    }
+    loadMemberChat().then((state) => {
+      if (!state) return;
+      setConversationId(state.conversationId);
+      setMessages(
+        state.messages.map((m) => ({
+          id: m.id,
+          role: roleOf(m.senderType),
+          content: m.content,
+          createdAt: m.createdAt,
+          replyTo: replyToFrom(m),
+          toolCalls: (m.metadata?.toolCalls as ClientToolCall[] | undefined) ?? undefined,
+          // Replay a stored voice note after reload via the owner-scoped
+          // signed-url endpoint.
+          audioUrl: m.metadata?.voice ? `/api/agent/media/${m.id}` : undefined,
+          media: mediaFrom(m.id, m.metadata),
+        }))
+      );
+    });
+  }, [open, loaded, guest, conversationId, loadMemberChat]);
+
+  // Admin replies land in the DB straight from the inbox. Agent replies are
+  // already streamed in via send(), so only ADMIN messages need fetching here
+  // (deduped by id in case of overlap).
+  const pullStaffReplies = useCallback(() => {
+    const load = guest
+      ? conversationId
+        ? getGuestChatMessages(conversationId)
+        : Promise.resolve(null)
+      : loadMemberChat();
+    load.then((state) => {
+      if (!state) return;
+      setMessages((prev) => {
+        const existingIds = new Set(prev.map((m) => m.id));
+        const newAdminMessages = state.messages
+          .filter((m) => m.senderType === SenderType.ADMIN && !existingIds.has(m.id))
+          .map((m) => ({
+            id: m.id,
+            role: "admin" as const,
+            content: m.content,
+            createdAt: m.createdAt,
+            media: mediaFrom(m.id, m.metadata),
+            replyTo: replyToFrom(m),
+          }));
+        return newAdminMessages.length ? [...prev, ...newAdminMessages] : prev;
+      });
+    });
+  }, [guest, conversationId, loadMemberChat]);
+
+  // Signed-in users: Realtime (row-level security lets them see their own
+  // conversation) is used purely as a "something changed" signal to refetch.
+  // The team assistant's thread gets no human replies — nothing to listen for.
+  useRealtimeMessages(guest || staff ? null : conversationId, pullStaffReplies);
+
+  // Guests have no account, so Realtime can't authorize them — poll instead,
+  // only while the chat is open.
+  useEffect(() => {
+    if (!guest || !open || !conversationId) return;
+    const t = setInterval(pullStaffReplies, GUEST_POLL_MS);
+    return () => clearInterval(t);
+  }, [guest, open, conversationId, pullStaffReplies]);
+
+  const patchAgent = (agentId: string, fn: (m: ChatMessage) => ChatMessage) =>
+    setMessages((prev) => prev.map((m) => (m.id === agentId ? fn(m) : m)));
+
+  async function send(typed: string) {
+    const text = typed.trim();
+    if (!text || streaming) return;
+    setStreaming(true);
+
+    const agentId = nextId();
+    setMessages((prev) => [
+      ...prev,
+      { id: nextId(), role: "user", content: text, createdAt: new Date().toISOString() },
+      {
+        id: agentId,
+        role: "agent",
+        content: "",
+        createdAt: new Date().toISOString(),
+        streaming: true,
+        toolCalls: [],
+      },
+    ]);
+
+    try {
+      const res = await fetch(url.chat, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(guest ? { message: text, conversationId } : { message: text }),
+      });
+      if (!res.ok) throw new Error("network");
+      applyWebReply(agentId, await res.json());
+    } catch {
+      patchAgent(agentId, (m) => ({
+        ...m,
+        streaming: false,
+        error: true,
+        content: m.content || "تعذّر الاتصال بالمساعد. حاول مرة أخرى.",
+      }));
+    } finally {
+      setStreaming(false);
+      patchAgent(agentId, (m) => ({ ...m, streaming: false }));
+    }
+  }
+
+  async function startRecording() {
+    if (streaming || recording) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mr = new MediaRecorder(stream);
+      chunksRef.current = [];
+      cancelledRef.current = false;
+      mr.ondataavailable = (e) => {
+        if (e.data.size) chunksRef.current.push(e.data);
+      };
+      mr.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        // Discarded by the cancel button — drop the audio, send nothing.
+        if (cancelledRef.current) {
+          chunksRef.current = [];
+          return;
+        }
+        const blob = new Blob(chunksRef.current, { type: mr.mimeType || "audio/webm" });
+        if (blob.size) sendVoice(blob);
+      };
+      recorderRef.current = mr;
+      mr.start();
+      setRecording(true);
+    } catch (err) {
+      console.error("microphone access failed", err);
+    }
+  }
+
+  function stopRecording() {
+    const mr = recorderRef.current;
+    if (mr && mr.state !== "inactive") mr.stop();
+    setRecording(false);
+  }
+
+  /** Stops recording and discards the audio without sending it. */
+  function cancelRecording() {
+    cancelledRef.current = true;
+    const mr = recorderRef.current;
+    if (mr && mr.state !== "inactive") mr.stop();
+    setRecording(false);
+  }
+
+  async function sendVoice(blob: Blob) {
+    if (streaming) return;
+    setStreaming(true);
+
+    const userMsgId = nextId();
+    const agentId = nextId();
+    // Play back the sender's own recording immediately (local, no round-trip).
+    const audioUrl = URL.createObjectURL(blob);
+    setMessages((prev) => [
+      ...prev,
+      { id: userMsgId, role: "user", content: "", audioUrl, createdAt: new Date().toISOString() },
+      {
+        id: agentId,
+        role: "agent",
+        content: "",
+        createdAt: new Date().toISOString(),
+        streaming: true,
+        toolCalls: [],
+      },
+    ]);
+
+    try {
+      const fd = new FormData();
+      fd.append("audio", blob, "voice.webm");
+      if (guest && conversationId) fd.append("conversationId", conversationId);
+
+      const res = await fetch(url.voice, { method: "POST", body: fd });
+      if (!res.ok) throw new Error("network");
+      const data = await res.json();
+
+      // Replace the placeholder with what the server understood.
+      if (typeof data.transcript === "string") {
+        setMessages((prev) =>
+          prev.map((m) => (m.id === userMsgId ? { ...m, content: data.transcript } : m))
+        );
+      }
+      applyWebReply(agentId, data);
+    } catch {
+      patchAgent(agentId, (m) => ({
+        ...m,
+        streaming: false,
+        error: true,
+        content: m.content || "تعذّر الاتصال بالمساعد. حاول مرة أخرى.",
+      }));
+    } finally {
+      setStreaming(false);
+      patchAgent(agentId, (m) => ({ ...m, streaming: false }));
+    }
+  }
+
+  /** Applies a synchronous web reply (text or voice) to the agent bubble. */
+  function applyWebReply(
+    agentId: string,
+    data: {
+      conversationId?: string;
+      reply?: string | null;
+      toolCalls?: ClientToolCall[];
+      handoff?: boolean;
+      audioMessageId?: string | null;
+    }
+  ) {
+    if (guest && data.conversationId) rememberConversationId(data.conversationId);
+
+    // The assistant didn't answer (staff took over, AI off, no agent on duty, a
+    // cap was reached…). Stay silent, exactly like WhatsApp: drop the pending
+    // bubble rather than show text that was never stored. Staff see the
+    // escalation, and their reply arrives over realtime.
+    if (data.handoff) {
+      setMessages((prev) => prev.filter((m) => m.id !== agentId));
+      return;
+    }
+
+    patchAgent(agentId, (m) => ({
+      ...m,
+      streaming: false,
+      content: data.reply ?? m.content,
+      toolCalls: data.toolCalls ?? m.toolCalls,
+      ...(data.audioMessageId
+        ? { audioUrl: `/api/agent/media/${data.audioMessageId}`, autoPlayAudio: true }
+        : {}),
+    }));
+  }
+
+  return { messages, streaming, recording, send, startRecording, stopRecording, cancelRecording };
+}

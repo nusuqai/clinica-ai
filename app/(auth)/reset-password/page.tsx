@@ -1,6 +1,9 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import SetPasswordForm from "../_components/set-password-form";
+import { siteScreen, siteScreenMetadata } from "../_components/site-page";
+
+export const generateMetadata = siteScreenMetadata("/reset-password");
 
 export default async function ResetPasswordPage() {
   // Reachable only with an active recovery session (opened by /auth/confirm).
@@ -12,10 +15,12 @@ export default async function ResetPasswordPage() {
   if (!user) redirect("/forgot-password");
 
   return (
-    <SetPasswordForm
-      title="إعادة تعيين كلمة المرور 🔐"
-      subtitle="اختر كلمة مرور جديدة لحسابك"
-      submitLabel="تحديث كلمة المرور"
-    />
+    (await siteScreen("/reset-password")) ?? (
+      <SetPasswordForm
+        title="إعادة تعيين كلمة المرور 🔐"
+        subtitle="اختر كلمة مرور جديدة لحسابك"
+        submitLabel="تحديث كلمة المرور"
+      />
+    )
   );
 }

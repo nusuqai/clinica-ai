@@ -17,7 +17,7 @@
  */
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import Module, { createRequire } from "node:module";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
@@ -27,7 +27,9 @@ const check = process.argv.includes("--check");
 const allowRemoval = process.argv.includes("--allow-removal");
 
 // Lets plain Node load the project's TypeScript: JSX, "@/…" and ignored CSS.
-const compile = (module, file) =>
+// Server actions are only called by a page, so they are left empty here.
+const compile = (module, file) => {
+  if (relative(root, file).split(sep).join("/").startsWith("server/")) return;
   module._compile(
     ts.transpileModule(readFileSync(file, "utf8"), {
       fileName: file,
@@ -40,6 +42,7 @@ const compile = (module, file) =>
     }).outputText,
     file
   );
+};
 Module._extensions[".ts"] = compile;
 Module._extensions[".tsx"] = compile;
 Module._extensions[".css"] = () => {};

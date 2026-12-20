@@ -577,7 +577,7 @@
          "en": "You book"
         },
         "text": {
-         "ar": "من الموقع أو واتساب، ويصلك تأكيد بالموعد والعنوان.",
+         "ar": "من الموقع أو واتساب، وتجد الموعد والعنوان في حسابك.",
          "en": "Online or on WhatsApp, with a confirmation of time and address."
         },
         "image": null
@@ -738,7 +738,7 @@
          "en": "You book"
         },
         "text": {
-         "ar": "من الموقع أو واتساب، ويصلك تأكيد بالموعد والعنوان.",
+         "ar": "من الموقع أو واتساب، وتجد الموعد والعنوان في حسابك.",
          "en": "Online or on WhatsApp, with a confirmation of time and address."
         },
         "image": null
@@ -2177,6 +2177,36 @@
      "design": "account-screens",
      "config": {
       "layout": "photo"
+     }
+    }
+   ]
+  },
+  {
+   "id": "my-account",
+   "group": "flows",
+   "name": "حساب المريض",
+   "description": "مواعيده وزياراته وسجله العلاجي وباقاته بعد الدخول.",
+   "variants": [
+    {
+     "id": "tabs",
+     "name": "أقسام بأزرار",
+     "design": "account-home",
+     "config": {}
+    },
+    {
+     "id": "side",
+     "name": "قائمة جانبية",
+     "design": "account-home",
+     "config": {
+      "layout": "side"
+     }
+    },
+    {
+     "id": "page",
+     "name": "كل شيء في صفحة واحدة",
+     "design": "account-home",
+     "config": {
+      "layout": "page"
      }
     }
    ]
@@ -7842,7 +7872,7 @@
        "en": "You book"
       },
       "text": {
-       "ar": "من الموقع أو واتساب، ويصلك تأكيد بالموعد والعنوان.",
+       "ar": "من الموقع أو واتساب، وتجد الموعد والعنوان في حسابك.",
        "en": "On the site or WhatsApp. You get the time and address by message."
       }
      },
@@ -13519,8 +13549,8 @@
      "en": "Pay at the clinic. You can cancel from your account."
     },
     "doneText": {
-     "ar": "أرسلنا التفاصيل إلى واتساب. احضر قبل موعدك بعشر دقائق.",
-     "en": "We sent the details on WhatsApp. Please come ten minutes early."
+     "ar": "تجد الموعد في حسابك في أي وقت. احضر قبله بعشر دقائق.",
+     "en": "Find the visit in your account at any time. Please come ten minutes early."
     }
    },
    "fields": [
@@ -13709,8 +13739,8 @@
      },
      {
       "label": {
-       "ar": "تذكير على واتساب قبل الموعد",
-       "en": "A WhatsApp reminder before each visit"
+       "ar": "سجل زياراتك وباقاتك",
+       "en": "Your visit records and packages"
       }
      }
     ],
@@ -13852,6 +13882,160 @@
      "group": "style",
      "min": 0,
      "max": 32,
+     "unit": "px",
+     "advanced": true
+    }
+   ],
+   "anchor": null,
+   "heads": false
+  },
+  "account-home": {
+   "id": "account-home",
+   "name": "حساب المريض",
+   "description": "مواعيد المريض وزياراته وسجله العلاجي وباقاته. لا يراها إلا صاحبها بعد الدخول.",
+   "defaults": {
+    "heading": {
+     "ar": "حسابي",
+     "en": "My account"
+    },
+    "intro": {
+     "ar": "اسم المريض",
+     "en": "Patient name"
+    },
+    "align": "start",
+    "background": {
+     "type": "tone",
+     "tone": "page"
+    },
+    "accentColor": null,
+    "maxWidth": 1240,
+    "paddingY": 72,
+    "radius": 16,
+    "layout": "tabs",
+    "showRecords": true,
+    "showPackages": true,
+    "emptyText": {
+     "ar": "لا توجد مواعيد قادمة.",
+     "en": "You have no coming visits."
+    }
+   },
+   "fields": [
+    {
+     "type": "text",
+     "key": "heading",
+     "label": "العنوان",
+     "group": "content"
+    },
+    {
+     "type": "text",
+     "key": "intro",
+     "label": "سطر تحت العنوان",
+     "description": "اتركه فارغًا لإخفائه.",
+     "group": "content",
+     "multiline": true
+    },
+    {
+     "type": "select",
+     "key": "align",
+     "label": "محاذاة العنوان",
+     "group": "layout",
+     "options": [
+      {
+       "value": "start",
+       "label": "بداية السطر"
+      },
+      {
+       "value": "center",
+       "label": "منتصف السطر"
+      },
+      {
+       "value": "end",
+       "label": "نهاية السطر"
+      }
+     ]
+    },
+    {
+     "type": "background",
+     "key": "background",
+     "label": "الخلفية",
+     "group": "style"
+    },
+    {
+     "type": "color",
+     "key": "accentColor",
+     "label": "لون هذا القسم",
+     "description": "يغيّر الأزرار والعلامات داخل القسم فقط.",
+     "group": "style"
+    },
+    {
+     "type": "text",
+     "key": "emptyText",
+     "label": "حين لا توجد مواعيد",
+     "group": "content"
+    },
+    {
+     "type": "boolean",
+     "key": "showRecords",
+     "label": "السجل العلاجي",
+     "group": "content"
+    },
+    {
+     "type": "boolean",
+     "key": "showPackages",
+     "label": "الباقات",
+     "group": "content"
+    },
+    {
+     "type": "select",
+     "key": "layout",
+     "shape": true,
+     "label": "الشكل",
+     "group": "layout",
+     "options": [
+      {
+       "value": "tabs",
+       "label": "أقسام بأزرار"
+      },
+      {
+       "value": "side",
+       "label": "قائمة جانبية"
+      },
+      {
+       "value": "page",
+       "label": "صفحة واحدة"
+      }
+     ]
+    },
+    {
+     "type": "number",
+     "key": "maxWidth",
+     "label": "أقصى عرض للمحتوى",
+     "group": "layout",
+     "min": 720,
+     "max": 1600,
+     "step": 10,
+     "unit": "px",
+     "advanced": true
+    },
+    {
+     "type": "number",
+     "key": "paddingY",
+     "label": "المسافة أعلى وأسفل",
+     "description": "تقل تلقائيًا على الهاتف.",
+     "group": "layout",
+     "min": 0,
+     "max": 200,
+     "step": 4,
+     "unit": "px",
+     "advanced": true
+    },
+    {
+     "type": "number",
+     "key": "radius",
+     "label": "استدارة الحواف",
+     "group": "style",
+     "min": 0,
+     "max": 48,
      "unit": "px",
      "advanced": true
     }

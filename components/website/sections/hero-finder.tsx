@@ -1,12 +1,15 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
+import { useState } from "react";
 import { t, type Background, type L10n } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
 import { defineDesign, type SectionProps } from "../define";
 import { SiteButton, rise, useBackground } from "../parts";
 import { useSite } from "../site-root";
 import { HERO_DEFAULTS, HeroHeading, Photo, Section, heroFields, type HeroConfig } from "./shared";
+
+const LISTS = { specialty: "specialties", doctor: "doctors", branch: "branches" } as const;
 
 interface Config extends HeroConfig {
   image: string | null;
@@ -15,6 +18,8 @@ interface Config extends HeroConfig {
 }
 
 interface Choice {
+  /** What the booking page calls it. */
+  key: "specialty" | "doctor" | "branch";
   label: L10n;
   any: L10n;
   options: { id: string; name: L10n }[];
@@ -23,26 +28,37 @@ interface Choice {
 function FinderHero({ config: c, data }: SectionProps<Config>) {
   const { locale } = useSite();
   const bar = useBackground(c.barBackground);
+  const [picked, setPicked] = useState<Partial<Record<Choice["key"], string>>>({});
+  const query = new URLSearchParams(Object.entries(picked).filter(([, id]) => id)).toString();
   const choices: Choice[] = [
     {
+      key: "specialty",
       label: { ar: "التخصص", en: "Specialty" },
       any: { ar: "كل التخصصات", en: "All specialties" },
       options: data.specialties,
     },
     {
+      key: "doctor",
       label: { ar: "الطبيب", en: "Doctor" },
       any: { ar: "أي طبيب متاح", en: "Any available doctor" },
-      options: data.doctors,
+      options: data.doctors.filter((d) => !picked.specialty || d.specialtyId === picked.specialty),
     },
     {
+      key: "branch",
       label: { ar: "الفرع", en: "Branch" },
       any: { ar: "أقرب فرع", en: "Nearest branch" },
       options: data.branches,
     },
-  ].filter((choice) => choice.options.length > 1);
+  ];
+  const shown = choices.filter((choice) => data[LISTS[choice.key]].length > 1);
 
   const button = (
-    <SiteButton href="#book" look={c.buttonLook} radius={c.radius * 0.6} size="lg">
+    <SiteButton
+      href={query ? `/book?${query}` : "#book"}
+      look={c.buttonLook}
+      radius={c.radius * 0.6}
+      size="lg"
+    >
       {t(c.buttonLabel, locale)}
     </SiteButton>
   );
@@ -65,7 +81,7 @@ function FinderHero({ config: c, data }: SectionProps<Config>) {
         </div>
       )}
 
-      {choices.length > 0 ? (
+      {shown.length > 0 ? (
         <form
           {...bar}
           aria-label={locale === "ar" ? "ابحث عن موعد" : "Find a visit"}
@@ -76,13 +92,22 @@ function FinderHero({ config: c, data }: SectionProps<Config>) {
           )}
           style={{ ...bar.style, borderRadius: c.radius }}
         >
-          {choices.map((choice) => (
+          {shown.map((choice) => (
             <label key={choice.label.en} className="block flex-1">
               <span className="mb-1 block text-[length:var(--step-sm)] text-muted-foreground">
                 {t(choice.label, locale)}
               </span>
               <span className="relative block">
                 <select
+                  value={picked[choice.key] ?? ""}
+                  onChange={(e) =>
+                    setPicked({
+                      ...picked,
+                      // The doctor chosen before may not be in this specialty.
+                      ...(choice.key === "specialty" && { doctor: "" }),
+                      [choice.key]: e.target.value,
+                    })
+                  }
                   className="h-14 w-full appearance-none truncate border border-border bg-background pe-11 ps-4 font-bold text-heading"
                   style={{ borderRadius: c.radius * 0.6 }}
                 >

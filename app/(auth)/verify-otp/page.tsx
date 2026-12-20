@@ -1,7 +1,10 @@
 import { notFound, redirect } from "next/navigation";
 import { getHostClinic } from "@/lib/auth";
 import { otpCooldownRemaining } from "@/server/services/otpThrottle";
+import { siteScreen, siteScreenMetadata } from "../_components/site-page";
 import { VerifyOtpForm } from "../_components/verify-otp-form";
+
+export const generateMetadata = siteScreenMetadata("/verify-otp");
 
 export default async function VerifyOtpPage({
   searchParams,
@@ -21,5 +24,9 @@ export default async function VerifyOtpPage({
   // DB — so a page refresh shows the true remaining time, not a fresh 60s.
   const resendIn = await otpCooldownRemaining(email);
 
-  return <VerifyOtpForm clinicName={clinic.name} email={email} initialResendIn={resendIn} />;
+  return (
+    (await siteScreen("/verify-otp", { resendIn })) ?? (
+      <VerifyOtpForm clinicName={clinic.name} email={email} initialResendIn={resendIn} />
+    )
+  );
 }

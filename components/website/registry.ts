@@ -1,6 +1,7 @@
 import { chatBubble } from "./chat/bubble";
 import { defineComponent, type ComponentGroup, type SiteComponent } from "./define";
 import { floatingButtons } from "./floating/buttons";
+import { accountHome } from "./flows/account";
 import { authFlow } from "./flows/auth";
 import { bookingFlow } from "./flows/booking";
 import { branchesFooter } from "./footers/branches";
@@ -249,6 +250,13 @@ export const SITE_COMPONENTS: SiteComponent[] = [
     name: "شاشات الحساب",
     description: "الدخول، وحساب جديد، وكود التأكيد، ونسيان كلمة المرور وتغييرها.",
     designs: [authFlow],
+  }),
+  defineComponent({
+    id: "my-account",
+    group: "flows",
+    name: "حساب المريض",
+    description: "مواعيده وزياراته وسجله العلاجي وباقاته بعد الدخول.",
+    designs: [accountHome],
   }),
   defineComponent({
     id: "custom",

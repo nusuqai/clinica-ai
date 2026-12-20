@@ -295,7 +295,7 @@ const STORY: Step[] = [
 
 const BOOKING: Step[] = [
   step(
-    ["تحجز", "من الموقع أو واتساب، ويصلك تأكيد بالموعد والعنوان."],
+    ["تحجز", "من الموقع أو واتساب، وتجد الموعد والعنوان في حسابك."],
     ["You book", "Online or on WhatsApp, with a confirmation of time and address."]
   ),
   step(

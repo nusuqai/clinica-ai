@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { requireClinicMember } from "@/lib/auth";
 import { authorizeAppointmentView } from "@/server/services/appointmentAccess";
 import { getAppointmentForDetail } from "@/server/services/appointments";
+import { patientLinks } from "@/server/services/liveSite";
 import { getRecordForAppointment } from "@/server/services/treatments";
 import { listAppointmentAttachments } from "@/server/services/attachments";
 import { ClinicPageShell } from "@/components/landing/clinic-page-shell";
@@ -30,9 +31,10 @@ export default async function PatientAppointmentDetailPage({ params }: PageProps
     listAppointmentAttachments(id, access.clinicId),
   ]);
 
+  const links = await patientLinks();
   return (
-    <ClinicPageShell clinic={clinic} backHref="/#my-appointments" backLabel="مواعيدي">
-      <PatientAppointmentView appt={appt} record={record} attachments={attachments} />
+    <ClinicPageShell clinic={clinic} backHref={links.visits} backLabel="مواعيدي">
+      <PatientAppointmentView appt={appt} record={record} attachments={attachments} links={links} />
     </ClinicPageShell>
   );
 }

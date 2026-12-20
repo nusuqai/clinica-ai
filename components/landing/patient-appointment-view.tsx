@@ -33,12 +33,14 @@ import { CARD_SHELL, LANDING_CONTAINER, SUMMARY_BG } from "./landing-ui";
 // queue pieces); only the layout differs. Patients never edit here.
 
 interface Props {
+  /** Where "my visits" and "book" lead on this clinic's host. */
+  links: { visits: string; book: string };
   appt: AppointmentDetailView;
   record: TreatmentRecordView | null;
   attachments: AttachmentView[];
 }
 
-export function PatientAppointmentView({ appt, record, attachments }: Props) {
+export function PatientAppointmentView({ appt, record, attachments, links }: Props) {
   const visitDate = appt.slot?.date ?? appt.bookingDate;
   const done = appt.status === "COMPLETED";
   const total = done ? appt.finalTotal : appt.estimatedTotal;
@@ -233,14 +235,14 @@ export function PatientAppointmentView({ appt, record, attachments }: Props) {
               </div>
               <div className="mt-6 flex flex-col gap-2.5">
                 <Link
-                  href="/#my-appointments"
+                  href={links.visits}
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-3 font-sans text-sm font-semibold text-white transition-opacity hover:opacity-90"
                 >
                   <CalendarDays className="h-4 w-4" />
                   كل مواعيدي
                 </Link>
                 <Link
-                  href="/#book"
+                  href={links.book}
                   className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/5 px-4 py-3 font-sans text-sm font-semibold text-white transition-colors hover:bg-white/10"
                 >
                   <CalendarPlus className="h-4 w-4" />

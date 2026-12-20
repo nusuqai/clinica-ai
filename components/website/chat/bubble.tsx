@@ -1,15 +1,20 @@
 "use client";
 
-import { Bot, MessageCircle, Send, X } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { Bot, MessageCircle, X } from "lucide-react";
+import dynamic from "next/dynamic";
+import { useRef, useState, type CSSProperties } from "react";
 import { actionVars } from "@/lib/website/colors";
 import type { ListItem } from "@/lib/website/fields";
 import { t, type L10n } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
 import { defineDesign, type SectionProps } from "../define";
 import { useSite } from "../site-root";
+import { SampleTalk } from "./talk";
 
-interface Config {
+/** Downloaded when someone opens the chat, not with every page. */
+const LiveTalk = dynamic(() => import("./live-talk").then((m) => m.LiveTalk));
+
+export interface ChatConfig {
   title: L10n;
   status: L10n;
   greeting: L10n;
@@ -25,11 +30,6 @@ interface Config {
   radius: number;
 }
 
-interface Message {
-  mine: boolean;
-  text: string;
-}
-
 /** On a phone the window fills the screen whatever its size. */
 const WINDOWS = {
   medium: "sm:h-[min(560px,calc(100vh-48px))] sm:w-[380px]",
@@ -39,45 +39,22 @@ const WINDOWS = {
 
 const LIFT = "shadow-[0_2px_6px_rgb(0_0_0/0.14),0_12px_36px_-8px_rgb(0_0_0/0.32)]";
 
-function ChatBubble({ config: c }: SectionProps<Config>) {
-  const { locale } = useSite();
+function ChatBubble({ config: c }: SectionProps<ChatConfig>) {
+  const { locale, live } = useSite();
   const ar = locale === "ar";
   const [open, setOpen] = useState(false);
-  const [messages, setMessages] = useState<Message[]>([]);
   const trigger = useRef<HTMLButtonElement>(null);
-  const box = useRef<HTMLInputElement>(null);
-  const end = useRef<HTMLDivElement>(null);
   const start = c.side === "start";
   const edge = c.look === "edge";
   const label = t(c.buttonLabel, locale) || t(c.title, locale);
 
-  useEffect(() => {
-    if (open) box.current?.focus({ preventScroll: true });
-  }, [open]);
-  useEffect(() => {
-    end.current?.parentElement?.scrollTo({ top: end.current.offsetTop });
-  }, [messages]);
-
-  const say = (text: string) => {
-    if (!text.trim()) return;
-    // The question just pressed goes away; typing goes on from the box.
-    box.current?.focus({ preventScroll: true });
-    setMessages((all) => [
-      ...all,
-      { mine: true, text },
-      // The assistant itself is connected in the logic phase.
-      {
-        mine: false,
-        text: ar
-          ? "هذه معاينة للشكل. في الموقع الحقيقي يرد هنا مساعد العيادة."
-          : "This is a preview. On the real website the clinic's assistant answers here.",
-      },
-    ]);
-  };
   const close = () => {
     setOpen(false);
     trigger.current?.focus();
   };
+
+  // The clinic's team works from the dashboard; the assistant has nothing to do for them.
+  if (live?.user && !live.user.patient) return null;
 
   const side = { [start ? "insetInlineStart" : "insetInlineEnd"]: c.offsetSide };
   return (
@@ -119,52 +96,7 @@ function ChatBubble({ config: c }: SectionProps<Config>) {
               <X aria-hidden className="size-5" />
             </button>
           </header>
-          <div className="relative flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
-            <Line text={t(c.greeting, locale)} mine={false} radius={c.radius} />
-            {!messages.length && c.questions.length > 0 && (
-              <div className="flex flex-wrap gap-2 pt-1">
-                {c.questions.map((q, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    onClick={() => say(t(q.text, locale))}
-                    className="min-h-11 border border-border px-4 text-start text-heading hover:bg-secondary"
-                    style={{ borderRadius: c.radius }}
-                  >
-                    {t(q.text, locale)}
-                  </button>
-                ))}
-              </div>
-            )}
-            {messages.map((m, i) => (
-              <Line key={i} {...m} radius={c.radius} />
-            ))}
-            <div ref={end} />
-          </div>
-          <form
-            className="flex gap-2 border-t border-border p-3"
-            onSubmit={(e: FormEvent<HTMLFormElement>) => {
-              e.preventDefault();
-              say(box.current!.value);
-              box.current!.value = "";
-            }}
-          >
-            <input
-              ref={box}
-              aria-label={ar ? "رسالتك" : "Your message"}
-              placeholder={ar ? "اكتب رسالتك" : "Write a message"}
-              className="h-11 min-w-0 flex-1 border border-border bg-surface px-4 text-text outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              style={{ borderRadius: c.radius }}
-            />
-            <button
-              type="submit"
-              aria-label={ar ? "إرسال" : "Send"}
-              className="flex size-11 shrink-0 items-center justify-center bg-primary text-primary-foreground hover:brightness-110"
-              style={{ borderRadius: c.radius }}
-            >
-              <Send aria-hidden className="size-5 rtl:-scale-x-100" />
-            </button>
-          </form>
+          {live ? <LiveTalk config={c} guest={!live.user} /> : <SampleTalk config={c} />}
         </div>
       )}
       {!open && (
@@ -201,23 +133,6 @@ function ChatBubble({ config: c }: SectionProps<Config>) {
   );
 }
 
-function Line({ text, mine, radius }: Message & { radius: number }) {
-  return (
-    <p
-      className={cn(
-        "w-fit max-w-[85%] px-4 py-2.5",
-        mine ? "ms-auto bg-primary text-primary-foreground" : "bg-secondary text-heading"
-      )}
-      style={{
-        borderRadius: radius,
-        [mine ? "borderEndEndRadius" : "borderEndStartRadius"]: 4,
-      }}
-    >
-      {text}
-    </p>
-  );
-}
-
 const distance = (key: "offsetSide" | "offsetBottom", label: string) => ({
   type: "number" as const,
   key,
@@ -229,7 +144,7 @@ const distance = (key: "offsetSide" | "offsetBottom", label: string) => ({
   advanced: true,
 });
 
-export const chatBubble = defineDesign<Config>({
+export const chatBubble = defineDesign<ChatConfig>({
   id: "chat-bubble",
   name: "فقاعة المحادثة",
   description:

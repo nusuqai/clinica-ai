@@ -1,7 +1,8 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import type { MouseEvent, ReactNode } from "react";
+import { useState, type MouseEvent, type ReactNode } from "react";
 import type { ResolvedSection } from "@/lib/website/design";
 import type { CurrentRecord, SiteData, SiteSection, SiteTheme } from "@/lib/website/types";
 import { DESIGNS } from "./designs.generated";
@@ -32,6 +33,8 @@ function Nested({ section, data }: { section: SiteSection; data: SiteData }) {
   return <LiveSection section={section as unknown as ResolvedSection} data={data} />;
 }
 
+const BookingWindow = dynamic(() => import("./flows/booking-window").then((m) => m.BookingWindow));
+
 export interface LiveSiteProps {
   theme: SiteTheme;
   path: string;
@@ -43,6 +46,8 @@ export interface LiveSiteProps {
   /** Absent on the sign-in screens. */
   frame: Record<"header" | "footer" | "floating" | "chat", ResolvedSection | null> | null;
   sections: ResolvedSection[];
+  /** The booking steps, when buttons open them in a window. null = they open /book. */
+  booking: ResolvedSection | null;
   /** Which section's heading is the page's, "own" when one brings it, null for none. */
   topHeading: number | "own" | null;
   /** The draft, through a preview link. */
@@ -59,11 +64,14 @@ export function LiveSite({
   record,
   frame,
   sections,
+  booking,
   topHeading,
   preview,
   children,
 }: LiveSiteProps) {
   const router = useRouter();
+  /** What the pressed button chose ("doctor=…"); null = the window is closed. */
+  const [choosing, setChoosing] = useState<string | null>(null);
 
   // Links are ordinary links, so they work before any script has loaded and
   // search engines follow them. Once it has, pages open without a full reload.
@@ -73,6 +81,9 @@ export function LiveSite({
     const href = link?.getAttribute("href");
     if (!link || link.target || !href?.startsWith("/") || href.startsWith("/preview/")) return;
     e.preventDefault();
+    const [to, chosen = ""] = href.split("?");
+    if (booking && to === "/book" && path !== "/book") return setChoosing(chosen);
+    setChoosing(null);
     router.push(href);
   };
 
@@ -129,6 +140,11 @@ export function LiveSite({
               {part(frame?.footer)}
               {part(frame?.floating)}
               {part(frame?.chat)}
+              {booking && choosing !== null && (
+                <BookingWindow start={choosing} onClose={() => setChoosing(null)}>
+                  <LiveSection section={booking} data={data} />
+                </BookingWindow>
+              )}
             </SiteDataProvider>
           </CurrentRecordProvider>
         </NestedSectionProvider>

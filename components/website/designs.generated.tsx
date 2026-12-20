@@ -17,6 +17,9 @@ export const DESIGNS: Record<string, SectionComponent | undefined> = {
   "floating-buttons": dynamic(() =>
     import("./floating/buttons").then((m) => m.floatingButtons.Component as SectionComponent)
   ),
+  "account-home": dynamic(() =>
+    import("./flows/account").then((m) => m.accountHome.Component as SectionComponent)
+  ),
   "account-screens": dynamic(() =>
     import("./flows/auth").then((m) => m.authFlow.Component as SectionComponent)
   ),
