@@ -20,7 +20,7 @@ import {
   useBackground,
   waHref,
 } from "../parts";
-import { useSite } from "../site-root";
+import { useSite, A } from "../site-root";
 import { HEADER_DEFAULTS, MenuDialog, MenuLink, headerFields, type HeaderConfig } from "./shared";
 
 interface Config extends HeaderConfig {
@@ -68,12 +68,12 @@ function DirectoryHeader({ config: c, data }: SectionProps<Config>) {
                   >
                     {c.links.map((link, i) => (
                       <li key={i}>
-                        <a
+                        <A
                           href={link.href}
                           className="flex min-h-11 items-center whitespace-nowrap text-text/85 transition-colors [transition-duration:var(--motion-fast)] hover:text-brand-ink"
                         >
                           {t(link.label, locale)}
-                        </a>
+                        </A>
                       </li>
                     ))}
                   </ul>
@@ -117,14 +117,14 @@ function DirectoryHeader({ config: c, data }: SectionProps<Config>) {
                           {specialties.map((s) => {
                             const Icon = specialtyIcon(s.icon);
                             return (
-                              <a
+                              <A
                                 key={s.id}
                                 href="#services"
                                 className="flex min-h-11 items-center gap-2 px-2 text-[length:var(--step-sm)]"
                               >
                                 <Icon className="size-5 shrink-0 text-brand-ink" />
                                 {t(s.name, locale)}
-                              </a>
+                              </A>
                             );
                           })}
                         </div>
@@ -159,7 +159,7 @@ function DirectoryHeader({ config: c, data }: SectionProps<Config>) {
                     const Icon = specialtyIcon(s.icon);
                     return (
                       <li key={s.id}>
-                        <a
+                        <A
                           href="#services"
                           className="flex items-start gap-3 p-3 transition-colors [transition-duration:var(--motion-fast)] hover:bg-secondary"
                           style={{ borderRadius: Math.max(0, c.radius - 6) }}
@@ -178,7 +178,7 @@ function DirectoryHeader({ config: c, data }: SectionProps<Config>) {
                               </span>
                             )}
                           </span>
-                        </a>
+                        </A>
                       </li>
                     );
                   })}
@@ -189,13 +189,13 @@ function DirectoryHeader({ config: c, data }: SectionProps<Config>) {
                     <ul className="mt-3 space-y-4">
                       {branches.map((b) => (
                         <li key={b.id}>
-                          <a
+                          <A
                             href={b.mapsUrl}
                             className="flex items-center gap-2 hover:text-brand-ink"
                           >
                             <MapPin className="size-4 shrink-0 text-brand-ink" />
                             {t(b.name, locale)}
-                          </a>
+                          </A>
                           <Phone
                             number={b.phone}
                             className="ms-6 block w-fit text-[length:var(--step-sm)] text-muted-foreground"
@@ -247,13 +247,13 @@ function DirectoryHeader({ config: c, data }: SectionProps<Config>) {
 
 function DockLink({ href, label, children }: { href: string; label: string; children: ReactNode }) {
   return (
-    <a
+    <A
       href={href}
       className="flex min-h-12 flex-col items-center justify-center px-3 text-[12px] leading-tight text-heading"
     >
       {children}
       {label}
-    </a>
+    </A>
   );
 }
 

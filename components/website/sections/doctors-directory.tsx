@@ -1,5 +1,6 @@
 "use client";
 
+import { bookLink } from "@/lib/website/links";
 import { useState } from "react";
 import { t } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
@@ -15,6 +16,7 @@ import {
   branchNames,
   sectionFields,
   type SectionConfig,
+  RecordName,
 } from "./shared";
 
 interface Config extends SectionConfig {
@@ -82,7 +84,7 @@ function DirectoryDoctors({ config: c, data }: SectionProps<Config>) {
             )}
             <div>
               <h3 className="site-heading text-[length:var(--step-2)] text-heading">
-                {t(d.name, locale)}
+                <RecordName record={d} />
               </h3>
               <p className="text-brand-ink">{t(d.title, locale)}</p>
             </div>
@@ -94,7 +96,7 @@ function DirectoryDoctors({ config: c, data }: SectionProps<Config>) {
               <p className="text-muted-foreground">{branchNames(data, d.branchIds, locale)}</p>
             </div>
             <SiteButton
-              href="#book"
+              href={bookLink({ doctor: d.id })}
               radius={c.radius * 0.7}
               className="col-span-2 w-full lg:col-span-1 lg:w-auto"
             >

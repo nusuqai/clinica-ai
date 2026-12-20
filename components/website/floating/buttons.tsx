@@ -8,7 +8,7 @@ import { t, type L10n } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
 import { CHANNEL_ICONS } from "../channel-icons";
 import { defineDesign, type SectionProps } from "../define";
-import { useSite } from "../site-root";
+import { useSite, A } from "../site-root";
 
 interface Config {
   channels: Channel[];
@@ -105,7 +105,7 @@ function FloatingButtons({ config: c, data }: SectionProps<Config>) {
         >
           {buttons.map(({ type, href, name, Icon }, i) => (
             <li key={i} className="min-w-[68px] flex-1 lg:flex-none">
-              <a
+              <A
                 href={href}
                 {...newTab(href)}
                 aria-label={name}
@@ -124,7 +124,7 @@ function FloatingButtons({ config: c, data }: SectionProps<Config>) {
                 {c.labels !== "none" && (
                   <span className="max-w-24 truncate leading-relaxed lg:max-w-40">{name}</span>
                 )}
-              </a>
+              </A>
             </li>
           ))}
         </ul>
@@ -143,7 +143,7 @@ function FloatingButtons({ config: c, data }: SectionProps<Config>) {
     const { className, style } = paint(type);
     const written = c.labels === "always" && !tab;
     return (
-      <a
+      <A
         href={href}
         {...newTab(href)}
         aria-label={name}
@@ -178,7 +178,7 @@ function FloatingButtons({ config: c, data }: SectionProps<Config>) {
             {name}
           </span>
         )}
-      </a>
+      </A>
     );
   };
 
@@ -297,13 +297,13 @@ function FloatingButtons({ config: c, data }: SectionProps<Config>) {
             start ? "start-[calc(100%+12px)]" : "end-[calc(100%+12px)]"
           )}
         >
-          <a
+          <A
             href={buttons[0].href}
             {...newTab(buttons[0].href)}
             className="py-2 pe-1 ps-3 leading-snug text-heading"
           >
             {hello}
-          </a>
+          </A>
           <button
             type="button"
             aria-label={ar ? "إغلاق الرسالة" : "Close message"}

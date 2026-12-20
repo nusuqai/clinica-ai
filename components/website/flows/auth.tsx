@@ -8,7 +8,7 @@ import { t, type Background, type L10n } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
 import { defineDesign, type SectionProps } from "../define";
 import { SiteLogo, useBackground } from "../parts";
-import { useSite } from "../site-root";
+import { useSite, A } from "../site-root";
 import { Photo } from "../sections/shared";
 import { FormButton, TextField } from "./form";
 
@@ -218,12 +218,12 @@ function AuthForm({ config: c }: { config: Config }) {
             ? "إن كان البريد مسجلًا لدينا، ستجد فيه رابطًا لتغيير كلمة المرور."
             : "If this email has an account, you will find a link to change the password."}
         </p>
-        <a
+        <A
           href="/login"
           className="mt-6 inline-flex min-h-11 items-center font-bold text-brand-ink underline underline-offset-4"
         >
           {ar ? "ارجع لتسجيل الدخول" : "Back to sign in"}
-        </a>
+        </A>
       </div>
     );
 
@@ -279,12 +279,12 @@ function AuthForm({ config: c }: { config: Config }) {
         {["login", "register", "reset"].includes(c.screen) && password}
         {["register", "reset"].includes(c.screen) && confirm}
         {c.screen === "login" && (
-          <a
+          <A
             href="/forgot-password"
             className="inline-flex min-h-9 items-center text-brand-ink underline underline-offset-4"
           >
             {ar ? "نسيت كلمة المرور؟" : "Forgot your password?"}
-          </a>
+          </A>
         )}
         {problem && (
           <p role="alert" className="font-bold text-heading">
@@ -294,19 +294,19 @@ function AuthForm({ config: c }: { config: Config }) {
         <FormButton type="submit" radius={radius} className="w-full">
           {t(screen.submit, locale)}
         </FormButton>
-        <a ref={onward} href={screen.next} hidden tabIndex={-1} aria-hidden>
+        <A ref={onward} href={screen.next} hidden tabIndex={-1} aria-hidden>
           {t(screen.submit, locale)}
-        </a>
+        </A>
       </form>
       {screen.other && (
         <p className="mt-7">
           {t(screen.other[0], locale)}{" "}
-          <a
+          <A
             href={screen.other[2]}
             className="inline-flex min-h-9 items-center font-bold text-brand-ink underline underline-offset-4"
           >
             {t(screen.other[1], locale)}
-          </a>
+          </A>
         </p>
       )}
     </>

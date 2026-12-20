@@ -18,6 +18,10 @@ export function linkKind(href: string): LinkKind {
   return "external";
 }
 
+/** The booking page with the doctor or service already chosen. */
+export const bookLink = (choice: { doctor?: string; service?: string }) =>
+  `/book?${new URLSearchParams(choice)}`;
+
 export const whatsappLink = (message: string) => `whatsapp:${message}`;
 
 /** The address a browser understands. null = the clinic has no such number. */

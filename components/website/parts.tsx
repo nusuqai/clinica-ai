@@ -26,13 +26,14 @@ import { t, type Background, type SiteData } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
 import { resolveHref } from "@/lib/website/links";
 import { CHANNEL_ICONS } from "./channel-icons";
-import { useSite, useSiteData } from "./site-root";
+import { useSite, useSiteData, A } from "./site-root";
 
 /** Small interface words the components own; everything else is config or data. */
 export const WORDS = {
   menu: { ar: "القائمة", en: "Menu" },
   close: { ar: "إغلاق", en: "Close" },
   account: { ar: "تسجيل الدخول", en: "Sign in" },
+  myAccount: { ar: "حسابي", en: "My account" },
   call: { ar: "اتصال", en: "Call" },
   whatsapp: { ar: "واتساب", en: "WhatsApp" },
   directions: { ar: "افتح الموقع على الخريطة", en: "Open in maps" },
@@ -98,7 +99,7 @@ export function SiteLogo({
   const words = name.split(" ");
   const letter = (words.length > 1 && locale === "ar" ? words[1] : words[0])[0];
   return (
-    <a href="#" aria-label={name} className={cn("flex min-w-0 items-center gap-3", className)}>
+    <A href="#" aria-label={name} className={cn("flex min-w-0 items-center gap-3", className)}>
       {data.logoUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={data.logoUrl} alt="" style={{ height: size }} className="w-auto object-contain" />
@@ -116,7 +117,7 @@ export function SiteLogo({
           {name}
         </span>
       )}
-    </a>
+    </A>
   );
 }
 
@@ -166,7 +167,7 @@ export function SiteButton({
   const to = resolveHref(href, data);
   if (to === null) return null;
   return (
-    <a
+    <A
       href={to}
       className={cn(
         "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap font-bold",
@@ -178,7 +179,7 @@ export function SiteButton({
       style={{ ...(look === "solid" ? actionVars(color) : undefined), borderRadius: radius }}
     >
       {children}
-    </a>
+    </A>
   );
 }
 
@@ -190,13 +191,13 @@ export function SocialLinks({ data, className }: { data: SiteData; className?: s
         const Icon = CHANNEL_ICONS[platform];
         return (
           <li key={platform}>
-            <a
+            <A
               href={url}
               aria-label={platform}
               className="flex size-10 items-center justify-center rounded-full text-text/75 transition-colors [transition-duration:var(--motion-fast)] hover:bg-secondary hover:text-brand-ink"
             >
               <Icon className="size-[18px]" />
-            </a>
+            </A>
           </li>
         );
       })}
@@ -206,11 +207,11 @@ export function SocialLinks({ data, className }: { data: SiteData; className?: s
 
 /** To the patient's account. An icon in a bar, with its name in a menu. */
 export function AccountLink({ icon = false, className }: { icon?: boolean; className?: string }) {
-  const { locale } = useSite();
-  const label = WORDS.account[locale];
+  const { locale, live } = useSite();
+  const label = WORDS[live?.user ? "myAccount" : "account"][locale];
   return (
-    <a
-      href="/login"
+    <A
+      href={live?.user ? "/account" : "/login"}
       aria-label={icon ? label : undefined}
       title={icon ? label : undefined}
       className={cn(
@@ -221,14 +222,16 @@ export function AccountLink({ icon = false, className }: { icon?: boolean; class
     >
       <UserRound aria-hidden className="size-5" />
       {!icon && label}
-    </a>
+    </A>
   );
 }
 
 export function LocaleLink({ className }: { className?: string }) {
-  const { locale } = useSite();
+  const { locale, live } = useSite();
+  // Websites are published in Arabic only for now.
+  if (live) return null;
   return (
-    <a
+    <A
       href="#"
       data-locale-switch
       lang={locale === "ar" ? "en" : "ar"}
@@ -238,14 +241,14 @@ export function LocaleLink({ className }: { className?: string }) {
       )}
     >
       {WORDS.otherLocale[locale]}
-    </a>
+    </A>
   );
 }
 
 /** Phone number: always left-to-right, figures aligned. */
 export function Phone({ number, className }: { number: string; className?: string }) {
   return (
-    <a
+    <A
       href={telHref(number)}
       dir="ltr"
       className={cn(
@@ -254,7 +257,7 @@ export function Phone({ number, className }: { number: string; className?: strin
       )}
     >
       {number}
-    </a>
+    </A>
   );
 }
 

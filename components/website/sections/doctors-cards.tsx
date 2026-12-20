@@ -1,5 +1,6 @@
 "use client";
 
+import { bookLink } from "@/lib/website/links";
 import { Fragment, type CSSProperties } from "react";
 import { t, type SiteDoctor } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
@@ -19,6 +20,7 @@ import {
   PANEL_DEFAULTS,
   PANEL_FIELDS,
   type PanelConfig,
+  RecordName,
 } from "./shared";
 
 interface Config extends SectionConfig, PanelConfig {
@@ -51,13 +53,18 @@ function CardsDoctors({ config: c, data }: SectionProps<Config>) {
       {/* Beside the photo on phones, so four doctors are not four screens. */}
       <div className={cn("flex flex-col sm:mt-5 sm:flex-1", slider && "mt-5 flex-1")}>
         <h3 className="site-heading text-[length:var(--step-2)] text-heading">
-          {t(d.name, locale)}
+          <RecordName record={d} />
         </h3>
         <p className="text-brand-ink">{t(d.title, locale)}</p>
         {c.showExpertise && <p className="mt-2 text-muted-foreground">{t(d.expertise, locale)}</p>}
         <div className={"mt-auto space-y-3 pt-4"}>
           {c.showNextVisit && <NextSlot doctor={d} />}
-          <SiteButton href="#book" look={c.buttonLook} radius={c.radius * 0.7} className="w-full">
+          <SiteButton
+            href={bookLink({ doctor: d.id })}
+            look={c.buttonLook}
+            radius={c.radius * 0.7}
+            className="w-full"
+          >
             {locale === "ar" ? "احجز مع الطبيب" : "Book this doctor"}
           </SiteButton>
         </div>

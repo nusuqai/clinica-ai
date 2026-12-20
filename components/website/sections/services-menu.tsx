@@ -14,6 +14,7 @@ import {
   priceText,
   sectionFields,
   type SectionConfig,
+  RecordName,
 } from "./shared";
 
 interface Config extends SectionConfig {
@@ -35,7 +36,7 @@ function MenuServices({ config: c, data }: SectionProps<Config>) {
         <li key={s.id} className="border-b border-border py-5 last:border-0">
           <div className="flex items-baseline gap-3">
             <h4 className="site-heading text-[length:var(--step-1)] text-heading">
-              {t(s.name, locale)}
+              <RecordName record={s} />
             </h4>
             {c.showPrices && (
               <>

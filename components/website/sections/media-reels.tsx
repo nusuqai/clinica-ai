@@ -13,7 +13,7 @@ import { Deck } from "../deck";
 import { Lightbox } from "../motion";
 import { rise } from "../parts";
 import { VideoPlayer, VideoStill } from "../video";
-import { useSite } from "../site-root";
+import { useSite, A } from "../site-root";
 import { Actions, PlayMark } from "./kit";
 import {
   Photo,
@@ -89,7 +89,7 @@ function Reels({ config: c, data }: SectionProps<Config>) {
       );
     const href = r.link ? resolveHref(r.link, data) : null;
     return href ? (
-      <a
+      <A
         key={i}
         href={href}
         aria-label={`${ar ? "شاهد على إنستجرام" : "Watch on Instagram"}: ${title}`}
@@ -101,7 +101,7 @@ function Reels({ config: c, data }: SectionProps<Config>) {
           aria-hidden
           className="absolute end-3 top-3 size-5 text-[rgb(255_255_255)] drop-shadow"
         />
-      </a>
+      </A>
     ) : null;
   };
 

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { getSiteComponent } from "@/components/website/registry";
-import { SiteRoot } from "@/components/website/site-root";
+import { CurrentRecordProvider, SiteRoot } from "@/components/website/site-root";
 import { SiteSections } from "@/components/website/site-sections";
 import type { PreviewMessage, PreviewState, PreviewTarget } from "@/lib/website/preview";
 
@@ -51,7 +51,7 @@ export function PreviewStage() {
   }, [target]);
 
   if (!state) return null;
-  const { sections, data, theme, locale, path } = state;
+  const { sections, data, theme, locale, path, record = null } = state;
   // A header, footer or floating buttons alone get a page to scroll against.
   const alone =
     sections.length === 1 && getSiteComponent(sections[0].component)?.group === "frame"
@@ -92,7 +92,9 @@ export function PreviewStage() {
     >
       <SiteRoot theme={theme} locale={locale} path={path} className="flex min-h-screen flex-col">
         {alone === "footer" && <PageStandIn part="end" />}
-        <SiteSections sections={sections} data={data} />
+        <CurrentRecordProvider value={record}>
+          <SiteSections sections={sections} data={data} />
+        </CurrentRecordProvider>
         {alone && alone !== "footer" && <PageStandIn part="start" />}
       </SiteRoot>
     </div>

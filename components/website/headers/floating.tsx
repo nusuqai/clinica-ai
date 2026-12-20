@@ -14,7 +14,7 @@ import {
   telHref,
   useBackground,
 } from "../parts";
-import { useSite } from "../site-root";
+import { useSite, A } from "../site-root";
 import { HEADER_DEFAULTS, IconButton, headerFields, type HeaderConfig, isCurrent } from "./shared";
 
 interface Config extends HeaderConfig {
@@ -78,7 +78,7 @@ function FloatingHeader({ config: c, data }: SectionProps<Config>) {
             >
               {c.links.map((link, i) => (
                 <li key={i}>
-                  <a
+                  <A
                     href={link.href}
                     aria-current={isCurrent(link.href, path) ? "page" : undefined}
                     className={cn(
@@ -90,7 +90,7 @@ function FloatingHeader({ config: c, data }: SectionProps<Config>) {
                     style={{ borderRadius: c.radius }}
                   >
                     {t(link.label, locale)}
-                  </a>
+                  </A>
                 </li>
               ))}
             </ul>
@@ -99,13 +99,13 @@ function FloatingHeader({ config: c, data }: SectionProps<Config>) {
             {c.showLocale && <LocaleLink className="px-2 max-lg:hidden" />}
             {c.showAccount && <AccountLink icon className="max-lg:hidden" />}
             {c.showPhone && data.phone && (
-              <a
+              <A
                 href={telHref(data.phone)}
                 aria-label={`${WORDS.call[locale]} ${data.phone}`}
                 className="flex size-11 items-center justify-center rounded-full text-heading transition-colors hover:bg-secondary"
               >
                 <PhoneIcon className="size-5" />
-              </a>
+              </A>
             )}
             {c.showCta && (
               <SiteButton
@@ -140,7 +140,7 @@ function FloatingHeader({ config: c, data }: SectionProps<Config>) {
           <div className="min-h-0 overflow-hidden">
             <nav className="grid grid-cols-2 gap-2 p-3 pt-1">
               {c.links.map((link, i) => (
-                <a
+                <A
                   key={i}
                   href={link.href}
                   onClick={() => setOpen(false)}
@@ -148,7 +148,7 @@ function FloatingHeader({ config: c, data }: SectionProps<Config>) {
                   style={{ borderRadius: innerRadius }}
                 >
                   {t(link.label, locale)}
-                </a>
+                </A>
               ))}
             </nav>
             <div className="flex items-center gap-3 p-3 pt-1">

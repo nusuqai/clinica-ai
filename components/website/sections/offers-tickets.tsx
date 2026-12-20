@@ -8,7 +8,7 @@ import { Slider } from "../carousel";
 import { Deck } from "../deck";
 import { defineDesign, type SectionProps } from "../define";
 import { rise, useBackground } from "../parts";
-import { useSite } from "../site-root";
+import { useSite, A } from "../site-root";
 import {
   SECTION_DEFAULTS,
   Section,
@@ -41,7 +41,7 @@ function TicketsOffers({ config: c, data }: SectionProps<Config>) {
   if (!offers.length) return null;
 
   const card = (o: SiteOffer) => (
-    <a
+    <A
       href="#book"
       {...ticket}
       className="group grid h-full min-h-[148px]"
@@ -64,7 +64,7 @@ function TicketsOffers({ config: c, data }: SectionProps<Config>) {
           <span className="mt-1 font-bold text-brand-ink">{formatEnds(o.endsAt, locale)}</span>
         )}
       </span>
-    </a>
+    </A>
   );
   return (
     <Section id="offers" config={c}>

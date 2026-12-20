@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 import type { ConfigValues, Field } from "@/lib/website/fields";
 import { same } from "@/lib/website/same";
-import type { DataKey, SiteData, SiteSection } from "@/lib/website/types";
+import type { DataKey, RecordKind, SiteData, SiteSection } from "@/lib/website/types";
 
 export interface SectionProps<C> {
   config: C;
@@ -46,6 +46,8 @@ export interface SiteComponent {
   group: ComponentGroup;
   name: string;
   description: string;
+  /** Belongs to the page of one service or one doctor, and nowhere else. */
+  only?: RecordKind;
   /** The first is the component as it opens. */
   variants: Variant[];
   /** Still drawn where a site uses it, but no longer offered. */

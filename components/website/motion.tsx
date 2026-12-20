@@ -36,7 +36,11 @@ const toLatin = (s: string) => s.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥
 export function CountUp({ text, className }: { text: string; className?: string }) {
   const { "data-in-view": seen, ref } = useInView<HTMLSpanElement>();
   const calm = useCalm();
-  const [progress, setProgress] = useState(0);
+  // The page arrives with the real number; counting starts once scripts run.
+  const [progress, setProgress] = useState(1);
+  useEffect(() => {
+    if (!calm) setProgress(0);
+  }, [calm]);
 
   useEffect(() => {
     if (!seen || calm) return;

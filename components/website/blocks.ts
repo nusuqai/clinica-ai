@@ -167,7 +167,7 @@ export const newBlock = (type: string): Block => ({
 /** Whole-page pieces and the custom section itself cannot sit inside a section. */
 const NOT_INSIDE = ["hero", "ticker", "custom"];
 export const canEmbed = (c: SiteComponent) =>
-  !["frame", "flows"].includes(c.group) && !NOT_INSIDE.includes(c.id);
+  !c.only && !["frame", "flows"].includes(c.group) && !NOT_INSIDE.includes(c.id);
 
 /** Options the surrounding section already decides. */
 export const OUTER_KEYS = ["background", "maxWidth", "paddingY"];

@@ -10,7 +10,7 @@ import { Marquee, Slider } from "../carousel";
 import { Deck } from "../deck";
 import { defineDesign, type SectionProps } from "../define";
 import { rise } from "../parts";
-import { useSite } from "../site-root";
+import { useSite, A } from "../site-root";
 import { Actions } from "./kit";
 import {
   PANEL_DEFAULTS,
@@ -74,9 +74,9 @@ function Linked({
   children: ReactNode;
 }) {
   return href ? (
-    <a href={href} className={className}>
+    <A href={href} className={className}>
       {children}
-    </a>
+    </A>
   ) : (
     <div className={className}>{children}</div>
   );
@@ -454,12 +454,12 @@ function Showcase({
                 <div className="space-y-2 pb-5 duration-300 animate-in fade-in">
                   {x.text && <p className="whitespace-pre-line">{x.text}</p>}
                   {x.href && (
-                    <a
+                    <A
                       href={x.href}
                       className="inline-flex min-h-11 items-center font-bold text-brand-ink underline underline-offset-4"
                     >
                       {locale === "ar" ? "اعرف أكثر" : "Learn more"}
-                    </a>
+                    </A>
                   )}
                 </div>
               )}

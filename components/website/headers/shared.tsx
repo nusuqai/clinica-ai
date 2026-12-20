@@ -7,7 +7,7 @@ import type { Field, LinkItem } from "@/lib/website/fields";
 import { t, type Background, type L10n } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
 import { BUTTON_LOOKS, WORDS, useBackground, type ButtonLook } from "../parts";
-import { useSite } from "../site-root";
+import { useSite, A } from "../site-root";
 
 /** Options every header has. */
 export interface HeaderConfig {
@@ -224,9 +224,9 @@ export function MenuLink({ link, className }: { link: LinkItem; className?: stri
   const { locale } = useSite();
   return (
     <DialogPrimitive.Close asChild>
-      <a href={link.href} className={className}>
+      <A href={link.href} className={className}>
         {t(link.label, locale)}
-      </a>
+      </A>
     </DialogPrimitive.Close>
   );
 }

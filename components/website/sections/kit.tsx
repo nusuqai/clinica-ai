@@ -28,7 +28,7 @@ import { CountUp, Lightbox, useCalm } from "../motion";
 import { SiteButton, rise, specialtyIcon, useBackground } from "../parts";
 import { VideoPlayer, VideoStill } from "../video";
 import { videoEmbed } from "@/lib/website/video";
-import { useSite } from "../site-root";
+import { useSite, A } from "../site-root";
 import { Photo, formatNumber, specialtyOf, SIZE_FIELDS, type FieldOf } from "./shared";
 import type { Background } from "@/lib/website/types";
 
@@ -136,9 +136,9 @@ export function RatingLine({ rating, className }: { rating: SiteRating; classNam
   );
   const box = cn("inline-flex items-center gap-3", className);
   return rating.url ? (
-    <a href={rating.url} className={cn(box, "hover:underline hover:underline-offset-4")}>
+    <A href={rating.url} className={cn(box, "hover:underline hover:underline-offset-4")}>
       {content}
-    </a>
+    </A>
   ) : (
     <span className={box}>{content}</span>
   );

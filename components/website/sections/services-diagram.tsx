@@ -17,6 +17,7 @@ import {
   priceText,
   sectionFields,
   type SectionConfig,
+  RecordName,
 } from "./shared";
 
 interface Config extends SectionConfig {
@@ -141,7 +142,7 @@ function DiagramServices({ config: c, data }: SectionProps<Config>) {
               {services.map((s) => (
                 <li key={s.id} className="border-b border-border py-4">
                   <p className="flex items-baseline justify-between gap-4 font-bold text-heading">
-                    {t(s.name, locale)}
+                    <RecordName record={s} />
                     {c.showPrice && (
                       <span className="shrink-0 text-brand-ink">{priceText(s.price, locale)}</span>
                     )}
@@ -153,7 +154,9 @@ function DiagramServices({ config: c, data }: SectionProps<Config>) {
             <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
               {doctor && (
                 <div className="leading-snug">
-                  <p className="font-bold text-heading">{t(doctor.name, locale)}</p>
+                  <p className="font-bold text-heading">
+                    <RecordName record={doctor} />
+                  </p>
                   <NextSlot doctor={doctor} className="text-[length:var(--step-sm)]" />
                 </div>
               )}

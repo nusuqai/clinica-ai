@@ -32,6 +32,8 @@ import { galleryMedia } from "./sections/media-gallery";
 import { reelsMedia } from "./sections/media-reels";
 import { packagesOffers } from "./sections/offers-packages";
 import { ticketsOffers } from "./sections/offers-tickets";
+import { doctorRecord } from "./sections/record-doctor";
+import { serviceRecord } from "./sections/record-service";
 import { casesResults } from "./sections/results-cases";
 import { resultsReviews } from "./sections/reviews-results";
 import { singleReviews } from "./sections/reviews-single";
@@ -147,6 +149,22 @@ export const SITE_COMPONENTS: SiteComponent[] = [
     name: "الأطباء",
     description: "الفريق وأقرب موعد لكل طبيب.",
     designs: [cardsDoctors, directoryDoctors, spotlightDoctors],
+  }),
+  defineComponent({
+    id: "service-details",
+    group: "care",
+    name: "تفاصيل الخدمة",
+    description: "الخدمة التي فُتحت صفحتها: وصفها وسعرها والتحضير لها.",
+    only: "service",
+    designs: [serviceRecord],
+  }),
+  defineComponent({
+    id: "doctor-details",
+    group: "care",
+    name: "صفحة الطبيب",
+    description: "الطبيب الذي فُتحت صفحته: نبذته وخبرته وأقرب موعد.",
+    only: "doctor",
+    designs: [doctorRecord],
   }),
   defineComponent({
     id: "packages",

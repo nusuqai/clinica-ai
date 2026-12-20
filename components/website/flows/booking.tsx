@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import { t, type L10n, type SiteDoctor, type SiteService } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
 import { defineDesign, type SectionProps } from "../define";
-import { useSite } from "../site-root";
+import { useSite, A } from "../site-root";
 import {
   DoctorPhoto,
   SECTION_DEFAULTS,
@@ -251,13 +251,13 @@ function BookingFlow({ config: c, data }: SectionProps<Config>) {
         )}
         <p>
           {ar ? "تحتاج حسابًا لتأكيد الحجز. " : "You need an account to confirm. "}
-          <a href="/login" className="font-bold text-brand-ink underline underline-offset-4">
+          <A href="/login" className="font-bold text-brand-ink underline underline-offset-4">
             {ar ? "سجل دخولك" : "Sign in"}
-          </a>{" "}
+          </A>{" "}
           {ar ? "أو" : "or"}{" "}
-          <a href="/register" className="font-bold text-brand-ink underline underline-offset-4">
+          <A href="/register" className="font-bold text-brand-ink underline underline-offset-4">
             {ar ? "أنشئ حسابًا" : "create one"}
-          </a>
+          </A>
           .
         </p>
       </div>

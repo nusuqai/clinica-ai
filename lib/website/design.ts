@@ -21,6 +21,10 @@ interface ManifestDesign {
   uses?: DataKey[];
   fields: Field[];
   defaults: ConfigValues;
+  /** The #anchor it answers to on a page. */
+  anchor: string | null;
+  /** Has a section heading that can be the title of the page. */
+  heads: boolean;
 }
 interface ManifestComponent {
   id: string;

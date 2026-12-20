@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PREVIEW_PATH, type PreviewMessage, type PreviewTarget } from "@/lib/website/preview";
-import type { SiteData, SiteSection } from "@/lib/website/types";
+import type { CurrentRecord, SiteData, SiteSection } from "@/lib/website/types";
 import { useStudio, type Device } from "./studio-provider";
 
 const WIDTHS: Record<Device, number> = { desktop: 1440, tablet: 820, phone: 390 };
@@ -18,6 +18,7 @@ export function PreviewFrame({
   data,
   title,
   path,
+  record,
   show,
   onLink,
   onSelect,
@@ -26,6 +27,7 @@ export function PreviewFrame({
   data: SiteData;
   title: string;
   path?: string;
+  record?: CurrentRecord | null;
   /** A new object scrolls the preview to its target. */
   show?: PreviewTarget | null;
   onLink?: (href: string) => void;
@@ -70,10 +72,10 @@ export function PreviewFrame({
   const send = useCallback(() => {
     const message: PreviewMessage = {
       type: "site-preview:render",
-      state: { sections, data, theme, locale, path },
+      state: { sections, data, theme, locale, path, record },
     };
     frame.current?.contentWindow?.postMessage(message, window.location.origin);
-  }, [sections, data, theme, locale, path]);
+  }, [sections, data, theme, locale, path, record]);
 
   // Either side may load first. Sending here covers a frame that is already up
   // (it answers "ready"); its own "ready" on load covers one that comes later.

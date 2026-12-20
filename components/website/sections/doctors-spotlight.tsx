@@ -1,5 +1,6 @@
 "use client";
 
+import { bookLink } from "@/lib/website/links";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { t } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
@@ -66,7 +67,7 @@ function SpotlightDoctors({ config: c, data }: SectionProps<Config>) {
                 <NextSlot doctor={d} />
                 <p className="text-muted-foreground">{branchNames(data, d.branchIds, locale)}</p>
               </div>
-              <SiteButton href="#book" radius={c.radius * 0.7} size="lg">
+              <SiteButton href={bookLink({ doctor: d.id })} radius={c.radius * 0.7} size="lg">
                 {locale === "ar" ? "احجز مع الطبيب" : "Book this doctor"}
               </SiteButton>
             </div>

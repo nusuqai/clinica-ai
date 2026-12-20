@@ -7,7 +7,7 @@ import { t, type L10n } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
 import { defineDesign, type SectionProps } from "../define";
 import { SiteButton, rise, waHref } from "../parts";
-import { useSite } from "../site-root";
+import { useCurrentRecord, useSite } from "../site-root";
 import {
   SECTION_DEFAULTS,
   Section,
@@ -34,11 +34,14 @@ function FaqHelp({ config: c, data }: SectionProps<Config>) {
       .map((s) => ({ id: s.id as string | null, name: s.name })),
   ].filter((topic) => data.faqs.some((f) => f.serviceId === topic.id));
   const byTopic = c.source === "topics" && topics.length > 1;
+  const record = useCurrentRecord();
   const topic = byTopic
     ? (topics.find((x) => x.id === picked) ?? topics[0]).id
     : c.source === "service"
       ? c.serviceId
-      : null;
+      : record?.kind === "service"
+        ? record.service.id
+        : null;
   const items = data.faqs.filter((f) => f.serviceId === topic);
   if (!items.length) return null;
   const ask = t(c.askLabel, locale);
@@ -103,7 +106,11 @@ function FaqHelp({ config: c, data }: SectionProps<Config>) {
                     </AccordionPrimitive.Trigger>
                   </h3>
                 </AccordionPrimitive.Header>
-                <AccordionPrimitive.Content className="overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
+                {/* Always in the page, so search engines read every answer. */}
+                <AccordionPrimitive.Content
+                  forceMount
+                  className="overflow-hidden data-[state=closed]:hidden data-[state=open]:animate-accordion-down"
+                >
                   <p className="max-w-2xl whitespace-pre-line pb-6 text-[length:var(--step-1)]">
                     {t(item.answer, locale)}
                   </p>

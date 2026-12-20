@@ -2,16 +2,20 @@
 
 import {
   createContext,
+  forwardRef,
   useContext,
   useId,
   useState,
+  type AnchorHTMLAttributes,
   type ComponentType,
   type CSSProperties,
   type ReactNode,
 } from "react";
 import { paletteCss } from "@/lib/website/colors";
+import { ANCHOR_PAGE } from "@/lib/website/links";
 import { typeVars } from "@/lib/website/typography";
 import type {
+  CurrentRecord,
   Locale,
   MotionLevel,
   Palette,
@@ -22,12 +26,26 @@ import type {
 import "./fonts/fonts.css";
 import "./site.css";
 
+/** What a published page knows beyond its design. */
+export interface LiveInfo {
+  /** Addresses this website has a page for. */
+  pages: string[];
+  /** Sections a link can reach without leaving the open page. */
+  anchors: string[];
+  /** Description of each picture, by its address. */
+  alts: Record<string, string>;
+  /** The patient who is signed in. */
+  user: { name: string } | null;
+}
+
 interface SiteContextValue {
   locale: Locale;
   palette: Palette;
   motion: MotionLevel;
   /** Address of the open page, for marking it in menus. */
   path: string;
+  /** null in the studio, where links are followed by the editor instead. */
+  live: LiveInfo | null;
   /** Menus and dialogs open in here, so they keep the site's colours and fonts. */
   portal: HTMLElement | null;
 }
@@ -39,6 +57,37 @@ export function useSite(): SiteContextValue {
   if (!ctx) throw new Error("Website components must be rendered inside <SiteRoot>");
   return ctx;
 }
+
+/**
+ * Where a link really goes. "#doctors" scrolls when the open page has doctors;
+ * anywhere else it opens the page that shows them.
+ */
+function followable(href: string, path: string, { pages, anchors }: LiveInfo): string {
+  if (!href.startsWith("#")) return href;
+  const anchor = href.slice(1);
+  if (!anchor) return path === "/" ? "#" : "/";
+  if (anchors.includes(anchor)) return href;
+  const page = ANCHOR_PAGE[href];
+  return page && page !== path && pages.includes(page) ? page : `/${href}`;
+}
+
+/** Every link of a website. */
+export const A = forwardRef<HTMLAnchorElement, AnchorHTMLAttributes<HTMLAnchorElement>>(function A(
+  { href, children, ...rest },
+  ref
+) {
+  const { live, path } = useSite();
+  return (
+    <a ref={ref} href={href && live ? followable(href, path, live) : href} {...rest}>
+      {children}
+    </a>
+  );
+});
+
+const RecordContext = createContext<CurrentRecord | null>(null);
+/** The service or doctor a details page is about. */
+export const CurrentRecordProvider = RecordContext.Provider;
+export const useCurrentRecord = () => useContext(RecordContext);
 
 const DataContext = createContext<SiteData | null>(null);
 
@@ -61,21 +110,25 @@ export function SiteRoot({
   theme,
   locale,
   path = "/",
+  live = null,
   children,
   className = "",
 }: {
   theme: SiteTheme;
   locale: Locale;
   path?: string;
+  live?: LiveInfo | null;
   children: ReactNode;
   className?: string;
 }) {
-  const scope = useId();
+  const id = useId();
+  // A live page holds one site. The studio may draw several side by side.
+  const scope = live ? "live" : id;
   const [portal, setPortal] = useState<HTMLElement | null>(null);
 
   return (
     <SiteContext.Provider
-      value={{ locale, palette: theme.palette, motion: theme.motion, path, portal }}
+      value={{ locale, palette: theme.palette, motion: theme.motion, path, live, portal }}
     >
       <style
         dangerouslySetInnerHTML={{ __html: paletteCss(`[data-site="${scope}"]`, theme.palette) }}

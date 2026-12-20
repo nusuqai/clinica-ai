@@ -4,7 +4,15 @@ import { Copy, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { SeoFields } from "./seo-fields";
 import {
   cleanPath,
   isInMenu,
@@ -39,9 +47,11 @@ export function PageSettings({
       <div>
         <h2 className="font-heading text-base font-bold text-foreground">{page.title.ar}</h2>
         <p className="mt-1 font-sans text-[13px] leading-relaxed text-muted-foreground">
-          {page.required
-            ? "صفحة أساسية في كل موقع لأن النظام يعتمد عليها. صمّمها كما تريد؛ عنوانها ثابت ولا تُحذف."
-            : "صفحة خاصة بهذا الموقع."}
+          {page.record
+            ? `تصميم واحد لكل ${page.record === "service" ? "الخدمات" : "الأطباء"}. المعاينة تعرض أول ${page.record === "service" ? "خدمة" : "طبيب"}، وعنوان كل صفحة يُكتب من «المحتوى».`
+            : page.required
+              ? "صفحة أساسية في كل موقع لأن النظام يعتمد عليها. صمّمها كما تريد؛ عنوانها ثابت ولا تُحذف."
+              : "صفحة خاصة بهذا الموقع."}
         </p>
       </div>
       {(["ar", "en"] as const).map((locale) => (
@@ -86,16 +96,47 @@ export function PageSettings({
           </p>
         )}
       </div>
-      <div className="flex min-h-9 items-center justify-between gap-3">
-        <label htmlFor="page-menu" className="font-sans text-sm font-medium text-foreground">
-          تظهر في قائمة الموقع
-        </label>
-        <Switch
-          id="page-menu"
-          checked={isInMenu(site, page)}
-          onCheckedChange={(on) => onChange((s) => setInMenu(s, page, on))}
-        />
-      </div>
+      {!page.record && (
+        <div className="flex min-h-9 items-center justify-between gap-3">
+          <label htmlFor="page-menu" className="font-sans text-sm font-medium text-foreground">
+            تظهر في قائمة الموقع
+          </label>
+          <Switch
+            id="page-menu"
+            checked={isInMenu(site, page)}
+            onCheckedChange={(on) => onChange((s) => setInMenu(s, page, on))}
+          />
+        </div>
+      )}
+      <SeoFields
+        page={page}
+        onChange={(seo) => onChange((s) => updatePage(s, page.id, (p) => ({ ...p, seo })))}
+      />
+      {page.path === "/book" && (
+        <div className="space-y-1.5">
+          <p id="booking-mode" className="font-sans text-sm font-medium text-foreground">
+            أزرار الحجز في الموقع
+          </p>
+          <Select
+            dir="rtl"
+            value={site.booking}
+            onValueChange={(booking) =>
+              onChange((s) => ({ ...s, booking: booking as Site["booking"] }))
+            }
+          >
+            <SelectTrigger aria-labelledby="booking-mode">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="page">تفتح صفحة الحجز</SelectItem>
+              <SelectItem value="popup">تفتح الحجز في نافذة فوق الصفحة</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="font-sans text-xs leading-relaxed text-muted-foreground">
+            صفحة الحجز تبقى موجودة في الحالتين، لمن يصل إليها من رابط مباشر.
+          </p>
+        </div>
+      )}
       <div className="flex min-h-9 items-center justify-between gap-3">
         <label htmlFor="page-frame" className="font-sans text-sm font-medium text-foreground">
           الهيدر والفوتر والأزرار العائمة
@@ -108,18 +149,20 @@ export function PageSettings({
           }
         />
       </div>
-      <div className="flex gap-2 border-t border-border pt-4">
-        <Button variant="outline" className="flex-1" onClick={onDuplicate}>
-          <Copy />
-          نسخ الصفحة
-        </Button>
-        {!page.required && (
-          <Button variant="ghost-destructive" className="flex-1" onClick={onDelete}>
-            <Trash2 />
-            حذف
+      {!page.record && (
+        <div className="flex gap-2 border-t border-border pt-4">
+          <Button variant="outline" className="flex-1" onClick={onDuplicate}>
+            <Copy />
+            نسخ الصفحة
           </Button>
-        )}
-      </div>
+          {!page.required && (
+            <Button variant="ghost-destructive" className="flex-1" onClick={onDelete}>
+              <Trash2 />
+              حذف
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

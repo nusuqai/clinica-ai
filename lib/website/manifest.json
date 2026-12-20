@@ -1287,6 +1287,66 @@
    ]
   },
   {
+   "id": "service-details",
+   "group": "care",
+   "name": "تفاصيل الخدمة",
+   "description": "الخدمة التي فُتحت صفحتها: وصفها وسعرها والتحضير لها.",
+   "variants": [
+    {
+     "id": "split",
+     "name": "صورة بجوار التفاصيل",
+     "design": "record-service",
+     "config": {}
+    },
+    {
+     "id": "banner",
+     "name": "صورة عريضة وبطاقة فوقها",
+     "design": "record-service",
+     "config": {
+      "layout": "banner"
+     }
+    },
+    {
+     "id": "sheet",
+     "name": "نص وبطاقة سعر جانبية",
+     "design": "record-service",
+     "config": {
+      "layout": "sheet"
+     }
+    }
+   ]
+  },
+  {
+   "id": "doctor-details",
+   "group": "care",
+   "name": "صفحة الطبيب",
+   "description": "الطبيب الذي فُتحت صفحته: نبذته وخبرته وأقرب موعد.",
+   "variants": [
+    {
+     "id": "portrait",
+     "name": "صورة كبيرة بجوار الكلام",
+     "design": "record-doctor",
+     "config": {}
+    },
+    {
+     "id": "band",
+     "name": "شريط ملون بصورة",
+     "design": "record-doctor",
+     "config": {
+      "layout": "band"
+     }
+    },
+    {
+     "id": "card",
+     "name": "صورة دائرية في المنتصف",
+     "design": "record-doctor",
+     "config": {
+      "layout": "card"
+     }
+    }
+   ]
+  },
+  {
    "id": "packages",
    "group": "care",
    "name": "الباقات",
@@ -2666,7 +2726,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": null,
+   "heads": false
   },
   "header-floating": {
    "id": "header-floating",
@@ -2980,7 +3042,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": null,
+   "heads": false
   },
   "header-sign": {
    "id": "header-sign",
@@ -3263,7 +3327,9 @@
      "max": 40,
      "unit": "px"
     }
-   ]
+   ],
+   "anchor": null,
+   "heads": false
   },
   "header-full-menu": {
    "id": "header-full-menu",
@@ -3544,7 +3610,9 @@
      "label": "خلفية القائمة",
      "group": "style"
     }
-   ]
+   ],
+   "anchor": null,
+   "heads": false
   },
   "header-directory": {
    "id": "header-directory",
@@ -3848,7 +3916,9 @@
       }
      ]
     }
-   ]
+   ],
+   "anchor": null,
+   "heads": false
   },
   "footer-branches": {
    "id": "footer-branches",
@@ -4019,7 +4089,9 @@
       }
      ]
     }
-   ]
+   ],
+   "anchor": null,
+   "heads": false
   },
   "footer-sitemap": {
    "id": "footer-sitemap",
@@ -4204,7 +4276,9 @@
       }
      ]
     }
-   ]
+   ],
+   "anchor": null,
+   "heads": false
   },
   "footer-invitation": {
    "id": "footer-invitation",
@@ -4457,7 +4531,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": null,
+   "heads": false
   },
   "footer-map": {
    "id": "footer-map",
@@ -4626,7 +4702,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": null,
+   "heads": false
   },
   "floating-buttons": {
    "id": "floating-buttons",
@@ -4954,7 +5032,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": null,
+   "heads": false
   },
   "chat-bubble": {
    "id": "chat-bubble",
@@ -5156,7 +5236,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": null,
+   "heads": false
   },
   "hero-stage": {
    "id": "hero-stage",
@@ -5592,7 +5674,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": null,
+   "heads": false
   },
   "hero-case": {
    "id": "hero-case",
@@ -5927,7 +6011,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": null,
+   "heads": false
   },
   "hero-video": {
    "id": "hero-video",
@@ -6298,7 +6384,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": null,
+   "heads": false
   },
   "hero-finder": {
    "id": "hero-finder",
@@ -6459,7 +6547,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": null,
+   "heads": false
   },
   "hero-photo": {
    "id": "hero-photo",
@@ -6644,7 +6734,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": null,
+   "heads": false
   },
   "hero-split": {
    "id": "hero-split",
@@ -6839,7 +6931,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": null,
+   "heads": false
   },
   "hero-doctor": {
    "id": "hero-doctor",
@@ -6991,7 +7085,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": null,
+   "heads": false
   },
   "about-profile": {
    "id": "about-profile",
@@ -7333,7 +7429,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": "about",
+   "heads": false
   },
   "trust-letter": {
    "id": "trust-letter",
@@ -7482,7 +7580,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": "about",
+   "heads": false
   },
   "steps-flow": {
    "id": "steps-flow",
@@ -7708,7 +7808,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": "steps",
+   "heads": true
   },
   "trust-steps": {
    "id": "trust-steps",
@@ -7892,7 +7994,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": null,
+   "heads": true
   },
   "stats-numbers": {
    "id": "stats-numbers",
@@ -8128,7 +8232,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": "stats",
+   "heads": true
   },
   "trust-facts": {
    "id": "trust-facts",
@@ -8266,7 +8372,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": null,
+   "heads": true
   },
   "media-gallery": {
    "id": "media-gallery",
@@ -8612,7 +8720,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": "gallery",
+   "heads": true
   },
   "media-reels": {
    "id": "media-reels",
@@ -8832,7 +8942,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": "reels",
+   "heads": true
   },
   "services-showcase": {
    "id": "services-showcase",
@@ -9087,7 +9199,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": "services",
+   "heads": true
   },
   "services-panels": {
    "id": "services-panels",
@@ -9285,7 +9399,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": "services",
+   "heads": true
   },
   "services-tiles": {
    "id": "services-tiles",
@@ -9439,7 +9555,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": "services",
+   "heads": true
   },
   "services-menu": {
    "id": "services-menu",
@@ -9582,7 +9700,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": "services",
+   "heads": true
   },
   "services-diagram": {
    "id": "services-diagram",
@@ -9981,7 +10101,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": "services",
+   "heads": true
   },
   "services-concerns": {
    "id": "services-concerns",
@@ -10113,7 +10235,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": "services",
+   "heads": true
   },
   "doctors-cards": {
    "id": "doctors-cards",
@@ -10327,7 +10451,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": "doctors",
+   "heads": true
   },
   "doctors-directory": {
    "id": "doctors-directory",
@@ -10452,7 +10578,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": "doctors",
+   "heads": true
   },
   "doctors-spotlight": {
    "id": "doctors-spotlight",
@@ -10586,7 +10714,289 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": "doctors",
+   "heads": true
+  },
+  "record-service": {
+   "id": "record-service",
+   "name": "تفاصيل الخدمة",
+   "description": "الاسم والوصف والسعر والمدة والتحضير للخدمة المفتوحة. توضع في صفحة «تفاصيل الخدمة» فقط.",
+   "uses": [
+    "services",
+    "specialties"
+   ],
+   "defaults": {
+    "buttonLabel": {
+     "ar": "احجز موعدك",
+     "en": "Book a visit"
+    },
+    "whatsappLabel": {
+     "ar": "اسأل على واتساب",
+     "en": "Ask on WhatsApp"
+    },
+    "background": {
+     "type": "tone",
+     "tone": "page"
+    },
+    "accentColor": null,
+    "maxWidth": 1240,
+    "paddingY": 56,
+    "radius": 20,
+    "layout": "split",
+    "showPrice": true,
+    "showDuration": true,
+    "preparationHeading": {
+     "ar": "قبل الموعد",
+     "en": "Before your visit"
+    }
+   },
+   "fields": [
+    {
+     "type": "select",
+     "key": "layout",
+     "shape": true,
+     "label": "الشكل",
+     "group": "layout",
+     "options": [
+      {
+       "value": "split",
+       "label": "صورة بجوار التفاصيل"
+      },
+      {
+       "value": "banner",
+       "label": "صورة عريضة"
+      },
+      {
+       "value": "sheet",
+       "label": "بطاقة جانبية"
+      }
+     ]
+    },
+    {
+     "type": "boolean",
+     "key": "showPrice",
+     "label": "السعر",
+     "group": "content"
+    },
+    {
+     "type": "boolean",
+     "key": "showDuration",
+     "label": "مدة الجلسة",
+     "group": "content"
+    },
+    {
+     "type": "text",
+     "key": "preparationHeading",
+     "label": "عنوان التحضير للموعد",
+     "description": "اتركه فارغًا لإخفاء التحضير.",
+     "group": "content"
+    },
+    {
+     "type": "text",
+     "key": "buttonLabel",
+     "label": "نص زر الحجز",
+     "group": "content"
+    },
+    {
+     "type": "text",
+     "key": "whatsappLabel",
+     "label": "نص زر واتساب",
+     "description": "اتركه فارغًا لإخفائه.",
+     "group": "content"
+    },
+    {
+     "type": "background",
+     "key": "background",
+     "label": "الخلفية",
+     "group": "style"
+    },
+    {
+     "type": "color",
+     "key": "accentColor",
+     "label": "لون هذا القسم",
+     "description": "يغيّر الأزرار والعلامات داخل القسم فقط.",
+     "group": "style"
+    },
+    {
+     "type": "number",
+     "key": "maxWidth",
+     "label": "أقصى عرض للمحتوى",
+     "group": "layout",
+     "min": 720,
+     "max": 1600,
+     "step": 10,
+     "unit": "px",
+     "advanced": true
+    },
+    {
+     "type": "number",
+     "key": "paddingY",
+     "label": "المسافة أعلى وأسفل",
+     "description": "تقل تلقائيًا على الهاتف.",
+     "group": "layout",
+     "min": 0,
+     "max": 200,
+     "step": 4,
+     "unit": "px",
+     "advanced": true
+    },
+    {
+     "type": "number",
+     "key": "radius",
+     "label": "استدارة الحواف",
+     "group": "style",
+     "min": 0,
+     "max": 48,
+     "unit": "px",
+     "advanced": true
+    }
+   ],
+   "anchor": "service",
+   "heads": false
+  },
+  "record-doctor": {
+   "id": "record-doctor",
+   "name": "صفحة الطبيب",
+   "description": "الصورة والنبذة والخبرة وأقرب موعد للطبيب المفتوحة صفحته. توضع في صفحة «تفاصيل الطبيب» فقط.",
+   "uses": [
+    "doctors",
+    "specialties",
+    "branches"
+   ],
+   "defaults": {
+    "buttonLabel": {
+     "ar": "احجز مع الطبيب",
+     "en": "Book this doctor"
+    },
+    "whatsappLabel": {
+     "ar": "اسأل على واتساب",
+     "en": "Ask on WhatsApp"
+    },
+    "background": {
+     "type": "tone",
+     "tone": "page"
+    },
+    "accentColor": null,
+    "maxWidth": 1240,
+    "paddingY": 56,
+    "radius": 20,
+    "layout": "portrait",
+    "bandBackground": {
+     "type": "tone",
+     "tone": "gradient-brand"
+    },
+    "showYears": true,
+    "showBranches": true
+   },
+   "fields": [
+    {
+     "type": "select",
+     "key": "layout",
+     "shape": true,
+     "label": "الشكل",
+     "group": "layout",
+     "options": [
+      {
+       "value": "portrait",
+       "label": "صورة كبيرة"
+      },
+      {
+       "value": "band",
+       "label": "شريط ملون"
+      },
+      {
+       "value": "card",
+       "label": "صورة دائرية"
+      }
+     ]
+    },
+    {
+     "type": "background",
+     "key": "bandBackground",
+     "label": "لون الشريط",
+     "group": "style",
+     "when": {
+      "key": "layout",
+      "in": [
+       "band"
+      ]
+     }
+    },
+    {
+     "type": "boolean",
+     "key": "showYears",
+     "label": "سنوات الخبرة",
+     "group": "content"
+    },
+    {
+     "type": "boolean",
+     "key": "showBranches",
+     "label": "الفروع",
+     "group": "content"
+    },
+    {
+     "type": "text",
+     "key": "buttonLabel",
+     "label": "نص زر الحجز",
+     "group": "content"
+    },
+    {
+     "type": "text",
+     "key": "whatsappLabel",
+     "label": "نص زر واتساب",
+     "description": "اتركه فارغًا لإخفائه.",
+     "group": "content"
+    },
+    {
+     "type": "background",
+     "key": "background",
+     "label": "الخلفية",
+     "group": "style"
+    },
+    {
+     "type": "color",
+     "key": "accentColor",
+     "label": "لون هذا القسم",
+     "description": "يغيّر الأزرار والعلامات داخل القسم فقط.",
+     "group": "style"
+    },
+    {
+     "type": "number",
+     "key": "maxWidth",
+     "label": "أقصى عرض للمحتوى",
+     "group": "layout",
+     "min": 720,
+     "max": 1600,
+     "step": 10,
+     "unit": "px",
+     "advanced": true
+    },
+    {
+     "type": "number",
+     "key": "paddingY",
+     "label": "المسافة أعلى وأسفل",
+     "description": "تقل تلقائيًا على الهاتف.",
+     "group": "layout",
+     "min": 0,
+     "max": 200,
+     "step": 4,
+     "unit": "px",
+     "advanced": true
+    },
+    {
+     "type": "number",
+     "key": "radius",
+     "label": "استدارة الحواف",
+     "group": "style",
+     "min": 0,
+     "max": 48,
+     "unit": "px",
+     "advanced": true
+    }
+   ],
+   "anchor": "doctor",
+   "heads": false
   },
   "offers-packages": {
    "id": "offers-packages",
@@ -10772,7 +11182,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": "packages",
+   "heads": true
   },
   "offers-tickets": {
    "id": "offers-tickets",
@@ -10925,7 +11337,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": "offers",
+   "heads": true
   },
   "results-cases": {
    "id": "results-cases",
@@ -11142,7 +11556,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": "results",
+   "heads": true
   },
   "reviews-results": {
    "id": "reviews-results",
@@ -11281,7 +11697,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": "results",
+   "heads": true
   },
   "reviews-slider": {
    "id": "reviews-slider",
@@ -11496,7 +11914,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": "reviews",
+   "heads": true
   },
   "reviews-single": {
    "id": "reviews-single",
@@ -11613,7 +12033,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": "reviews",
+   "heads": false
   },
   "reviews-wall": {
    "id": "reviews-wall",
@@ -11756,7 +12178,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": "reviews",
+   "heads": true
   },
   "data-list": {
    "id": "data-list",
@@ -12201,7 +12625,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": "data",
+   "heads": true
   },
   "trust-ticker": {
    "id": "trust-ticker",
@@ -12296,7 +12722,9 @@
      "label": "الخلفية",
      "group": "style"
     }
-   ]
+   ],
+   "anchor": null,
+   "heads": false
   },
   "help-faq": {
    "id": "help-faq",
@@ -12471,7 +12899,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": "faq",
+   "heads": true
   },
   "assess-quiz": {
    "id": "assess-quiz",
@@ -12750,7 +13180,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": "quiz",
+   "heads": true
   },
   "contact-branches": {
    "id": "contact-branches",
@@ -12898,7 +13330,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": "branches",
+   "heads": true
   },
   "help-cta": {
    "id": "help-cta",
@@ -13048,7 +13482,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": null,
+   "heads": false
   },
   "booking-flow": {
    "id": "booking-flow",
@@ -13237,7 +13673,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": "book",
+   "heads": true
   },
   "account-screens": {
    "id": "account-screens",
@@ -13417,7 +13855,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": null,
+   "heads": false
   },
   "custom-section": {
    "id": "custom-section",
@@ -13623,7 +14063,9 @@
      "unit": "px",
      "advanced": true
     }
-   ]
+   ],
+   "anchor": null,
+   "heads": false
   }
  }
 }

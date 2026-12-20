@@ -6,7 +6,7 @@ import { t, type L10n } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
 import { defineDesign, type SectionProps } from "../define";
 import { rise, useBackground } from "../parts";
-import { useSite, useSiteData } from "../site-root";
+import { useSite, useSiteData, A } from "../site-root";
 import { resolveHref } from "@/lib/website/links";
 import {
   BackdropVideo,
@@ -248,7 +248,7 @@ function Seal({
   const label = t(c.sealLabel, locale);
   if (!label || !href) return null;
   return (
-    <a
+    <A
       href={href}
       className={cn(
         "absolute flex flex-col items-center justify-center gap-1 rounded-full bg-primary p-3 text-center font-bold leading-tight text-primary-foreground shadow-lg transition-transform [transition-duration:var(--motion-fast)] hover:scale-105",
@@ -258,7 +258,7 @@ function Seal({
     >
       {label}
       <Forward className="size-5" />
-    </a>
+    </A>
   );
 }
 

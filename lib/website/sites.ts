@@ -35,6 +35,47 @@ export const REQUIRED_PAGES: {
     sections: (sample) => [{ ...sample?.booking, component: "booking" }],
   },
   {
+    path: "/services/*",
+    title: { ar: "تفاصيل الخدمة", en: "Service" },
+    record: "service",
+    sections: () => [
+      { component: "service-details" },
+      {
+        component: "doctors",
+        variant: "slider",
+        config: {
+          heading: { ar: "من يقدم هذه الخدمة", en: "Who provides it" },
+          intro: { ar: "", en: "" },
+          background: { type: "tone", tone: "surface" },
+        },
+      },
+      { component: "results" },
+      { component: "faq", variant: "side" },
+      { component: "cta", variant: "panel" },
+    ],
+  },
+  {
+    path: "/doctors/*",
+    title: { ar: "تفاصيل الطبيب", en: "Doctor" },
+    record: "doctor",
+    sections: () => [
+      { component: "doctor-details" },
+      {
+        component: "services",
+        variant: "cards",
+        config: {
+          heading: { ar: "ما يقدمه الطبيب", en: "What this doctor provides" },
+          intro: { ar: "", en: "" },
+          tabs: false,
+          background: { type: "tone", tone: "surface" },
+        },
+      },
+      { component: "results" },
+      { component: "reviews", variant: "cards" },
+      { component: "cta", variant: "panel" },
+    ],
+  },
+  {
     path: "/login",
     title: { ar: "تسجيل الدخول", en: "Sign in" },
     bare: true,

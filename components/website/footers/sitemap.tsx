@@ -16,7 +16,7 @@ import {
   useInView,
   waHref,
 } from "../parts";
-import { useSite } from "../site-root";
+import { useSite, A } from "../site-root";
 import {
   Copyright,
   FOOTER_DEFAULTS,
@@ -98,18 +98,18 @@ function SitemapFooter({ config: c, data }: SectionProps<Config>) {
                   />
                 )}
                 {data.whatsapp && (
-                  <a
+                  <A
                     href={waHref(data.whatsapp)}
                     className="flex min-h-9 w-fit items-center gap-2 hover:text-brand-ink"
                   >
                     <WhatsappIcon className="size-5" />
                     {WORDS.whatsapp[locale]}
-                  </a>
+                  </A>
                 )}
                 {data.email && (
-                  <a href={`mailto:${data.email}`} className="block w-fit hover:text-brand-ink">
+                  <A href={`mailto:${data.email}`} className="block w-fit hover:text-brand-ink">
                     {data.email}
-                  </a>
+                  </A>
                 )}
               </div>
               {c.showHours && main && (

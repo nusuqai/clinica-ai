@@ -14,7 +14,7 @@ import {
   useBackground,
   useInView,
 } from "../parts";
-import { useSite } from "../site-root";
+import { useSite, A } from "../site-root";
 import {
   Copyright,
   FOOTER_DEFAULTS,
@@ -77,13 +77,13 @@ function BranchesFooter({ config: c, data }: SectionProps<Config>) {
                     {c.showHours && (
                       <Hours branch={b} className="mt-4 text-[length:var(--step-sm)]" />
                     )}
-                    <a
+                    <A
                       href={b.mapsUrl}
                       className="mt-auto inline-flex min-h-11 w-fit items-center gap-2 pt-4 font-bold text-brand-ink underline-offset-4 hover:underline"
                     >
                       <MapPin className="size-5" />
                       {WORDS.directions[locale]}
-                    </a>
+                    </A>
                   </li>
                 ))}
               </ul>

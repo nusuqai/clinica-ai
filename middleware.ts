@@ -10,18 +10,22 @@ import { TENANT_HEADER, tenantFromHost } from "@/lib/clinic-url";
 // Public routes on the ROOT domain: marketing and the platform-admin sign-in.
 const PUBLIC_ROOT_ROUTES = ["/", "/login", "/forgot-password", "/reset-password", "/set-password"];
 
-// A clinic's public surface, as seen on its own subdomain: the landing page and
-// its own login/register. Everything deeper (/admin, /doctor, /dashboard…)
-// stays authenticated.
-const PUBLIC_TENANT_ROUTES = [
-  "/",
-  "/login",
-  "/register",
-  "/verify-otp",
-  "/forgot-password",
-  "/reset-password",
-  "/set-password",
+// On a clinic's own address everything is public except these. Its website can
+// have any page, so the list names what needs a session rather than what does not.
+const PROTECTED_TENANT_PREFIXES = [
+  "/admin",
+  "/doctor",
+  "/profile",
+  "/appointments",
+  "/platform",
+  "/api",
 ];
+
+const isUnder = (prefixes: string[], pathname: string) =>
+  prefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+
+// Read by search engines on every host.
+const CRAWLER_FILES = ["/robots.txt", "/sitemap.xml"];
 
 // Routes that only exist inside a clinic. On the root domain they are not a
 // 404 to be discovered — the visitor is simply sent to the marketing page.
@@ -99,10 +103,7 @@ export async function middleware(request: NextRequest) {
   const isHostAgnostic = HOST_AGNOSTIC_PREFIXES.some((p) => pathname.startsWith(p));
 
   if (!isHostAgnostic) {
-    const isTenantOnly = TENANT_ONLY_PREFIXES.some(
-      (p) => pathname === p || pathname.startsWith(`${p}/`)
-    );
-    if (!tenant && isTenantOnly) {
+    if (!tenant && isUnder(TENANT_ONLY_PREFIXES, pathname)) {
       const url = request.nextUrl.clone();
       url.pathname = "/";
       url.search = "";
@@ -143,7 +144,10 @@ export async function middleware(request: NextRequest) {
     // Emailed auth links (verify token → set session → redirect). These must run
     // BEFORE any session exists, so they can't be gated on `user`.
     pathname.startsWith("/auth/") ||
-    (tenant ? PUBLIC_TENANT_ROUTES.includes(pathname) : PUBLIC_ROOT_ROUTES.includes(pathname));
+    CRAWLER_FILES.includes(pathname) ||
+    (tenant
+      ? !isUnder(PROTECTED_TENANT_PREFIXES, pathname)
+      : PUBLIC_ROOT_ROUTES.includes(pathname));
   const isPublicApi = PUBLIC_API_ROUTES.some((r) => pathname.startsWith(r));
 
   if (!user && !isPublic && !isPublicApi) {

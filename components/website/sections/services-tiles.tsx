@@ -4,7 +4,7 @@ import { t, type Background } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
 import { defineDesign, type SectionProps } from "../define";
 import { rise, specialtyIcon, useBackground } from "../parts";
-import { useSite } from "../site-root";
+import { useSite, A } from "../site-root";
 import {
   Photo,
   SECTION_DEFAULTS,
@@ -50,7 +50,7 @@ function TilesServices({ config: c, data }: SectionProps<Config>) {
               )}
               style={rise(i)}
             >
-              <a
+              <A
                 href="#book"
                 {...(featured ? feature : {})}
                 className={cn(
@@ -86,7 +86,7 @@ function TilesServices({ config: c, data }: SectionProps<Config>) {
                     </span>
                   )}
                 </span>
-              </a>
+              </A>
             </li>
           );
         })}

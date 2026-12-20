@@ -4,7 +4,7 @@ import type { Field, LinkItem } from "@/lib/website/fields";
 import { t, type Background, type L10n, type SiteBranch, type SiteData } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
 import { WORDS } from "../parts";
-import { useSite } from "../site-root";
+import { useSite, A } from "../site-root";
 
 /** Options every footer has. */
 export interface FooterConfig {
@@ -99,12 +99,12 @@ export function FooterLinks({ links, className }: { links: LinkItem[] } & ClassN
     <ul className={className}>
       {links.map((link, i) => (
         <li key={i}>
-          <a
+          <A
             href={link.href}
             className="inline-flex min-h-9 items-center transition-colors [transition-duration:var(--motion-fast)] hover:text-brand-ink"
           >
             {t(link.label, locale)}
-          </a>
+          </A>
         </li>
       ))}
     </ul>

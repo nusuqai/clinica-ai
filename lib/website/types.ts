@@ -243,10 +243,8 @@ export interface SiteData {
 }
 
 /** The service or doctor a details page is about (see SitePage.record). */
-export interface CurrentRecord {
-  kind: RecordKind;
-  id: string;
-}
+export type CurrentRecord =
+  { kind: "service"; service: SiteService } | { kind: "doctor"; doctor: SiteDoctor };
 
 /** Name, logo, numbers and social pages: what a header or footer shows. */
 export const CONTACT_KEYS = [

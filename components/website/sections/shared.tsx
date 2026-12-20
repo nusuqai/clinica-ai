@@ -1,7 +1,7 @@
 "use client";
 
 import { Star } from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
+import { createContext, useContext, type CSSProperties, type ReactNode } from "react";
 import type { Field } from "@/lib/website/fields";
 import {
   t,
@@ -23,7 +23,7 @@ import {
   useInView,
   type ButtonLook,
 } from "../parts";
-import { useSite } from "../site-root";
+import { useSite, A } from "../site-root";
 
 export type FieldOf<C> = Field & { key: keyof C & string };
 
@@ -156,6 +156,14 @@ export function Section({
   );
 }
 
+const TopHeadingContext = createContext(false);
+/** True around the section whose heading is the title of the whole page. */
+export const TopHeadingProvider = TopHeadingContext.Provider;
+
+const EagerContext = createContext(false);
+/** True around what is on screen first, so its pictures do not wait. */
+export const EagerProvider = EagerContext.Provider;
+
 export function SectionHead({
   config: c,
   action,
@@ -171,6 +179,7 @@ export function SectionHead({
 }) {
   const { locale } = useSite();
   const heading = t(c.heading, locale);
+  const Heading = useContext(TopHeadingContext) ? "h1" : "h2";
   const intro = t(c.intro, locale);
   if (!heading && !intro && !action) return null;
   return (
@@ -187,7 +196,9 @@ export function SectionHead({
     >
       <div className="max-w-2xl">
         {heading && (
-          <h2 className="site-heading text-[length:var(--step-4)] text-heading">{heading}</h2>
+          <Heading className="site-heading text-[length:var(--step-4)] text-heading">
+            {heading}
+          </Heading>
         )}
         {intro && (
           <p className="mt-3 whitespace-pre-line text-[length:var(--step-1)] text-muted-foreground">
@@ -297,7 +308,7 @@ export function priceText(price: SitePrice | null, locale: Locale): string {
   if (!price) return later;
   switch (price.type) {
     case "fixed":
-      return money(price.amount);
+      return price.amount ? money(price.amount) : ar ? "مجانًا" : "Free";
     case "from":
       return `${ar ? "من" : "From"} ${money(price.amount)}`;
     case "unit":
@@ -319,7 +330,32 @@ export const branchNames = (data: SiteData, ids: string[], locale: Locale) =>
     .map((b) => t(b.name, locale))
     .join(locale === "ar" ? "، " : ", ");
 
+/** A service's or doctor's name, opening its page where the website has one. */
+export function RecordName({ record }: { record: { name: L10n; href?: string | null } }) {
+  const { locale } = useSite();
+  const name = t(record.name, locale);
+  return record.href ? (
+    <A href={record.href} className="underline-offset-4 hover:underline">
+      {name}
+    </A>
+  ) : (
+    name
+  );
+}
+
 // ─── Small shared pieces ───────────────────────────────────────────────────────
+
+const WIDTHS = [384, 640, 828, 1200, 1920];
+/** Smaller copies of an uploaded picture, so a phone does not download a wide one. */
+const photoSizes = (src: string) =>
+  src.includes("/website-media/")
+    ? {
+        srcSet: WIDTHS.map(
+          (w) => `/_next/image?url=${encodeURIComponent(src)}&w=${w}&q=75 ${w}w`
+        ).join(", "),
+        sizes: "(min-width: 1024px) 50vw, 100vw",
+      }
+    : {};
 
 /** Fills its box. Alt is empty unless the photo says something the text does not. */
 export function Photo({
@@ -333,11 +369,16 @@ export function Photo({
   position?: string;
   className?: string;
 }) {
+  const { live } = useSite();
+  const eager = useContext(EagerContext);
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
       src={src}
-      alt={alt}
+      alt={alt || live?.alts[src] || ""}
+      {...(live && photoSizes(src))}
+      {...(live && !eager && { loading: "lazy" as const })}
+      decoding="async"
       className={cn("size-full object-cover", className)}
       style={{ objectPosition: position }}
     />

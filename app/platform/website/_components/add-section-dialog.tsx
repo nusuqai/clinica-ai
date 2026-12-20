@@ -14,7 +14,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import type { SiteData, SiteSection } from "@/lib/website/types";
+import type { RecordKind, SiteData, SiteSection } from "@/lib/website/types";
 
 const POOL = SITE_COMPONENTS.filter((c) => c.group !== "frame" && !c.retired);
 const POOL_GROUPS = GROUPS.filter((g) => POOL.some((c) => c.group === g.id));
@@ -22,9 +22,12 @@ const POOL_GROUPS = GROUPS.filter((g) => POOL.some((c) => c.group === g.id));
 /** The component pool: pick a component, or one of its ready shapes. */
 export function AddSectionDialog({
   data,
+  record,
   onAdd,
 }: {
   data: SiteData;
+  /** What the open page is about, if it is a details page. */
+  record?: RecordKind;
   onAdd: (section: SiteSection) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -69,7 +72,7 @@ export function AddSectionDialog({
             ))}
           </nav>
           <ul className="max-h-[60vh] divide-y divide-border overflow-y-auto pe-2">
-            {POOL.filter((c) => c.group === group).map((c) => (
+            {POOL.filter((c) => c.group === group && (!c.only || c.only === record)).map((c) => (
               <li key={c.id} className="py-4 first:pt-0">
                 <h3 className="font-heading text-base font-bold text-foreground">{c.name}</h3>
                 <p className="mt-0.5 font-sans text-[13px] leading-relaxed text-muted-foreground">

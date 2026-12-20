@@ -3,14 +3,14 @@
 import * as AccordionPrimitive from "@radix-ui/react-accordion";
 import { ChevronDown, Plus } from "lucide-react";
 import { useState } from "react";
-import { whatsappLink } from "@/lib/website/links";
+import { whatsappLink, bookLink } from "@/lib/website/links";
 import { t, type L10n, type SiteService } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
 import { defineDesign, type SectionProps } from "../define";
 import { Slider } from "../carousel";
 import { Deck } from "../deck";
 import { SiteButton, rise } from "../parts";
-import { useSite } from "../site-root";
+import { useSite, A } from "../site-root";
 import { Forward, Picture, serviceImage } from "./kit";
 import {
   SECTION_DEFAULTS,
@@ -24,6 +24,7 @@ import {
   PANEL_DEFAULTS,
   PANEL_FIELDS,
   type PanelConfig,
+  RecordName,
 } from "./shared";
 
 interface Config extends SectionConfig, PanelConfig {
@@ -54,7 +55,7 @@ function ShowcaseServices({ config: c, data }: SectionProps<Config>) {
 
   const book = (s: SiteService) =>
     c.buttonTo === "book"
-      ? "#book"
+      ? bookLink({ service: s.id })
       : whatsappLink(
           ar
             ? `مرحبًا، أريد حجز «${t(s.name, locale)}».`
@@ -80,7 +81,7 @@ function ShowcaseServices({ config: c, data }: SectionProps<Config>) {
       </div>
       <div className="flex flex-1 flex-col gap-2 p-5">
         <h3 className="site-heading text-[length:var(--step-2)] text-heading">
-          {t(s.name, locale)}
+          <RecordName record={s} />
         </h3>
         <p>{t(s.description, locale)}</p>
         {c.readMore && !(c.layout === "deck" && c.showPanel) && <Details service={s} />}
@@ -93,8 +94,8 @@ function ShowcaseServices({ config: c, data }: SectionProps<Config>) {
   );
 
   const photo = (s: SiteService) => (
-    <a
-      href={book(s)}
+    <A
+      href={s.href ?? book(s)}
       className="group relative block aspect-[3/4] overflow-hidden"
       style={{ borderRadius: c.radius }}
     >
@@ -116,7 +117,7 @@ function ShowcaseServices({ config: c, data }: SectionProps<Config>) {
           <Forward />
         </span>
       </span>
-    </a>
+    </A>
   );
 
   return (
@@ -238,7 +239,7 @@ function ShowcaseServices({ config: c, data }: SectionProps<Config>) {
               </div>
               <div className="space-y-3">
                 <h3 className="site-heading text-[length:var(--step-4)] text-heading">
-                  {t(s.name, locale)}
+                  <RecordName record={s} />
                 </h3>
                 <p className="max-w-lg text-[length:var(--step-1)]">
                   {t(s.details ?? s.description, locale)}

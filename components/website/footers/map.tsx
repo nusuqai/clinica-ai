@@ -16,7 +16,7 @@ import {
   useBackground,
   useInView,
 } from "../parts";
-import { useSite } from "../site-root";
+import { useSite, A } from "../site-root";
 import {
   Copyright,
   FOOTER_DEFAULTS,
@@ -111,7 +111,7 @@ function MapFooter({ config: c, data }: SectionProps<Config>) {
                 )}
                 style={{ borderRadius: c.radius * 1.6 }}
               >
-                <a
+                <A
                   href={b.mapsUrl}
                   className={cn(
                     "group relative block min-h-[260px] overflow-hidden bg-secondary",
@@ -133,7 +133,7 @@ function MapFooter({ config: c, data }: SectionProps<Config>) {
                       <ExternalLink className="size-4 rtl:-scale-x-100" />
                     </span>
                   </span>
-                </a>
+                </A>
                 <div {...card} className="flex flex-col p-7 lg:p-9">
                   <h3 className="site-heading text-[length:var(--step-2)] text-heading">
                     {t(b.name, locale)}

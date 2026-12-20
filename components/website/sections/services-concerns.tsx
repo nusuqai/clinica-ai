@@ -14,6 +14,7 @@ import {
   SectionHead,
   sectionFields,
   type SectionConfig,
+  RecordName,
 } from "./shared";
 
 interface Config extends SectionConfig {
@@ -81,7 +82,9 @@ function ConcernsServices({ config: c, data }: SectionProps<Config>) {
                 <li key={d.id} className="flex items-center gap-4">
                   <DoctorPhoto doctor={d} className="size-16 shrink-0 rounded-full" />
                   <div>
-                    <p className="font-bold text-heading">{t(d.name, locale)}</p>
+                    <p className="font-bold text-heading">
+                      <RecordName record={d} />
+                    </p>
                     <NextSlot doctor={d} className="text-[length:var(--step-sm)]" />
                   </div>
                 </li>

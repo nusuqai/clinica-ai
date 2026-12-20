@@ -14,7 +14,7 @@ import {
   SocialLinks,
   useBackground,
 } from "../parts";
-import { useSite } from "../site-root";
+import { useSite, A } from "../site-root";
 import {
   HEADER_DEFAULTS,
   MenuDialog,
@@ -92,7 +92,7 @@ function InfoBarHeader({ config: c, data }: SectionProps<Config>) {
                   const active = isCurrent(link.href, path) && c.activeLink !== "none";
                   return (
                     <li key={i}>
-                      <a
+                      <A
                         href={link.href}
                         aria-current={isCurrent(link.href, path) ? "page" : undefined}
                         className={cn(
@@ -105,7 +105,7 @@ function InfoBarHeader({ config: c, data }: SectionProps<Config>) {
                         )}
                       >
                         {t(link.label, locale)}
-                      </a>
+                      </A>
                     </li>
                   );
                 })}

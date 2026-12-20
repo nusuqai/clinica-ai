@@ -1,4 +1,4 @@
-import type { Locale, SiteData, SiteSection, SiteTheme } from "./types";
+import type { CurrentRecord, Locale, SiteData, SiteSection, SiteTheme } from "./types";
 
 /**
  * The catalogue draws components inside an iframe, so phone and tablet sizes
@@ -15,6 +15,8 @@ export interface PreviewState {
   locale: Locale;
   /** Address of the open page, when a whole site is shown. */
   path?: string;
+  /** On a details page: the service or doctor shown. */
+  record?: CurrentRecord | null;
 }
 
 /** What to bring into view: a section by its place or its anchor. Neither = the top. */

@@ -59,6 +59,18 @@ Module._resolveFilename = function (request, parent, ...rest) {
 const registryFile = join(root, "components/website/registry.ts");
 const { SITE_COMPONENTS } = require(registryFile);
 
+/** What the file of each design says about the page around it. */
+const sources = new Map(
+  [...readFileSync(registryFile, "utf8").matchAll(/import \{ (\w+) \} from "(\.[^"]+)";/g)].map(
+    ([, name, from]) => {
+      const file = join(dirname(registryFile), from);
+      return [
+        require(file)[name]?.id,
+        existsSync(`${file}.tsx`) ? readFileSync(`${file}.tsx`, "utf8") : "",
+      ];
+    }
+  )
+);
 const designs = {};
 const components = SITE_COMPONENTS.map(({ id, group, name, description, retired, variants }) => ({
   id,
@@ -68,7 +80,12 @@ const components = SITE_COMPONENTS.map(({ id, group, name, description, retired,
   ...(retired && { retired }),
   variants: variants.map(({ id, name, design, config, retired }) => {
     const { Component: _, ...rest } = design;
-    designs[design.id] = rest;
+    const source = sources.get(design.id) ?? "";
+    designs[design.id] = {
+      ...rest,
+      anchor: source.match(/<Section\s[^>]*?id="([a-z]+)"/)?.[1] ?? null,
+      heads: source.includes("<SectionHead"),
+    };
     return { id, name, design: design.id, config, ...(retired && { retired }) };
   }),
 }));

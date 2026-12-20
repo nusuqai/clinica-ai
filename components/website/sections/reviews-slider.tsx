@@ -10,7 +10,7 @@ import { defineDesign, type SectionProps } from "../define";
 import { Marquee, Slider } from "../carousel";
 import { Deck } from "../deck";
 import { rise } from "../parts";
-import { useSite } from "../site-root";
+import { useSite, A } from "../site-root";
 import { Actions, RatingLine, SOURCES } from "./kit";
 import {
   Photo,
@@ -167,12 +167,12 @@ function Card({
         </span>
         {showSource &&
           (r.url ? (
-            <a
+            <A
               href={r.url}
               className="flex min-h-11 items-center gap-1.5 text-[length:var(--step-sm)] text-muted-foreground hover:text-brand-ink hover:underline"
             >
               {source}
-            </a>
+            </A>
           ) : (
             <span className="flex items-center gap-1.5 text-[length:var(--step-sm)] text-muted-foreground">
               {source}

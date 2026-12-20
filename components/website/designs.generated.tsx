@@ -110,6 +110,12 @@ export const DESIGNS: Record<string, SectionComponent | undefined> = {
   "offers-tickets": dynamic(() =>
     import("./sections/offers-tickets").then((m) => m.ticketsOffers.Component as SectionComponent)
   ),
+  "record-doctor": dynamic(() =>
+    import("./sections/record-doctor").then((m) => m.doctorRecord.Component as SectionComponent)
+  ),
+  "record-service": dynamic(() =>
+    import("./sections/record-service").then((m) => m.serviceRecord.Component as SectionComponent)
+  ),
   "results-cases": dynamic(() =>
     import("./sections/results-cases").then((m) => m.casesResults.Component as SectionComponent)
   ),

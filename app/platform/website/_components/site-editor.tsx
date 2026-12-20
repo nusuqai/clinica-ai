@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ANCHOR_PAGE } from "@/lib/website/links";
 import type { PreviewTarget } from "@/lib/website/preview";
+import { recordPage } from "@/lib/website/record";
 import { freePath, newPageId, removePage, updatePage } from "@/lib/website/sites";
 import { same } from "@/lib/website/same";
 import type { Site, SitePage, SiteSection } from "@/lib/website/types";
@@ -85,8 +86,11 @@ export function SiteEditor({
   const followLink = (href: string) => {
     const [path, anchor] = href.startsWith("#")
       ? [ANCHOR_PAGE[href] ?? "/", href.slice(1)]
-      : href.split("#");
-    const target = site.pages.find((p) => p.path === path);
+      : href.replace(/\?[^#]*/, "").split("#");
+    // "/services/teeth-whitening" is drawn by the page "/services/*".
+    const target =
+      site.pages.find((p) => p.path === path) ??
+      site.pages.find((p) => p.record && path.startsWith(p.path.slice(0, -1)));
     if (target && target.id !== page.id) openPage(target.id, anchor);
     else if (target && href.startsWith("/")) setShow({ anchor });
     else announceLink(href, site.pages);
@@ -129,6 +133,13 @@ export function SiteEditor({
       ...[site.footer, site.floating, site.chat].map(frame),
     ];
   }, [site.header, site.footer, site.floating, site.chat, page.sections, page.bare]);
+  const shown = useMemo(
+    () =>
+      page.record
+        ? (recordPage(page.record, site.data) ?? { data: site.data, record: null })
+        : { data: site.data, record: null },
+    [page.record, site.data]
+  );
   const scope = useMemo(() => ({ data: site.data, pages: site.pages }), [site.data, site.pages]);
 
   const current =
@@ -139,8 +150,10 @@ export function SiteEditor({
         : site[selected];
   const component = current && getSiteComponent(current.component);
   /** The form a required page exists for: it can be restyled, not taken away. */
-  const isEssential = (section: SiteSection) =>
-    !!page.required && getSiteComponent(section.component)?.group === "flows";
+  const isEssential = (section: SiteSection) => {
+    const component = getSiteComponent(section.component);
+    return !!page.required && !!component && (component.group === "flows" || !!component.only);
+  };
   const essential = !!current && isEssential(current);
   const setCurrent = (next: SiteSection) => {
     if (typeof selected === "number")
@@ -166,18 +179,14 @@ export function SiteEditor({
               </Button>
             </div>
             <PageList
-              pages={site.pages.filter((p) => !p.required || p.path === "/")}
+              pages={site.pages.filter((p) => !isSystem(p))}
               open={page.id}
               onOpen={openPage}
             />
             <h2 className="mb-1.5 ps-1 font-sans text-xs text-muted-foreground">
               الحجز والحساب (في كل موقع)
             </h2>
-            <PageList
-              pages={site.pages.filter((p) => p.required && p.path !== "/")}
-              open={page.id}
-              onOpen={openPage}
-            />
+            <PageList pages={site.pages.filter(isSystem)} open={page.id} onOpen={openPage} />
 
             <h2 className="mb-1.5 ps-1 font-sans text-xs text-muted-foreground">
               أقسام «{page.title.ar}»
@@ -242,6 +251,7 @@ export function SiteEditor({
           <div className="space-y-2 border-t border-border p-3">
             <AddSectionDialog
               data={site.data}
+              record={page.record}
               onAdd={(section) => {
                 // After the selected section, or at the end.
                 const at = typeof selected === "number" ? selected + 1 : page.sections.length;
@@ -258,7 +268,8 @@ export function SiteEditor({
           <PreviewToolbar />
           <PreviewFrame
             sections={sections}
-            data={site.data}
+            data={shown.data}
+            record={shown.record}
             title={`${site.name}، ${page.title.ar}`}
             path={page.path}
             show={show}
@@ -337,6 +348,9 @@ export function SiteEditor({
     </EditorScopeProvider>
   );
 }
+
+/** Booking and the account screens, listed apart from what the clinic writes. */
+const isSystem = (p: SitePage) => !!p.required && p.path !== "/" && !p.record;
 
 function PageList({
   pages,

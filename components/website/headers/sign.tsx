@@ -13,7 +13,7 @@ import {
   SocialLinks,
   useBackground,
 } from "../parts";
-import { useSite } from "../site-root";
+import { useSite, A } from "../site-root";
 import {
   HEADER_DEFAULTS,
   MenuDialog,
@@ -56,7 +56,7 @@ function SignHeader({ config: c, data }: SectionProps<Config>) {
                 const active = isCurrent(link.href, path);
                 return (
                   <li key={i}>
-                    <a
+                    <A
                       href={link.href}
                       aria-current={active ? "page" : undefined}
                       className={cn(
@@ -65,7 +65,7 @@ function SignHeader({ config: c, data }: SectionProps<Config>) {
                       )}
                     >
                       {t(link.label, locale)}
-                    </a>
+                    </A>
                   </li>
                 );
               })}
