@@ -121,6 +121,19 @@ export function SiteLogo({
   );
 }
 
+/**
+ * Ids for a tab and its panel. Radix makes them from the component's place in
+ * the tree, which differs between the server and the browser on a live page.
+ */
+export const tabIds = (name: string, value: string) => {
+  const tab = `${name}-tab-${value}`;
+  const panel = `${name}-panel-${value}`;
+  return {
+    trigger: { id: tab, "aria-controls": panel },
+    panel: { id: panel, "aria-labelledby": tab },
+  };
+};
+
 export type ButtonLook = "solid" | "gradient" | "outline" | "soft";
 
 export const BUTTON_LOOKS = [

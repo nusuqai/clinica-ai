@@ -18,6 +18,7 @@ import { useSite, A } from "../site-root";
 import {
   Copyright,
   FOOTER_DEFAULTS,
+  LOGO_NAME_FIELD,
   FooterLinks,
   Hours,
   footerFields,
@@ -25,6 +26,7 @@ import {
 } from "./shared";
 
 interface Config extends FooterConfig {
+  showName: boolean;
   heading: L10n;
   headingLook: "plain" | "gradient";
   showHours: boolean;
@@ -92,7 +94,7 @@ function BranchesFooter({ config: c, data }: SectionProps<Config>) {
         </div>
 
         <div className="flex flex-col gap-6 border-t border-border py-8 lg:flex-row lg:items-center">
-          <SiteLogo data={data} size={40} className="lg:flex-1" />
+          <SiteLogo data={data} size={40} showName={c.showName} className="lg:flex-1" />
           <FooterLinks links={c.links} className="flex flex-wrap gap-x-6" />
           {c.showSocials && <SocialLinks data={data} className="-ms-2.5 lg:ms-0" />}
         </div>
@@ -111,6 +113,7 @@ export const branchesFooter = defineDesign<Config>({
   Component: BranchesFooter,
   defaults: {
     ...FOOTER_DEFAULTS,
+    showName: true,
     background: { type: "tone", tone: "gradient-soft" },
     heading: { ar: "زورنا في أقرب فرع إليك", en: "Visit the branch nearest you" },
     headingLook: "plain",
@@ -118,6 +121,7 @@ export const branchesFooter = defineDesign<Config>({
     branchLook: "lines",
   },
   fields: footerFields<Config>([
+    LOGO_NAME_FIELD,
     { type: "text", key: "heading", label: "العنوان", group: "content" },
     { type: "boolean", key: "showHours", label: "مواعيد كل فرع", group: "content" },
     {

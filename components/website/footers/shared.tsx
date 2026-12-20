@@ -33,6 +33,15 @@ export const FOOTER_DEFAULTS: FooterConfig = {
   radius: 14,
 };
 
+/** For the footers that show the logo. */
+export const LOGO_NAME_FIELD = {
+  type: "boolean",
+  key: "showName",
+  label: "اسم العيادة بجوار الشعار",
+  description: "أخفِه إذا كان الشعار نفسه يحمل الاسم.",
+  group: "content",
+} as const;
+
 type FooterField = Field & { key: keyof FooterConfig };
 
 const FOOTER_FIELDS: FooterField[] = [

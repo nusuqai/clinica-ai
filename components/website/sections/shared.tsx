@@ -331,15 +331,16 @@ export const branchNames = (data: SiteData, ids: string[], locale: Locale) =>
     .join(locale === "ar" ? "، " : ", ");
 
 /** A service's or doctor's name, opening its page where the website has one. */
+/** In its own direction, so "1500 Pulses" keeps its order inside Arabic. */
 export function RecordName({ record }: { record: { name: L10n; href?: string | null } }) {
   const { locale } = useSite();
   const name = t(record.name, locale);
   return record.href ? (
     <A href={record.href} className="underline-offset-4 hover:underline">
-      {name}
+      <bdi>{name}</bdi>
     </A>
   ) : (
-    name
+    <bdi>{name}</bdi>
   );
 }
 

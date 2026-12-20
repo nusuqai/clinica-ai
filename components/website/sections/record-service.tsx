@@ -33,7 +33,9 @@ function ServiceRecord({ config: c, data }: SectionProps<Config>) {
 
   const title = (size: string) => (
     <div className="space-y-3">
-      <h1 className={cn("site-heading text-heading", size)}>{t(service.name, locale)}</h1>
+      <h1 className={cn("site-heading text-heading", size)}>
+        <bdi>{t(service.name, locale)}</bdi>
+      </h1>
       {description && <p className="max-w-[60ch] text-[length:var(--step-1)]">{description}</p>}
     </div>
   );

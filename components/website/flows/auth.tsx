@@ -39,6 +39,7 @@ interface Config {
   points: ListItem[];
   image: string | null;
   showLogo: boolean;
+  showName: boolean;
   layout: "split" | "card" | "photo";
   flip: boolean;
   background: Background;
@@ -106,7 +107,9 @@ function AuthFlow({ config: c, data }: SectionProps<Config>) {
   const photo = c.layout === "photo";
   const form = (
     <div className="w-full max-w-md">
-      {c.showLogo && <SiteLogo data={data} size={44} className="mb-9 w-fit" />}
+      {c.showLogo && (
+        <SiteLogo data={data} size={44} showName={c.showName} className="mb-9 w-fit" />
+      )}
       <AuthForm key={c.screen} config={c} clinic={t(data.name, locale)} />
     </div>
   );
@@ -493,6 +496,7 @@ export const authFlow = defineDesign<Config>({
     ],
     image: "/landing/hero-suite.jpg",
     showLogo: true,
+    showName: true,
     layout: "split",
     flip: false,
     background: { type: "tone", tone: "page" },
@@ -548,6 +552,13 @@ export const authFlow = defineDesign<Config>({
       when: { key: "layout", in: ["split"] },
     },
     { type: "boolean", key: "showLogo", label: "شعار العيادة", group: "content" },
+    {
+      type: "boolean",
+      key: "showName",
+      label: "اسم العيادة بجوار الشعار",
+      description: "أخفِه إذا كان الشعار نفسه يحمل الاسم.",
+      group: "content",
+    },
     {
       type: "select",
       key: "layout",

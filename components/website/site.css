@@ -47,6 +47,7 @@
   /* A floating bar does the dock's job, so it takes its place. */
   .site-root:has([data-floating-bar]) {
     padding-bottom: 72px;
+    --dock: 72px;
   }
   .site-root:has([data-floating-bar]) [data-site-dock] {
     display: none;

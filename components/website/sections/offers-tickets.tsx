@@ -57,9 +57,11 @@ function TicketsOffers({ config: c, data }: SectionProps<Config>) {
       </span>
       <span className="flex flex-col justify-center gap-1 p-5 lg:p-7">
         <span className="site-heading text-[length:var(--step-2)] text-heading group-hover:underline group-hover:underline-offset-4">
-          {t(o.label, locale)}
+          <bdi>{t(o.label, locale)}</bdi>
         </span>
-        <span>{t(o.details, locale)}</span>
+        <span>
+          <bdi>{t(o.details, locale)}</bdi>
+        </span>
         {c.showEnds && o.endsAt && (
           <span className="mt-1 font-bold text-brand-ink">{formatEnds(o.endsAt, locale)}</span>
         )}

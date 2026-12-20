@@ -4,7 +4,7 @@ import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { t } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
 import { defineDesign, type SectionProps } from "../define";
-import { rise } from "../parts";
+import { rise, tabIds } from "../parts";
 import { useSite } from "../site-root";
 import {
   SECTION_DEFAULTS,
@@ -53,7 +53,7 @@ function MenuServices({ config: c, data }: SectionProps<Config>) {
           <p className="mt-1 text-muted-foreground">
             {t(s.description, locale)}
             {c.showDuration && s.durationMin && (
-              <span className="before:mx-2 before:content-['|']">
+              <span className={cn(t(s.description, locale) && "before:mx-2 before:content-['|']")}>
                 {formatUnit(s.durationMin, "minute", locale)}
               </span>
             )}
@@ -81,6 +81,7 @@ function MenuServices({ config: c, data }: SectionProps<Config>) {
               <TabsPrimitive.Trigger
                 key={g.id}
                 value={g.id}
+                {...tabIds("menu", g.id).trigger}
                 className="site-heading min-h-12 px-5 text-start text-[length:var(--step-1)] text-heading transition-colors [transition-duration:var(--motion-fast)] hover:bg-secondary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
                 style={{ borderRadius: c.radius }}
               >
@@ -89,7 +90,12 @@ function MenuServices({ config: c, data }: SectionProps<Config>) {
             ))}
           </TabsPrimitive.List>
           {groups.map((g) => (
-            <TabsPrimitive.Content key={g.id} value={g.id} className="lg:min-h-[320px]">
+            <TabsPrimitive.Content
+              key={g.id}
+              value={g.id}
+              {...tabIds("menu", g.id).panel}
+              className="lg:min-h-[320px]"
+            >
               {list(g.services)}
             </TabsPrimitive.Content>
           ))}

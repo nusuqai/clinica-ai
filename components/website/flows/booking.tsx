@@ -229,16 +229,19 @@ function Booking({ config: c, data, start }: SectionProps<Config> & { start: URL
   const inReach = (step: Step, specialtyId: string | null, fits: boolean) =>
     step === steps[0] ? !specialty || specialtyId === specialty : fits;
 
-  const chips = (
+  // A filter that would leave nothing to choose is not offered.
+  const first: { specialtyId: string | null }[] = steps[0] === "doctor" ? allDoctors : allServices;
+  const specialties = data.specialties.filter((s) => first.some((x) => x.specialtyId === s.id));
+  const chips = specialties.length > 1 && (
     <div
       role="group"
       aria-label={ar ? "التخصص" : "Specialty"}
       className="mb-5 flex flex-wrap gap-2"
     >
-      {[null, ...data.specialties.map((s) => s.id)].map((id) => (
+      {[null, ...specialties.map((s) => s.id)].map((id) => (
         <Choice key={id ?? "all"} on={specialty === id} radius={99} onPick={() => setSpecialty(id)}>
           {id
-            ? t(data.specialties.find((s) => s.id === id)!.name, locale)
+            ? t(specialties.find((s) => s.id === id)!.name, locale)
             : ar
               ? "كل التخصصات"
               : "All specialties"}
@@ -255,7 +258,7 @@ function Booking({ config: c, data, start }: SectionProps<Config> & { start: URL
   const body: Record<Step, ReactNode> = {
     doctor: (
       <>
-        {steps[0] === "doctor" && data.specialties.length > 1 && chips}
+        {steps[0] === "doctor" && chips}
         <ul className="grid gap-3 sm:grid-cols-2">
           {allDoctors
             .filter((d) =>
@@ -285,7 +288,7 @@ function Booking({ config: c, data, start }: SectionProps<Config> & { start: URL
     ),
     service: (
       <>
-        {steps[0] === "service" && data.specialties.length > 1 && chips}
+        {steps[0] === "service" && chips}
         <ul className="grid gap-3 sm:grid-cols-2">
           {allServices
             .filter((s) => inReach("service", s.specialtyId, !doctor || provides(doctor, s)))
@@ -297,7 +300,9 @@ function Booking({ config: c, data, start }: SectionProps<Config> & { start: URL
                   onPick={() => pickService(s)}
                 >
                   <span className="min-w-0">
-                    <span className="block font-bold text-heading">{t(s.name, locale)}</span>
+                    <span className="block font-bold text-heading">
+                      <bdi>{t(s.name, locale)}</bdi>
+                    </span>
                     {c.showPrices && <span className="block">{priceText(s.price, locale)}</span>}
                   </span>
                 </ChoiceCard>

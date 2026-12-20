@@ -45,17 +45,17 @@ function PackagesOffers({ config: c, data }: SectionProps<Config>) {
         style={{ ...(chosen ? highlight.style : {}), borderRadius: c.radius }}
       >
         <h3 className="site-heading text-[length:var(--step-3)] text-heading">
-          {t(p.name, locale)}
+          <bdi>{t(p.name, locale)}</bdi>
         </h3>
         <p className="text-muted-foreground">{t(p.description, locale)}</p>
         {/* What is inside leads; the price closes. */}
         <ul className="my-7 space-y-3 border-y border-border py-6">
           {p.items.map((item, n) => (
             <li key={n} className="flex items-baseline gap-4">
-              <span className="site-heading w-9 shrink-0 text-[length:var(--step-2)] tabular-nums text-brand-ink">
+              <span className="site-heading min-w-9 shrink-0 text-[length:var(--step-2)] tabular-nums text-brand-ink">
                 {formatNumber(item.quantity, locale)}×
               </span>
-              {t(item.name, locale)}
+              <bdi>{t(item.name, locale)}</bdi>
             </li>
           ))}
         </ul>

@@ -13,6 +13,7 @@ import {
   SiteLogo,
   SocialLinks,
   WORDS,
+  tabIds,
   useBackground,
   useInView,
 } from "../parts";
@@ -20,6 +21,7 @@ import { useSite, A } from "../site-root";
 import {
   Copyright,
   FOOTER_DEFAULTS,
+  LOGO_NAME_FIELD,
   FooterLinks,
   Hours,
   footerFields,
@@ -27,6 +29,7 @@ import {
 } from "./shared";
 
 interface Config extends FooterConfig {
+  showName: boolean;
   heading: L10n;
   mapSide: "start" | "end";
   mapHeight: number;
@@ -91,6 +94,7 @@ function MapFooter({ config: c, data }: SectionProps<Config>) {
                     <TabsPrimitive.Trigger
                       key={b.id}
                       value={b.id}
+                      {...tabIds("map", b.id).trigger}
                       className="min-h-11 border border-border px-5 transition-colors [transition-duration:var(--motion-fast)] hover:bg-secondary data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
                       style={{ borderRadius: c.radius }}
                     >
@@ -105,6 +109,7 @@ function MapFooter({ config: c, data }: SectionProps<Config>) {
               <TabsPrimitive.Content
                 key={b.id}
                 value={b.id}
+                {...tabIds("map", b.id).panel}
                 className={cn(
                   "grid overflow-hidden",
                   c.mapSide === "end" ? "lg:grid-cols-[1fr_1.7fr]" : "lg:grid-cols-[1.7fr_1fr]"
@@ -154,7 +159,7 @@ function MapFooter({ config: c, data }: SectionProps<Config>) {
         )}
 
         <div className="flex flex-col gap-5 border-t border-border py-7 lg:flex-row lg:items-center lg:justify-between">
-          <SiteLogo data={data} size={38} />
+          <SiteLogo data={data} size={38} showName={c.showName} />
           <FooterLinks links={c.links} className="flex flex-wrap gap-x-6" />
           {c.showSocials && <SocialLinks data={data} className="-ms-2.5 lg:ms-0" />}
         </div>
@@ -173,6 +178,7 @@ export const mapFooter = defineDesign<Config>({
   Component: MapFooter,
   defaults: {
     ...FOOTER_DEFAULTS,
+    showName: true,
     background: { type: "tone", tone: "page" },
     heading: { ar: "كيف تصل إلينا", en: "How to find us" },
     mapSide: "end",
@@ -180,6 +186,7 @@ export const mapFooter = defineDesign<Config>({
     cardBackground: { type: "tone", tone: "primary" },
   },
   fields: footerFields<Config>([
+    LOGO_NAME_FIELD,
     { type: "text", key: "heading", label: "العنوان", group: "content" },
     {
       type: "select",

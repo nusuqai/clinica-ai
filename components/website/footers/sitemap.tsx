@@ -20,6 +20,7 @@ import { useSite, A } from "../site-root";
 import {
   Copyright,
   FOOTER_DEFAULTS,
+  LOGO_NAME_FIELD,
   FooterLinks,
   Hours,
   footerFields,
@@ -27,6 +28,7 @@ import {
 } from "./shared";
 
 interface Config extends FooterConfig {
+  showName: boolean;
   linksTitle: L10n;
   showSpecialties: boolean;
   specialtiesTitle: L10n;
@@ -66,7 +68,7 @@ function SitemapFooter({ config: c, data }: SectionProps<Config>) {
               c.brandWidth === "wide" ? "lg:w-[34%]" : "lg:w-[22%]"
             )}
           >
-            <SiteLogo data={data} size={52} />
+            <SiteLogo data={data} size={52} showName={c.showName} />
             {c.showTagline && (
               <p className="mt-5 max-w-[36ch] text-[length:var(--step-1)] leading-relaxed">
                 {t(data.tagline, locale)}
@@ -136,6 +138,7 @@ export const sitemapFooter = defineDesign<Config>({
   Component: SitemapFooter,
   defaults: {
     ...FOOTER_DEFAULTS,
+    showName: true,
     linksTitle: { ar: "روابط سريعة", en: "Quick links" },
     showSpecialties: true,
     specialtiesTitle: { ar: "التخصصات", en: "Specialties" },
@@ -144,6 +147,7 @@ export const sitemapFooter = defineDesign<Config>({
     brandWidth: "wide",
   },
   fields: footerFields<Config>([
+    LOGO_NAME_FIELD,
     { type: "text", key: "linksTitle", label: "عنوان عمود الروابط", group: "content" },
     { type: "boolean", key: "showTagline", label: "نبذة العيادة", group: "content" },
     { type: "boolean", key: "showSpecialties", label: "عمود التخصصات", group: "content" },

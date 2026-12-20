@@ -107,7 +107,7 @@ function ShowcaseServices({ config: c, data }: SectionProps<Config>) {
       <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-[rgb(0_0_0/0.82)] to-transparent p-5 pt-20 text-[rgb(255_255_255)]">
         <span>
           <span className="site-heading block text-[length:var(--step-1)]">
-            {t(s.name, locale)}
+            <bdi>{t(s.name, locale)}</bdi>
           </span>
           {c.showPrice && (
             <span className="block text-[length:var(--step-sm)]">{priceText(s.price, locale)}</span>
@@ -195,7 +195,9 @@ function ShowcaseServices({ config: c, data }: SectionProps<Config>) {
               <AccordionPrimitive.Header asChild>
                 <h3>
                   <AccordionPrimitive.Trigger className="site-heading group flex w-full items-center gap-5 py-5 text-start text-[length:var(--step-2)] text-heading hover:text-brand-ink">
-                    <span className="flex-1">{t(s.name, locale)}</span>
+                    <span className="flex-1">
+                      <bdi>{t(s.name, locale)}</bdi>
+                    </span>
                     {c.showPrice && (
                       <span className="hidden text-[length:var(--step-1)] text-brand-ink sm:block">
                         {priceText(s.price, locale)}

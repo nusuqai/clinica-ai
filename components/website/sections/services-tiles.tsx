@@ -78,7 +78,7 @@ function TilesServices({ config: c, data }: SectionProps<Config>) {
                       featured ? "text-[length:var(--step-4)]" : "text-[length:var(--step-1)]"
                     )}
                   >
-                    {t(s.name, locale)}
+                    <bdi>{t(s.name, locale)}</bdi>
                   </span>
                   {c.showDescriptions && (
                     <span className={cn("mt-1 block", !featured && "text-muted-foreground")}>

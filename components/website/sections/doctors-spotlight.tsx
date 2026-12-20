@@ -5,7 +5,7 @@ import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { t } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
 import { defineDesign, type SectionProps } from "../define";
-import { SiteButton, rise } from "../parts";
+import { SiteButton, rise, tabIds } from "../parts";
 import { useSite } from "../site-root";
 import {
   DoctorPhoto,
@@ -47,6 +47,7 @@ function SpotlightDoctors({ config: c, data }: SectionProps<Config>) {
             <TabsPrimitive.Trigger
               key={d.id}
               value={d.id}
+              {...tabIds("spotlight", d.id).trigger}
               className="group border-b border-border py-4 text-start transition-opacity [transition-duration:var(--motion-fast)] last:border-0 data-[state=inactive]:text-muted-foreground data-[state=inactive]:hover:text-heading lg:py-5"
             >
               <span className="site-heading block text-[length:var(--step-3)] group-data-[state=active]:text-heading lg:text-[length:var(--step-4)]">
@@ -59,7 +60,12 @@ function SpotlightDoctors({ config: c, data }: SectionProps<Config>) {
           ))}
         </TabsPrimitive.List>
         {data.doctors.map((d) => (
-          <TabsPrimitive.Content key={d.id} value={d.id} className="min-w-0">
+          <TabsPrimitive.Content
+            key={d.id}
+            value={d.id}
+            {...tabIds("spotlight", d.id).panel}
+            className="min-w-0"
+          >
             <DoctorPhoto doctor={d} className="aspect-[4/3]" style={{ borderRadius: c.radius }} />
             {c.showBio && <p className="mt-6 text-[length:var(--step-1)]">{t(d.bio, locale)}</p>}
             <div className="mt-5 flex flex-wrap items-center justify-between gap-5">
