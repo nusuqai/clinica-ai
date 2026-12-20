@@ -7,6 +7,7 @@ import type { RecordField } from "./records";
  */
 export type ContentKind =
   | "clinic"
+  | "branches"
   | "doctors"
   | "services"
   | "specialties"
@@ -93,6 +94,15 @@ export const CONTENT: Record<ContentKind, ContentSchema> = {
         optional: true,
       },
     ],
+  },
+  branches: {
+    label: "الفروع",
+    noun: "فرع",
+    hint: "الاسم والعنوان والهاتف والمواعيد من لوحة العيادة. هنا صورة الفرع فقط.",
+    owned: false,
+    title: "name",
+    picture: "imageUrl",
+    fields: [{ kind: "image", key: "imageUrl", label: "صورة الفرع" }],
   },
   doctors: {
     label: "الأطباء",

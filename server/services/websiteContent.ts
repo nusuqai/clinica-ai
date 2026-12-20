@@ -17,80 +17,96 @@ const IN_ORDER = [{ sortOrder: "asc" as const }, { createdAt: "desc" as const }]
 
 export async function loadContent(clinicId: string): Promise<WebsiteContent> {
   const where = { clinicId };
-  const [clinic, doctors, services, specialties, categories, reviews, ratings, cases, faqs] =
-    await Promise.all([
-      prisma.clinic.findUniqueOrThrow({
-        where: { id: clinicId },
-        select: { id: true, name: true, tagline: true, email: true },
-      }),
-      prisma.doctor.findMany({
-        where: { ...where, isActive: true },
-        orderBy: { fullName: "asc" },
-        select: { id: true, fullName: true, photoUrl: true, slug: true },
-      }),
-      prisma.service.findMany({
-        where: { ...where, isActive: true },
-        orderBy: [{ category: { sortOrder: "asc" } }, { sortOrder: "asc" }, { name: "asc" }],
-        select: { id: true, name: true, imageUrl: true, details: true, slug: true },
-      }),
-      prisma.specialty.findMany({
-        where,
-        orderBy: { name: "asc" },
-        select: {
-          id: true,
-          name: true,
-          imageUrl: true,
-          icon: true,
-          description: true,
-          concerns: true,
-        },
-      }),
-      prisma.category.findMany({
-        where,
-        orderBy: { sortOrder: "asc" },
-        select: { id: true, name: true, specialtyId: true },
-      }),
-      prisma.clinicReview.findMany({
-        where,
-        orderBy: IN_ORDER,
-        select: {
-          id: true,
-          author: true,
-          text: true,
-          rating: true,
-          source: true,
-          url: true,
-          photoUrl: true,
-          serviceId: true,
-          doctorId: true,
-        },
-      }),
-      prisma.clinicRating.findMany({
-        where,
-        orderBy: { count: "desc" },
-        select: { id: true, source: true, average: true, count: true, url: true },
-      }),
-      prisma.clinicCase.findMany({
-        where,
-        orderBy: IN_ORDER,
-        select: {
-          id: true,
-          title: true,
-          note: true,
-          beforeUrl: true,
-          afterUrl: true,
-          serviceId: true,
-          doctorId: true,
-        },
-      }),
-      prisma.clinicFaq.findMany({
-        where,
-        orderBy: IN_ORDER,
-        select: { id: true, question: true, answer: true, serviceId: true },
-      }),
-    ]);
+  const [
+    clinic,
+    branches,
+    doctors,
+    services,
+    specialties,
+    categories,
+    reviews,
+    ratings,
+    cases,
+    faqs,
+  ] = await Promise.all([
+    prisma.clinic.findUniqueOrThrow({
+      where: { id: clinicId },
+      select: { id: true, name: true, tagline: true, email: true },
+    }),
+    prisma.branch.findMany({
+      where: { ...where, isActive: true },
+      orderBy: [{ isMain: "desc" }, { createdAt: "asc" }],
+      select: { id: true, name: true, imageUrl: true },
+    }),
+    prisma.doctor.findMany({
+      where: { ...where, isActive: true },
+      orderBy: { fullName: "asc" },
+      select: { id: true, fullName: true, photoUrl: true, slug: true },
+    }),
+    prisma.service.findMany({
+      where: { ...where, isActive: true },
+      orderBy: [{ category: { sortOrder: "asc" } }, { sortOrder: "asc" }, { name: "asc" }],
+      select: { id: true, name: true, imageUrl: true, details: true, slug: true },
+    }),
+    prisma.specialty.findMany({
+      where,
+      orderBy: { name: "asc" },
+      select: {
+        id: true,
+        name: true,
+        imageUrl: true,
+        icon: true,
+        description: true,
+        concerns: true,
+      },
+    }),
+    prisma.category.findMany({
+      where,
+      orderBy: { sortOrder: "asc" },
+      select: { id: true, name: true, specialtyId: true },
+    }),
+    prisma.clinicReview.findMany({
+      where,
+      orderBy: IN_ORDER,
+      select: {
+        id: true,
+        author: true,
+        text: true,
+        rating: true,
+        source: true,
+        url: true,
+        photoUrl: true,
+        serviceId: true,
+        doctorId: true,
+      },
+    }),
+    prisma.clinicRating.findMany({
+      where,
+      orderBy: { count: "desc" },
+      select: { id: true, source: true, average: true, count: true, url: true },
+    }),
+    prisma.clinicCase.findMany({
+      where,
+      orderBy: IN_ORDER,
+      select: {
+        id: true,
+        title: true,
+        note: true,
+        beforeUrl: true,
+        afterUrl: true,
+        serviceId: true,
+        doctorId: true,
+      },
+    }),
+    prisma.clinicFaq.findMany({
+      where,
+      orderBy: IN_ORDER,
+      select: { id: true, question: true, answer: true, serviceId: true },
+    }),
+  ]);
   return {
     clinic: [clinic],
+    branches,
     doctors: doctors.map(({ fullName, ...d }) => ({ ...d, name: fullName })),
     services,
     specialties: specialties.map((s) => ({
@@ -207,6 +223,10 @@ async function save(
   switch (kind) {
     case "clinic":
       await tx.clinic.update({ where: { id: clinicId }, data: rows[0].values });
+      return;
+    case "branches":
+      for (const { id, values } of rows)
+        await tx.branch.updateMany({ where: { id, ...mine }, data: values });
       return;
     case "doctors":
     case "services":

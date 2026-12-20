@@ -13336,14 +13336,9 @@
     {
      "type": "image",
      "key": "image",
-     "label": "صورة بجوار التفاصيل",
-     "group": "content",
-     "when": {
-      "key": "layout",
-      "in": [
-       "picker"
-      ]
-     }
+     "label": "صورة الفرع الذي ليس له صورة",
+     "description": "صورة كل فرع من شاشة محتوى العيادة.",
+     "group": "content"
     },
     {
      "type": "boolean",

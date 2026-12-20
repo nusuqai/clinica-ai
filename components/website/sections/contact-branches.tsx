@@ -27,6 +27,11 @@ function BranchesContact({ config: c, data }: SectionProps<Config>) {
   const [picked, setPicked] = useState(0);
   const at = Math.min(picked, data.branches.length - 1);
   const single = data.branches.length === 1;
+  const photographed = data.branches.some((b) => b.imageUrl);
+  /** A card gets the shared picture only to stand in line with photographed ones. */
+  const cardPhoto = (b: SiteBranch) => b.imageUrl ?? (photographed ? c.image : null);
+
+  const shown = data.branches[at]?.imageUrl ?? c.image;
 
   const details = (b: SiteBranch) => (
     <div className="space-y-4">
@@ -80,13 +85,20 @@ function BranchesContact({ config: c, data }: SectionProps<Config>) {
           {data.branches.map((b, i) => (
             <li
               key={b.id}
-              className="site-rise border border-border bg-surface p-6 lg:p-8"
+              className="site-rise overflow-hidden border border-border bg-surface"
               style={{ ...rise(i), borderRadius: c.radius }}
             >
-              <h3 className="site-heading mb-4 text-[length:var(--step-2)] text-heading">
-                {t(b.name, locale)}
-              </h3>
-              {details(b)}
+              {cardPhoto(b) && (
+                <div className="aspect-[3/2]">
+                  <Photo src={cardPhoto(b)!} alt={b.imageUrl ? t(b.name, locale) : ""} />
+                </div>
+              )}
+              <div className="p-6 lg:p-8">
+                <h3 className="site-heading mb-4 text-[length:var(--step-2)] text-heading">
+                  {t(b.name, locale)}
+                </h3>
+                {details(b)}
+              </div>
             </li>
           ))}
         </ul>
@@ -115,13 +127,18 @@ function BranchesContact({ config: c, data }: SectionProps<Config>) {
           <div
             className={cn(
               "overflow-hidden border border-border bg-surface",
-              c.image && "grid md:grid-cols-2"
+              shown && "grid md:grid-cols-2"
             )}
             style={{ borderRadius: c.radius * 1.2 }}
           >
-            {c.image && (
-              <div className="h-52 md:h-auto">
-                <Photo src={c.image} />
+            {shown && (
+              <div className="relative h-52 md:h-auto">
+                <Photo
+                  key={shown}
+                  src={shown}
+                  alt={data.branches[at].imageUrl ? t(data.branches[at].name, locale) : ""}
+                  className="site-fade absolute inset-0"
+                />
               </div>
             )}
             <div key={at} aria-live="polite" className="site-fade p-6 lg:p-9">
@@ -175,9 +192,9 @@ export const branchesContact = defineDesign<Config>({
     {
       type: "image",
       key: "image",
-      label: "صورة بجوار التفاصيل",
+      label: "صورة الفرع الذي ليس له صورة",
+      description: "صورة كل فرع من شاشة محتوى العيادة.",
       group: "content",
-      when: { key: "layout", in: ["picker"] },
     },
     { type: "boolean", key: "showHours", label: "مواعيد العمل", group: "content" },
   ]),

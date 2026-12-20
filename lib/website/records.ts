@@ -198,6 +198,7 @@ export const RECORDS: Record<ListKey, RecordSchema> = {
         label: "رابط الخريطة",
         placeholder: "https://maps.google.com/…",
       },
+      { kind: "image", key: "imageUrl", label: "الصورة" },
       {
         kind: "rows",
         key: "hours",

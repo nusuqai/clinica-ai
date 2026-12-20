@@ -395,6 +395,7 @@ model Branch {
   parkingInfo     String?
   nearestLandmark String? // أقرب معلم
   directions      String? // كيفية الوصول
+  imageUrl        String? // public website
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 

@@ -99,6 +99,7 @@ export interface SiteBranch {
   address: L10n;
   phone: string;
   mapsUrl: string;
+  imageUrl?: string | null;
   hours: { days: L10n; time: L10n }[];
 }
 
