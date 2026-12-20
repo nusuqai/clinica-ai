@@ -22,9 +22,9 @@ export const SAMPLE_SITE: SiteData = {
   whatsapp: "201000000000",
   email: "hello@example.com",
   socials: [
-    { platform: "facebook", url: "#" },
-    { platform: "instagram", url: "#" },
-    { platform: "youtube", url: "#" },
+    { platform: "facebook", url: "https://facebook.com/example" },
+    { platform: "instagram", url: "https://instagram.com/example" },
+    { platform: "youtube", url: "https://youtube.com/@example" },
   ],
   branches: [
     {
@@ -503,13 +503,5 @@ export const SAMPLE_SITE: SiteData = {
       beforeUrl: "/website-samples/skin-before.svg",
       afterUrl: "/website-samples/skin-after.svg",
     },
-  ],
-  insurers: [
-    { id: "i1", name: { ar: "الوادي للتأمين", en: "Wadi Insurance" } },
-    { id: "i2", name: { ar: "نقابة المهن", en: "Trades Syndicate" } },
-    { id: "i3", name: { ar: "رعاية بلس", en: "Reaya Plus" } },
-    { id: "i4", name: { ar: "الدلتا الطبية", en: "Delta Medical" } },
-    { id: "i5", name: { ar: "أمان كير", en: "Aman Care" } },
-    { id: "i6", name: { ar: "النيل للرعاية", en: "Nile Health" } },
   ],
 };

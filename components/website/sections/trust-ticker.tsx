@@ -3,8 +3,8 @@
 import { BadgeCheck } from "lucide-react";
 import type { ListItem } from "@/lib/website/fields";
 import { t, type Background } from "@/lib/website/types";
-import { defineComponent, type SectionProps } from "../define";
-import { Marquee } from "../motion";
+import { defineDesign, type SectionProps } from "../define";
+import { Marquee } from "../carousel";
 import { useBackground } from "../parts";
 import { useSite } from "../site-root";
 
@@ -47,9 +47,8 @@ function TickerTrust({ config: c }: SectionProps<Config>) {
   );
 }
 
-export const tickerTrust = defineComponent<Config>({
+export const tickerTrust = defineDesign<Config>({
   id: "trust-ticker",
-  category: "trust",
   name: "شريط كلام متحرك",
   description: "سطر واحد يتحرك بالشهادات أو العضويات أو وعود العيادة. ضعه مباشرة بعد الواجهة.",
   Component: TickerTrust,
@@ -85,6 +84,7 @@ export const tickerTrust = defineComponent<Config>({
     {
       type: "select",
       key: "size",
+      shape: true,
       label: "الحجم",
       group: "layout",
       options: [

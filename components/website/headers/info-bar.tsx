@@ -3,8 +3,9 @@
 import { Clock, Phone as PhoneIcon } from "lucide-react";
 import { t, type Background } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
+import { defineDesign, type SectionProps } from "../define";
 import {
+  AccountLink,
   Container,
   LocaleLink,
   Phone,
@@ -111,6 +112,7 @@ function InfoBarHeader({ config: c, data }: SectionProps<Config>) {
               </ul>
             </nav>
             {c.showLocale && !c.showBar && <LocaleLink className="max-lg:hidden" />}
+            {c.showAccount && <AccountLink icon className="max-lg:hidden" />}
             {c.showCta && (
               <SiteButton
                 href={c.ctaHref}
@@ -136,6 +138,7 @@ function InfoBarHeader({ config: c, data }: SectionProps<Config>) {
                   />
                 ))}
               </nav>
+              {c.showAccount && <AccountLink className="px-5 py-3" />}
               <div className="mt-auto space-y-4 p-5">
                 {c.showPhone && data.phone && (
                   <Phone
@@ -165,12 +168,12 @@ function InfoBarHeader({ config: c, data }: SectionProps<Config>) {
   );
 }
 
-export const infoBarHeader = defineComponent<Config>({
+export const infoBarHeader = defineDesign<Config>({
   id: "header-info-bar",
-  category: "header",
   name: "شريط المعلومات",
   description:
     "صفّان: شريط علوي للهاتف والمواعيد والتواصل، وتحته الشعار والقائمة. اختره لعيادة يتصل بها المرضى كثيرًا.",
+  uses: ["contact", "branches"],
   Component: InfoBarHeader,
   defaults: {
     ...HEADER_DEFAULTS,

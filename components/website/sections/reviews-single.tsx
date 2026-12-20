@@ -4,7 +4,8 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { t } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
+import { ALIGN_COLUMN } from "../align";
+import { defineDesign, type SectionProps } from "../define";
 import { useSite } from "../site-root";
 import {
   Rating,
@@ -27,14 +28,13 @@ function SingleReviews({ config: c, data }: SectionProps<Config>) {
   if (!review) return null;
 
   const ar = locale === "ar";
-  const centered = c.align === "center";
   const arrow =
     "flex size-12 items-center justify-center border border-border transition-colors [transition-duration:var(--motion-fast)] hover:bg-secondary";
   const step = (by: number) => setIndex((i) => (i + by + total) % total);
 
   return (
     <Section id="reviews" config={c}>
-      <div className={cn("site-rise", centered && "flex flex-col items-center text-center")}>
+      <div className={cn("site-rise", "flex flex-col", ALIGN_COLUMN[c.align])}>
         <h2 className="text-[length:var(--step-1)] text-muted-foreground">
           {t(c.heading, locale)}
         </h2>
@@ -51,7 +51,8 @@ function SingleReviews({ config: c, data }: SectionProps<Config>) {
         <div
           className={cn(
             "flex w-full flex-wrap items-center gap-6 border-t border-border pt-6",
-            centered ? "justify-center" : "justify-between"
+            c.align === "center" ? "justify-center" : "justify-between",
+            c.align === "end" && "flex-row-reverse"
           )}
         >
           <div className={cn("flex flex-wrap items-center gap-x-5 gap-y-1")}>
@@ -92,13 +93,13 @@ function SingleReviews({ config: c, data }: SectionProps<Config>) {
   );
 }
 
-export const singleReviews = defineComponent<Config>({
+export const singleReviews = defineDesign<Config>({
   id: "reviews-single",
-  category: "reviews",
   name: "رأي واحد كبير",
   description:
     "رأي واحد بخط كبير والتنقل بين البقية بالأسهم. اختره عندما تكون الآراء قليلة لكنها قوية.",
   needs: "reviews",
+  uses: ["reviews"],
   Component: SingleReviews,
   defaults: {
     ...SECTION_DEFAULTS,

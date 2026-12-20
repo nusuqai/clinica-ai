@@ -3,7 +3,8 @@
 import type { ListItem } from "@/lib/website/fields";
 import { t } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
+import { ALIGN_TEXT } from "../align";
+import { defineDesign, type SectionProps } from "../define";
 import { CountUp, useCalm } from "../motion";
 import { rise, useInView } from "../parts";
 import { useSite } from "../site-root";
@@ -45,8 +46,8 @@ function NumbersStats({ config: c }: SectionProps<Config>) {
     <Section id="stats" config={c}>
       {c.layout === "lead" ? (
         <div className="grid items-end gap-x-16 gap-y-10 lg:grid-cols-[1.1fr_1fr]">
-          <div>
-            <SectionHead config={{ ...c, align: "start" }} />
+          <div className={ALIGN_TEXT[c.align]}>
+            <SectionHead config={c} stacked />
             <div className="site-rise">
               {value(
                 c.items[0],
@@ -117,7 +118,7 @@ function NumbersStats({ config: c }: SectionProps<Config>) {
                     c.layout === "row" && "px-4 sm:px-8 sm:first:ps-0",
                     c.layout === "cards" && "border border-border bg-surface p-6 lg:p-8",
                     c.layout === "rings" && "flex flex-col items-center text-center",
-                    c.align === "center" && c.layout !== "rings" && "text-center"
+                    c.layout !== "rings" && ALIGN_TEXT[c.align]
                   )}
                   style={{ ...rise(i), borderRadius: c.layout === "cards" ? c.radius : 0 }}
                 >
@@ -162,9 +163,8 @@ function Ring({ children }: { children: React.ReactNode }) {
   );
 }
 
-export const numbersStats = defineComponent<Config>({
+export const numbersStats = defineDesign<Config>({
   id: "stats-numbers",
-  category: "trust",
   name: "أرقام تعدّ تصاعديًا",
   description:
     "أرقام العيادة تعدّ عند ظهورها: صف، بطاقات، مربعات ملونة، دوائر، أو رقم واحد ضخم. اكتب فقط ما يمكن إثباته.",
@@ -245,6 +245,7 @@ export const numbersStats = defineComponent<Config>({
     {
       type: "select",
       key: "layout",
+      shape: true,
       label: "الشكل",
       group: "layout",
       options: [

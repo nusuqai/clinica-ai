@@ -6,8 +6,9 @@ import type { ReactNode } from "react";
 import { WhatsappIcon } from "@/components/icons/whatsapp-icon";
 import { t, type L10n } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
+import { defineDesign, type SectionProps } from "../define";
 import {
+  AccountLink,
   Container,
   LocaleLink,
   Phone,
@@ -78,6 +79,7 @@ function DirectoryHeader({ config: c, data }: SectionProps<Config>) {
                   </ul>
                 </nav>
                 {c.showLocale && <LocaleLink className="max-lg:hidden" />}
+                {c.showAccount && <AccountLink icon className="max-lg:hidden" />}
                 {c.showPhone && data.phone && (
                   <Phone
                     number={data.phone}
@@ -137,6 +139,7 @@ function DirectoryHeader({ config: c, data }: SectionProps<Config>) {
                     ))}
                   </nav>
                   {c.showLocale && <LocaleLink className="border-t border-border px-5 py-3" />}
+                  {c.showAccount && <AccountLink className="border-t border-border px-5 py-3" />}
                 </MenuDialog>
               </div>
             </PopoverPrimitive.Anchor>
@@ -254,12 +257,12 @@ function DockLink({ href, label, children }: { href: string; label: string; chil
   );
 }
 
-export const directoryHeader = defineComponent<Config>({
+export const directoryHeader = defineDesign<Config>({
   id: "header-directory",
-  category: "header",
   name: "دليل التخصصات",
   description:
     "زر واضح يفتح لوحة بكل التخصصات والفروع، وشريط ثابت أسفل الهاتف للاتصال والحجز. اختره لمركز به تخصصات كثيرة.",
+  uses: ["contact", "specialties", "branches"],
   Component: DirectoryHeader,
   defaults: {
     ...HEADER_DEFAULTS,

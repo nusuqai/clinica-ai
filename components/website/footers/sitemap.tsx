@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { WhatsappIcon } from "@/components/icons/whatsapp-icon";
 import { t, type L10n } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
+import { defineDesign, type SectionProps } from "../define";
 import {
   Container,
   Phone,
@@ -127,12 +127,12 @@ function SitemapFooter({ config: c, data }: SectionProps<Config>) {
   );
 }
 
-export const sitemapFooter = defineComponent<Config>({
+export const sitemapFooter = defineDesign<Config>({
   id: "footer-sitemap",
-  category: "footer",
   name: "خريطة الموقع",
   description:
     "أعمدة منظمة: العيادة، الروابط، التخصصات، والتواصل مع المواعيد. اختره لموقع به أقسام كثيرة.",
+  uses: ["contact", "branches", "specialties"],
   Component: SitemapFooter,
   defaults: {
     ...FOOTER_DEFAULTS,

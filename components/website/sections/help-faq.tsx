@@ -3,10 +3,9 @@
 import * as AccordionPrimitive from "@radix-ui/react-accordion";
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import type { ListItem } from "@/lib/website/fields";
 import { t, type L10n } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
+import { defineDesign, type SectionProps } from "../define";
 import { SiteButton, rise, waHref } from "../parts";
 import { useSite } from "../site-root";
 import {
@@ -18,9 +17,8 @@ import {
 } from "./shared";
 
 interface Config extends SectionConfig {
-  source: "own" | "general" | "service" | "topics";
+  source: "general" | "service" | "topics";
   serviceId: string | null;
-  items: ListItem[];
   layout: "side" | "stacked";
   askLabel: L10n;
 }
@@ -41,12 +39,7 @@ function FaqHelp({ config: c, data }: SectionProps<Config>) {
     : c.source === "service"
       ? c.serviceId
       : null;
-  const items =
-    c.source === "own"
-      ? c.items
-      : data.faqs
-          .filter((f) => f.serviceId === topic)
-          .map(({ question, answer }) => ({ question, answer }));
+  const items = data.faqs.filter((f) => f.serviceId === topic);
   if (!items.length) return null;
   const ask = t(c.askLabel, locale);
   const side = c.layout === "side";
@@ -55,7 +48,8 @@ function FaqHelp({ config: c, data }: SectionProps<Config>) {
       <div className={cn(side && "grid gap-x-20 lg:grid-cols-[1fr_1.6fr]")}>
         <SectionHead
           config={c}
-          className={cn(side && "md:flex-col md:items-start md:justify-start lg:gap-7")}
+          stacked={side}
+          className={cn(side && "lg:gap-7")}
           action={
             ask && data.whatsapp ? (
               <SiteButton href={waHref(data.whatsapp)} look="outline" radius={c.radius}>
@@ -123,52 +117,27 @@ function FaqHelp({ config: c, data }: SectionProps<Config>) {
   );
 }
 
-export const faqHelp = defineComponent<Config>({
+export const faqHelp = defineDesign<Config>({
   id: "help-faq",
-  category: "help",
   name: "الأسئلة الشائعة",
   description: "أسئلة تُفتح واحدًا بعد الآخر، وزر واتساب لمن لم يجد سؤاله.",
+  uses: ["faqs", "services", "contact"],
   Component: FaqHelp,
   defaults: {
     ...SECTION_DEFAULTS,
     heading: { ar: "قبل أن تحجز", en: "Before you book" },
     layout: "side",
-    source: "own",
+    source: "general",
     serviceId: null,
     askLabel: { ar: "اسأل على واتساب", en: "Ask on WhatsApp" },
-    items: [
-      {
-        question: { ar: "هل أحتاج إلى حجز مسبق؟", en: "Do I need an appointment?" },
-        answer: {
-          ar: "الحجز يضمن لك الموعد. يمكنك الحضور بدونه وسنراك بين المواعيد المحجوزة.",
-          en: "Booking guarantees your time. You can walk in too, and we will see you between booked visits.",
-        },
-      },
-      {
-        question: { ar: "كيف ألغي موعدي أو أغيره؟", en: "How do I cancel or change a visit?" },
-        answer: {
-          ar: "من رسالة التأكيد على واتساب، أو بالاتصال بنا قبل الموعد بساعتين على الأقل.",
-          en: "From the WhatsApp confirmation, or call us at least two hours before.",
-        },
-      },
-      {
-        question: { ar: "ما طرق الدفع؟", en: "How can I pay?" },
-        answer: {
-          ar: "نقدًا أو بالبطاقة أو إنستاباي داخل الفرع.",
-          en: "Cash, card or InstaPay at the branch.",
-        },
-      },
-      {
-        question: { ar: "ماذا أحضر معي؟", en: "What should I bring?" },
-        answer: {
-          ar: "أي تحاليل أو أشعة سابقة، وأسماء الأدوية التي تأخذها، وكارت التأمين إن وجد.",
-          en: "Earlier tests or scans, the names of medicines you take, and your insurance card if you have one.",
-        },
-      },
-    ],
   },
   variants: [
     { id: "side", name: "العنوان بجوار الأسئلة", config: {} },
+    {
+      id: "stacked",
+      name: "العنوان فوق الأسئلة",
+      config: { layout: "stacked", maxWidth: 860 },
+    },
     {
       id: "topics",
       name: "مقسمة حسب الخدمة",
@@ -190,10 +159,9 @@ export const faqHelp = defineComponent<Config>({
     {
       type: "select",
       key: "source",
-      label: "مصدر الأسئلة",
+      label: "أي أسئلة تظهر",
       group: "content",
       options: [
-        { value: "own", label: "مكتوبة في هذا القسم" },
         { value: "general", label: "أسئلة العيادة العامة" },
         { value: "service", label: "أسئلة خدمة واحدة" },
         { value: "topics", label: "الكل، مقسمة حسب الخدمة" },
@@ -208,18 +176,6 @@ export const faqHelp = defineComponent<Config>({
       when: { key: "source", in: ["service"] },
     },
     {
-      type: "items",
-      key: "items",
-      label: "الأسئلة",
-      group: "content",
-      max: 12,
-      when: { key: "source", in: ["own"] },
-      itemFields: [
-        { key: "question", label: "السؤال" },
-        { key: "answer", label: "الإجابة", multiline: true },
-      ],
-    },
-    {
       type: "text",
       key: "askLabel",
       label: "زر واتساب",
@@ -229,6 +185,7 @@ export const faqHelp = defineComponent<Config>({
     {
       type: "select",
       key: "layout",
+      shape: true,
       label: "مكان العنوان",
       group: "layout",
       options: [

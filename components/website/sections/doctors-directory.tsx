@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { t } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
+import { defineDesign, type SectionProps } from "../define";
 import { SiteButton, rise } from "../parts";
 import { useSite } from "../site-root";
 import {
@@ -114,13 +114,13 @@ function DirectoryDoctors({ config: c, data }: SectionProps<Config>) {
   );
 }
 
-export const directoryDoctors = defineComponent<Config>({
+export const directoryDoctors = defineDesign<Config>({
   id: "doctors-directory",
-  category: "doctors",
   name: "دليل الأطباء",
   description:
     "صف واحد لكل طبيب بكل معلوماته، مع اختيار الفرع. اختره لمركز به أطباء كثيرون أو بدون صور.",
   needs: "doctors",
+  uses: ["doctors", "branches"],
   Component: DirectoryDoctors,
   defaults: {
     ...SECTION_DEFAULTS,

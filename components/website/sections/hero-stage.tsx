@@ -4,7 +4,7 @@ import type { CSSProperties } from "react";
 import type { ListItem } from "@/lib/website/fields";
 import { t, type L10n } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
+import { defineDesign, type SectionProps } from "../define";
 import { rise, useBackground } from "../parts";
 import { useSite, useSiteData } from "../site-root";
 import { resolveHref } from "@/lib/website/links";
@@ -262,12 +262,12 @@ function Seal({
   );
 }
 
-export const stageHero = defineComponent<Config>({
+export const stageHero = defineDesign<Config>({
   id: "hero-stage",
-  category: "hero",
   name: "واجهة مركّبة",
   description:
     "خمسة تكوينات للصورة بجوار الكلام: قوس، صورتان متداخلتان، نصف شاشة، بطاقة، وصورة الطبيب كبيرة. العناصر تُرتّب وتُخفى بحرية.",
+  uses: ["ratings"],
   Component: StageHero,
   defaults: {
     ...PARTS_DEFAULTS,
@@ -366,6 +366,7 @@ export const stageHero = defineComponent<Config>({
     {
       type: "select",
       key: "composition",
+      shape: true,
       label: "التكوين",
       group: "layout",
       options: [

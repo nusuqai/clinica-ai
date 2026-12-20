@@ -20,22 +20,22 @@ by plain data (typed options, defaults, descriptions), never by code.
 
 ## 2. Agreed rules
 
-| Topic           | Decision                                                                                                     |
-| --------------- | ------------------------------------------------------------------------------------------------------------ |
-| Order of work   | Components first, UI only. No database, saving, publishing or integrations until the components are approved |
-| Where it lives  | Platform admin dashboard only (`/platform/website`)                                                          |
-| Two ways in     | **المكونات**: open one component and test it. **مواقع كاملة**: a whole website with all its configuration    |
-| Composition     | Pick components from the pool and order them freely. Also build a section from smaller pieces                |
-| Variants        | Really different layouts, not recolors. Few components, many variants through config                         |
-| Who can use     | Any clinic, any component. No specialty tags                                                                 |
-| Config          | Full freedom: text, images, order of parts, hide or show, colors, sizes, spacing                             |
-| Colors          | Ready palettes, custom palettes, gradients. No dark mode for now                                             |
-| Fonts           | Ready heading + text pairs                                                                                   |
-| Language        | Arabic first (RTL), with English                                                                             |
-| Animation       | One level for the whole site: none, subtle, rich. Always respects `prefers-reduced-motion`                   |
-| Data            | Doctors, services, prices, offers come from the clinic's data. A section with no data hides itself           |
-| Reference sites | We take layout ideas and build our own versions. No copying of code, images or text                          |
-| Out of bounds   | Branch `feat/website--builder` (earlier attempt) is not read or reused                                       |
+| Topic           | Decision                                                                                                           |
+| --------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Order of work   | Components first, UI only. No database, saving, publishing or integrations until the components are approved       |
+| Where it lives  | Platform admin dashboard only (`/platform/website`)                                                                |
+| Two ways in     | **المكونات**: open one component and test it. **مواقع كاملة**: a whole website with all its configuration          |
+| Composition     | Pick components from the pool and order them freely. Also build a section from smaller pieces                      |
+| Variants        | Really different layouts, not recolors. Few components, many variants through config                               |
+| Who can use     | Any clinic, any component. No specialty tags                                                                       |
+| Config          | Full freedom: text, images, order of parts, hide or show, colors, sizes, spacing                                   |
+| Colors          | Ready palettes, custom palettes, gradients. No dark mode for now                                                   |
+| Fonts           | Ready heading + text pairs                                                                                         |
+| Language        | Arabic first (RTL), with English                                                                                   |
+| Animation       | One level for the whole site: none, subtle, rich. Always respects `prefers-reduced-motion`                         |
+| Data            | From the clinic's data, or written for that one section (section 3.1). A section with nothing to show hides itself |
+| Reference sites | We take layout ideas and build our own versions. No copying of code, images or text                                |
+| Out of bounds   | Branch `feat/website--builder` (earlier attempt) is not read or reused                                             |
 
 ## 3. How it fits together
 
@@ -43,18 +43,42 @@ by plain data (typed options, defaults, descriptions), never by code.
 Site
  ├─ theme        palette, fonts, animation level
  ├─ media        images and videos uploaded for this website only
- └─ pages[]      address, title, required or custom
-     └─ sections[]   component id + only the options that differ from its defaults
+ ├─ header, footer, floating, chat     shared by every page
+ └─ pages[]      address, title, required or custom, bare (no header or footer)
+     └─ sections[]   component + variant + only what differs from that variant
 ```
 
-- **Component**: a section design with its options (`defineComponent`).
-- **Variant**: a named starting point of a component (a set of options).
+- **Component**: one kind of section (services, reviews, doctors…). There are 25
+  (`components/website/registry.ts`). Something that looks like another component is a
+  variant of it, never a component of its own.
+- **Variant**: a shape of a component, chosen in one place only. Behind it is a design
+  (code + options, `defineDesign`) and its starting options. An option that only sets
+  the shape is marked `shape: true` and is not shown again among the options.
 - **Custom section**: a section put together from pieces (heading, text, buttons,
   image, video, numbers, or any existing component).
 - **Parts**: the pieces inside a section (badge, heading, text, buttons, rating…).
   Where a component lists its parts, each can be moved or hidden.
 - **Link**: any button or link can go to a page, a section of a page, an external
   address, WhatsApp with a ready message, or a phone call.
+
+### 3.1 Where the content comes from
+
+Every design that shows clinic data lists it in `uses`, and the studio then offers:
+
+- **بيانات العيادة**: follows the clinic's records (default).
+- **محتوى خاص**: written for this section only. Starts as a copy of the clinic's
+  records and is stored in the section (`own`). It does not change with the clinic.
+
+The editor for each list is drawn from `lib/website/records.ts`. Booking is the one
+exception: always the clinic's records, so nobody books something that does not exist.
+Galleries, videos, steps, numbers, about and the moving strip hold their own content
+always, because the clinic has no such records.
+
+### 3.2 Sliders
+
+All sliders use **Embla** (`components/website/carousel.tsx`): finger, mouse drag,
+trackpad, arrows. On before/after cards, dragging on the image moves the comparison
+line; swiping starts from the rest of the card.
 
 Code: `lib/website/` (types, options, sample data), `components/website/` (the
 components and their registry), `app/platform/website/` (the studio),
@@ -80,6 +104,23 @@ components and their registry), `app/platform/website/` (the studio),
 | 14  | Ideas from RICCI: hero, reels slider, specialties slider                                                                           | See 4.1                                                                       |
 | 15  | Heroes of تجميل 6 and 7, hero and about of جراحة 3, hero of أطفال 2                                                                | FAY, Dr. Wafaa Awad, Dr. Morice Fekry, Extra Care Mivida. See 4.1             |
 | ★   | Every section dynamic: new variants by changing order or colors, or hiding anything                                                | Parts list + section colors + variants                                        |
+
+Later requests:
+
+| #   | Idea (2026-12-20)                                                                       |
+| --- | --------------------------------------------------------------------------------------- |
+| 16  | Floating buttons (WhatsApp, call, Facebook, Instagram…), and choosing which to add      |
+| 17  | Every section that shows data can also hold static content                              |
+| 18  | Variants shown once, not as chips and again as a dropdown                               |
+| 19  | Fewer components, more variants inside each                                             |
+| 20  | Screens for login, chat bubble and booking                                              |
+| 21  | Every component can manage its content                                                  |
+| 22  | Required pages are only those every website has                                         |
+| 23  | Sliders can be swiped, with a known package                                             |
+| 24  | Different headers instead of the centred logo                                           |
+| 25  | The clinic landing page's card deck as a slider variant                                 |
+| 26  | One component for any data, with images and many variants, instead of one for insurance |
+| 27  | Title alignment: start, middle or end of the line                                       |
 
 ### 4.1 What we saw on the reference sites
 
@@ -110,51 +151,63 @@ None of these sites has an interactive teeth, face or body diagram, so that one 
 
 ## 5. Required and custom pages
 
-**Recommendation: yes, do both, with one rule: a required page cannot be deleted, but
-its design is as free as any other page.**
+Decided 2026-12-20: required pages are only the ones the system itself needs. They
+cannot be deleted or moved, but their design is free.
 
-| Required page   | Address     | Why it must exist                                                      |
-| --------------- | ----------- | ---------------------------------------------------------------------- |
-| الرئيسية        | `/`         | The site needs a front door                                            |
-| الخدمات         | `/services` | Lists what can be booked; WhatsApp and the AI assistant can link to it |
-| الأطباء         | `/doctors`  | Same, for doctors                                                      |
-| الفروع والتواصل | `/contact`  | Addresses, hours, phones; patients and Google both look for it         |
+| Required page    | Address            |
+| ---------------- | ------------------ |
+| الرئيسية         | `/`                |
+| حجز موعد         | `/book`            |
+| تسجيل الدخول     | `/login`           |
+| حساب جديد        | `/register`        |
+| كود التأكيد      | `/verify-otp`      |
+| نسيت كلمة المرور | `/forgot-password` |
+| كلمة مرور جديدة  | `/reset-password`  |
 
-- Required pages start from a good default, so a new clinic is never empty. Their
-  address is fixed, so links we send on WhatsApp never break.
-- If a clinic has no services yet, the page stays in the builder but leaves the menu
-  (planned for the logic phase; today the menu switch is set by hand).
+- The account addresses are the ones the app already uses. These pages have no header or
+  footer by default (a switch in the page settings) and are not in the menu.
+- The form itself cannot be hidden or removed from its page; anything can be added around it.
+- `/book` was added by us to the owner's list, because every website books.
+- Services, doctors and contact are now ordinary pages. The samples have them; any site
+  can delete them.
 - Custom pages (about us, an offer, a campaign, one specialty) are free: any name,
   address and sections; they can be copied or deleted.
 - **Details pages** (one service, one doctor) should be a single design filled with
   each record, not a page built by hand for every service. They come with the logic
   phase because they need real records.
-- Booking stays the existing booking flow; the builder only links to it.
+- Booking and account screens follow the steps of the real ones (`book-appointment-modal.tsx`,
+  `app/(auth)`), so connecting them later does not change the design.
 
 ## 6. Status
 
 Legend: ✅ built (UI only, awaiting review) · ⬜ not started
 
-| #   | Request                      | Built                                                                                                                                                   | State |
-| --- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
-| 1   | Image galleries              | `media-gallery`: mosaic, trusted strip, circles, wide slider, two opposite strips                                                                       | ✅    |
-| 2   | Pages and links              | Site builder: add, copy, rename, move address, delete pages. One link picker everywhere: section, page, section of a page, external, WhatsApp, call     | ✅    |
-| 3   | Before/after + WhatsApp      | `results-cases`: slider, one large case, tap grid, story. Two WhatsApp buttons that name the case                                                       | ✅    |
-| 4   | Heroes: cases and video      | `hero-case`: wide, tall with numbers, dark. `hero-video`: full, centered, card over video, numbers strip                                                | ✅    |
-| 5   | Counting numbers             | `stats-numbers`: row, cards, photo tiles, rings, one giant. Also a part of `hero-case`, `hero-video`, `hero-stage`, `about-profile`                     | ✅    |
-| 6   | Assessment                   | `assess-quiz`: question beside answers, one large question, chat. Ends with service, price, doctor, nearest date                                        | ✅    |
-| 7   | Reviews slider + source      | `reviews-slider`: cards, centered, two streams, deck. Sources: Google, patient, Facebook, Instagram                                                     | ✅    |
-| 8   | Build your own section       | `custom-section`: 7 pieces plus any ready component, in one to three columns                                                                            | ✅    |
-| 9   | Media                        | Library dialog: upload, choose an uploaded file, or paste an address                                                                                    | ✅    |
-| 10  | FAQs                         | `help-faq`: written here, general, one service, or all by topic                                                                                         | ✅    |
-| 11  | Services on a diagram + more | `services-diagram`: teeth, face, body, with a point editor. `services-showcase`: cards, slider, photos, rows, list. `services-panels`: expanding photos | ✅    |
-| 12  | Required and custom pages    | Four required pages, custom pages free (section 5)                                                                                                      | ✅    |
-| 13  | Steps                        | `steps-flow`: story by year, side line, stages, slider, color blocks                                                                                    | ✅    |
-| 14  | RICCI ideas                  | `hero-stage` "arch", `media-reels` (fan, center, slider, row), `services-panels`                                                                        | ✅    |
-| 15  | Chosen heroes and about      | `hero-stage`: offset, edge, portrait, card. `about-profile`. `trust-ticker`                                                                             | ✅    |
-| ★   | Dynamic sections             | Parts order and hiding, section color, background, variants, hide or move any section                                                                   | ✅    |
-
-Also new: `contact-branches` (branch picker or cards), needed by the contact page.
+| #      | Request                      | Built                                                                                                                                                | State |
+| ------ | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| 1      | Image galleries              | `gallery`: mosaic, grid, trusted strip, circles, slider, two strips                                                                                  | ✅    |
+| 2      | Pages and links              | Site builder: add, copy, rename, move, delete pages. One link picker everywhere                                                                      | ✅    |
+| 3      | Before/after + WhatsApp      | `results`: slider, one large case, grid, story, compare one or all                                                                                   | ✅    |
+| 4      | Heroes: cases and video      | `hero` (16 variants), among them wide, tall, dark (cases) and full, center, panel, strip (video)                                                     | ✅    |
+| 5      | Counting numbers             | `numbers`: row, cards, photo tiles, rings, one giant, facts. Also a part of some heroes                                                              | ✅    |
+| 6      | Assessment                   | `quiz`: beside answers, one large question, chat                                                                                                     | ✅    |
+| 7      | Reviews slider + source      | `reviews`: cards, centered, two streams, deck, single, wall                                                                                          | ✅    |
+| 8      | Build your own section       | `custom`: 7 pieces plus any ready component, in one to three columns                                                                                 | ✅    |
+| 9      | Media                        | Library dialog: upload, choose an uploaded file, or paste an address                                                                                 | ✅    |
+| 10     | FAQs                         | `faq`: side, stacked, all by topic, one service                                                                                                      | ✅    |
+| 11     | Services on a diagram + more | `services` (14 variants): cards, slider, menu, specialties, teeth, face, body…                                                                       | ✅    |
+| 12, 22 | Required and custom pages    | Section 5                                                                                                                                            | ✅    |
+| 13     | Steps                        | `steps`: story by year, side line, stages, slider, color blocks, short steps                                                                         | ✅    |
+| 14, 15 | RICCI and the chosen heroes  | Variants of `hero`, `reels`, `services`, `about`, `ticker`                                                                                           | ✅    |
+| ★      | Dynamic sections             | Parts order and hiding, section color, background, hide or move any section                                                                          | ✅    |
+| 16     | Floating contact buttons     | `floating`: stack, menu, WhatsApp with a greeting, side strip, bottom bar                                                                            | ✅    |
+| 17, 21 | Static content               | Section 3.1                                                                                                                                          | ✅    |
+| 18, 19 | One picker, fewer components | Section 3. 25 components                                                                                                                             | ✅    |
+| 20     | Login, chat, booking         | `account` (5 screens × 3 variants), `chat` (3), `booking` (3). Screens only: nothing is sent or checked                                              | ✅    |
+| 23     | Swiping                      | Section 3.2                                                                                                                                          | ✅    |
+| 24     | Headers                      | `header`: `sign` (logo on a hanging sign), `full-menu` (full-screen menu)                                                                            | ✅    |
+| 25     | Card deck                    | `deck` variant of doctors, services, packages, offers, results, reviews, gallery, reels and data. The steps slider has none: steps are read in order | ✅    |
+| 26     | General data                 | `data`: 10 variants. Rows are typed in the section: image, title, text, note, link                                                                   | ✅    |
+| 27     | Alignment                    | `components/website/align.ts`, used by every section title, the custom section's pieces and the invitation footer                                    | ✅    |
 
 Rules worth knowing:
 
@@ -162,6 +215,11 @@ Rules worth knowing:
 - A link to a section that is not on the open page goes to the page that has it
   (`ANCHOR_PAGE` in `lib/website/links.ts`). The public site must do the same.
 - Changing a page's address updates every link that points at it.
+- Floating buttons take the number, address and map from the clinic's data; a button can
+  have its own instead. One with no address is not shown to visitors. The list of
+  channels is `lib/website/channels.ts`; a new app is one entry there plus an icon.
+- On phones a floating bar replaces the header's bottom bar, and floating buttons stand
+  above it, so they never cover each other.
 - All sample numbers, reviews, cases and doctors are invented. The two sample videos
   were made from the landing page photos.
 
@@ -174,28 +232,37 @@ Nothing below exists yet. It needs approval of the components first.
   with size limits and automatic resizing. Today an uploaded file lives in the open
   browser tab only.
 - **New clinic data**: before/after cases (with written patient consent), website
-  reviews and their source, insurers, questions per service, quiz questions, diagram
+  reviews and their source, questions per service, quiz questions, diagram
   points, photos for services, doctor photos, patient complaints.
 - **Reviews**: patient feedback already exists in `AppointmentFeedback`, but showing it
   publicly needs the patient's consent. Google reviews need a Google connection, whose
   limits must be checked before we promise "all reviews". Instagram and Facebook reviews
   would be typed in with a link.
+- **Social links**: read them from `ClinicSocial`, which already exists. Messenger is not
+  one of its platforms, so its address is typed in the button.
 - **Nearest date** in the quiz and doctor cards from real availability.
 - **Quiz answers** sent on WhatsApp are health information: decide whether to store them.
+- **Account, booking and chat screens**: connect them to the real sign-in, free times and
+  assistant. Booking shows sample times today.
 - **AI assembly** of a site from the registry.
 
 ## 8. Open questions
 
-1. Are the four required pages right, or should offers or FAQs be required too?
+1. `/book` as a required page: agreed?
 2. Should clinics edit their own site later, or only the platform team?
 3. Who confirms that a patient agreed to show their before/after photos?
 
 ## 9. Work log
 
-| Date       | Work                                                                                                                                                                       |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-19 | Reference sites collected and sorted. Approach agreed                                                                                                                      |
-| 2026-12-19 | Catalogue, 4 headers, 4 footers, colors, fonts (commit `7127df0`)                                                                                                          |
-| 2026-12-19 | 21 sections from our own ideas and 4 sample sites                                                                                                                          |
-| 2026-12-19 | Owner's 15 ideas received, reference sites studied in the browser, this document written                                                                                   |
-| 2026-12-19 | The 15 requests: 17 new components with named variants, media library, link picker, quiz, diagram and section editors, site builder with pages. Samples are now multi-page |
+| Date       | Work                                                                                                                                                                                                                                                                 |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-19 | Reference sites collected and sorted. Approach agreed                                                                                                                                                                                                                |
+| 2026-12-19 | Catalogue, 4 headers, 4 footers, colors, fonts (commit `7127df0`)                                                                                                                                                                                                    |
+| 2026-12-19 | 21 sections from our own ideas and 4 sample sites                                                                                                                                                                                                                    |
+| 2026-12-19 | Owner's 15 ideas received, reference sites studied in the browser, this document written                                                                                                                                                                             |
+| 2026-12-19 | The 15 requests: 17 new components with named variants, media library, link picker, quiz, diagram and section editors, site builder with pages. Samples are now multi-page                                                                                           |
+| 2026-12-20 | Floating contact buttons: 5 variants, 12 kinds of button, shared by all pages of a site                                                                                                                                                                              |
+| 2026-12-20 | Owner's 7 comments: components merged into 25 with variants, one variant picker, own content per section, account, booking and chat screens, new required pages, Embla sliders                                                                                       |
+| 2026-12-20 | Chat window larger by default (480 × 720), with three sizes to choose from                                                                                                                                                                                           |
+| 2026-12-20 | Centred-logo headers replaced by two others: a hanging sign and a full-screen menu. The card deck of the clinic landing page added as the `deck` variant of doctors, services, packages, offers, results, reviews, gallery and reels (`components/website/deck.tsx`) |
+| 2026-12-20 | `data` component (10 variants) replaces `insurance`, and the `insurers` list is gone from the clinic data. Titles can sit at the end of the line                                                                                                                     |

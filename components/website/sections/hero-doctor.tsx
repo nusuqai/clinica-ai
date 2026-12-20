@@ -1,7 +1,7 @@
 "use client";
 
 import { t } from "@/lib/website/types";
-import { defineComponent, type SectionProps } from "../define";
+import { defineDesign, type SectionProps } from "../define";
 import { Container, SiteButton, rise, useBackground, useInView } from "../parts";
 import { useSite } from "../site-root";
 import {
@@ -94,13 +94,13 @@ function DoctorHero({ config: c, data }: SectionProps<Config>) {
   );
 }
 
-export const doctorHero = defineComponent<Config>({
+export const doctorHero = defineDesign<Config>({
   id: "hero-doctor",
-  category: "hero",
   name: "الطبيب هو العنوان",
   description:
     "اسم الطبيب بخط ضخم بجوار صورته، وتحتهما خبرته ومكانه وأقرب موعد. اختره لعيادة الطبيب الواحد.",
   needs: "doctors",
+  uses: ["doctors"],
   Component: DoctorHero,
   defaults: {
     ...HERO_DEFAULTS,

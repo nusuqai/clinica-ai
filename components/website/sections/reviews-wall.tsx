@@ -2,7 +2,7 @@
 
 import { t } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
+import { defineDesign, type SectionProps } from "../define";
 import { rise } from "../parts";
 import { useSite } from "../site-root";
 import {
@@ -58,12 +58,12 @@ function WallReviews({ config: c, data }: SectionProps<Config>) {
   );
 }
 
-export const wallReviews = defineComponent<Config>({
+export const wallReviews = defineDesign<Config>({
   id: "reviews-wall",
-  category: "reviews",
   name: "حائط الآراء",
   description: "آراء كثيرة بأطوال مختلفة بجوار بعضها، والقصير منها يظهر بخط كبير.",
   needs: "reviews",
+  uses: ["reviews"],
   Component: WallReviews,
   defaults: {
     ...SECTION_DEFAULTS,

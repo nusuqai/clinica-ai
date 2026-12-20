@@ -25,6 +25,8 @@ import type {
 } from "@/lib/website/fields";
 import type { Background, L10n } from "@/lib/website/types";
 import { BackgroundControl } from "./background-control";
+import type { Channel } from "@/lib/website/channels";
+import { ChannelsControl } from "./channels-control";
 import { ColorInput } from "./color-input";
 import { LinkControl } from "./link-control";
 import {
@@ -52,9 +54,16 @@ interface Props {
 export function FieldControl({ field, value, onChange, onReset }: Props) {
   const id = useId();
   const { locale, theme } = useStudio();
-  const localized = ["text", "links", "items", "actions", "quiz", "points", "blocks"].includes(
-    field.type
-  );
+  const localized = [
+    "text",
+    "links",
+    "items",
+    "actions",
+    "quiz",
+    "points",
+    "blocks",
+    "channels",
+  ].includes(field.type);
   const inline = field.type === "boolean";
 
   const label = (
@@ -217,6 +226,9 @@ export function FieldControl({ field, value, onChange, onReset }: Props) {
           onChange={onChange}
         />
       );
+      break;
+    case "channels":
+      control = <ChannelsControl value={value as Channel[]} max={field.max} onChange={onChange} />;
       break;
     case "blocks":
       control = <BlocksControl value={value as Block[]} onChange={onChange} />;

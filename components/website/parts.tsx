@@ -14,25 +14,25 @@ import {
   Bone,
   Ear,
   Eye,
-  Facebook,
   HeartPulse,
-  Instagram,
   Smile,
   Sparkles,
   Stethoscope,
-  Youtube,
+  UserRound,
   type LucideIcon,
 } from "lucide-react";
 import { actionVars, backgroundProps } from "@/lib/website/colors";
 import { t, type Background, type SiteData } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
 import { resolveHref } from "@/lib/website/links";
+import { CHANNEL_ICONS } from "./channel-icons";
 import { useSite, useSiteData } from "./site-root";
 
 /** Small interface words the components own; everything else is config or data. */
 export const WORDS = {
   menu: { ar: "القائمة", en: "Menu" },
   close: { ar: "إغلاق", en: "Close" },
+  account: { ar: "تسجيل الدخول", en: "Sign in" },
   call: { ar: "اتصال", en: "Call" },
   whatsapp: { ar: "واتساب", en: "WhatsApp" },
   directions: { ar: "افتح الموقع على الخريطة", en: "Open in maps" },
@@ -43,8 +43,6 @@ export const WORDS = {
   nav: { ar: "أقسام الموقع", en: "Site sections" },
   rights: { ar: "جميع الحقوق محفوظة", en: "All rights reserved" },
 };
-
-const SOCIAL_ICONS = { facebook: Facebook, instagram: Instagram, youtube: Youtube };
 
 const SPECIALTY_ICONS: Record<string, LucideIcon> = {
   smile: Smile,
@@ -189,7 +187,7 @@ export function SocialLinks({ data, className }: { data: SiteData; className?: s
   return (
     <ul className={cn("flex items-center gap-1", className)}>
       {data.socials.map(({ platform, url }) => {
-        const Icon = SOCIAL_ICONS[platform];
+        const Icon = CHANNEL_ICONS[platform];
         return (
           <li key={platform}>
             <a
@@ -203,6 +201,27 @@ export function SocialLinks({ data, className }: { data: SiteData; className?: s
         );
       })}
     </ul>
+  );
+}
+
+/** To the patient's account. An icon in a bar, with its name in a menu. */
+export function AccountLink({ icon = false, className }: { icon?: boolean; className?: string }) {
+  const { locale } = useSite();
+  const label = WORDS.account[locale];
+  return (
+    <a
+      href="/login"
+      aria-label={icon ? label : undefined}
+      title={icon ? label : undefined}
+      className={cn(
+        "inline-flex min-h-11 shrink-0 items-center gap-2 transition-colors [transition-duration:var(--motion-fast)] hover:text-brand-ink",
+        icon && "w-11 justify-center rounded-full text-heading hover:bg-secondary",
+        className
+      )}
+    >
+      <UserRound aria-hidden className="size-5" />
+      {!icon && label}
+    </a>
   );
 }
 

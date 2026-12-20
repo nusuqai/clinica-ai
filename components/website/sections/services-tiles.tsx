@@ -2,7 +2,7 @@
 
 import { t, type Background } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
+import { defineDesign, type SectionProps } from "../define";
 import { rise, specialtyIcon, useBackground } from "../parts";
 import { useSite } from "../site-root";
 import {
@@ -95,12 +95,12 @@ function TilesServices({ config: c, data }: SectionProps<Config>) {
   );
 }
 
-export const tilesServices = defineComponent<Config>({
+export const tilesServices = defineDesign<Config>({
   id: "services-tiles",
-  category: "services",
   name: "شبكة التخصصات",
   description: "كل تخصص في مربع، وأول تخصص كبير بصورة. اختره لإبراز التخصص الأهم وسط بقية الأقسام.",
   needs: "specialties",
+  uses: ["specialties"],
   Component: TilesServices,
   defaults: {
     ...SECTION_DEFAULTS,

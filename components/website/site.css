@@ -41,7 +41,32 @@
 @media (max-width: 1023px) {
   .site-root:has([data-site-dock]) {
     padding-bottom: 72px;
+    /* Floating buttons stand above the dock. */
+    --dock: 72px;
   }
+  /* A floating bar does the dock's job, so it takes its place. */
+  .site-root:has([data-floating-bar]) {
+    padding-bottom: 72px;
+  }
+  .site-root:has([data-floating-bar]) [data-site-dock] {
+    display: none;
+  }
+}
+
+/* A slow ring around a floating button. */
+@keyframes site-pulse {
+  from {
+    opacity: 0.5;
+  }
+  70%,
+  to {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+.site-pulse {
+  opacity: 0;
+  animation: site-pulse 2.6s var(--motion-ease) infinite;
 }
 
 /* One entrance, at the "rich" level only. */
@@ -70,21 +95,7 @@
   }
 }
 
-/* A row that keeps moving. The track holds its content twice, so half of its
-   width is one full turn. */
-@keyframes site-marquee {
-  to {
-    transform: translateX(var(--marquee-end));
-  }
-}
-.site-marquee-track {
-  animation: site-marquee var(--marquee-time, 40s) linear infinite;
-}
-.site-marquee:hover .site-marquee-track,
-.site-marquee:focus-within .site-marquee-track,
-.site-marquee[data-paused="true"] .site-marquee-track {
-  animation-play-state: paused;
-}
+/* A row that scrolls without showing a bar. */
 .site-slider {
   scrollbar-width: none;
 }

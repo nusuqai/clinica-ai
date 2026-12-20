@@ -4,8 +4,16 @@ import { Menu, Phone as PhoneIcon, X } from "lucide-react";
 import { useState } from "react";
 import { t } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
-import { LocaleLink, SiteButton, SiteLogo, WORDS, telHref, useBackground } from "../parts";
+import { defineDesign, type SectionProps } from "../define";
+import {
+  AccountLink,
+  LocaleLink,
+  SiteButton,
+  SiteLogo,
+  WORDS,
+  telHref,
+  useBackground,
+} from "../parts";
 import { useSite } from "../site-root";
 import { HEADER_DEFAULTS, IconButton, headerFields, type HeaderConfig, isCurrent } from "./shared";
 
@@ -89,6 +97,7 @@ function FloatingHeader({ config: c, data }: SectionProps<Config>) {
           </nav>
           <div className="flex items-center justify-end gap-2 lg:min-w-44 lg:shrink-0">
             {c.showLocale && <LocaleLink className="px-2 max-lg:hidden" />}
+            {c.showAccount && <AccountLink icon className="max-lg:hidden" />}
             {c.showPhone && data.phone && (
               <a
                 href={telHref(data.phone)}
@@ -155,6 +164,7 @@ function FloatingHeader({ config: c, data }: SectionProps<Config>) {
                 </SiteButton>
               )}
               {c.showLocale && <LocaleLink className="px-3" />}
+              {c.showAccount && <AccountLink className="px-3" />}
             </div>
           </div>
         </div>
@@ -163,12 +173,12 @@ function FloatingHeader({ config: c, data }: SectionProps<Config>) {
   );
 }
 
-export const floatingHeader = defineComponent<Config>({
+export const floatingHeader = defineDesign<Config>({
   id: "header-floating",
-  category: "header",
   name: "الكبسولة العائمة",
   description:
     "شريط منفصل عن حواف الشاشة يطفو فوق الصورة الرئيسية. اختره لموقع حديث يبدأ بصورة كبيرة.",
+  uses: ["contact"],
   Component: FloatingHeader,
   defaults: {
     ...HEADER_DEFAULTS,

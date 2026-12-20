@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { t, type L10n, type SiteData } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
+import { defineDesign, type SectionProps } from "../define";
 import { SiteButton, rise } from "../parts";
 import { useSite } from "../site-root";
 import { Picture, serviceImage } from "./kit";
@@ -115,13 +115,13 @@ function PanelsServices({ config: c, data }: SectionProps<Config>) {
   );
 }
 
-export const panelsServices = defineComponent<Config>({
+export const panelsServices = defineDesign<Config>({
   id: "services-panels",
-  category: "services",
   name: "ألواح تتمدد",
   description:
     "صور طولية متجاورة؛ التي يشير إليها الزائر تتمدد وتعرض التفاصيل. من ٣ إلى ٦ تخصصات أو خدمات، وتحتاج صورًا جيدة.",
   needs: "specialties",
+  uses: ["specialties", "services"],
   Component: PanelsServices,
   defaults: {
     ...SECTION_DEFAULTS,
@@ -152,6 +152,7 @@ export const panelsServices = defineComponent<Config>({
     {
       type: "select",
       key: "source",
+      shape: true,
       label: "ماذا تعرض",
       group: "content",
       options: [

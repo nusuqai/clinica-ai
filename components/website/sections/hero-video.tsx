@@ -2,7 +2,7 @@
 
 import { t } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
+import { defineDesign, type SectionProps } from "../define";
 import { Container, useBackground } from "../parts";
 import { useSite } from "../site-root";
 import {
@@ -85,12 +85,12 @@ function VideoHero({ config: c, data }: SectionProps<Config>) {
   );
 }
 
-export const videoHero = defineComponent<Config>({
+export const videoHero = defineDesign<Config>({
   id: "hero-video",
-  category: "hero",
   name: "فيديو في الخلفية",
   description:
     "فيديو صامت للعيادة خلف الكلام. غيّر الإطار ومكان الكلام ودرجة التعتيم لتحصل على شكل مختلف. بدون حركة تظهر الصورة الثابتة.",
+  uses: ["ratings"],
   Component: VideoHero,
   defaults: {
     ...PARTS_DEFAULTS,

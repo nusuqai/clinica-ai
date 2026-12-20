@@ -3,7 +3,7 @@
 import { ChevronDown } from "lucide-react";
 import { t, type Background, type L10n } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
+import { defineDesign, type SectionProps } from "../define";
 import { SiteButton, rise, useBackground } from "../parts";
 import { useSite } from "../site-root";
 import { HERO_DEFAULTS, HeroHeading, Photo, Section, heroFields, type HeroConfig } from "./shared";
@@ -106,12 +106,12 @@ function FinderHero({ config: c, data }: SectionProps<Config>) {
   );
 }
 
-export const finderHero = defineComponent<Config>({
+export const finderHero = defineDesign<Config>({
   id: "hero-finder",
-  category: "hero",
   name: "ابحث عن موعدك",
   description:
     "عنوان كبير وصورة، وفوقها شريط يختار منه المريض التخصص والطبيب والفرع. اختره لمركز به أكثر من تخصص أو فرع.",
+  uses: ["specialties", "doctors", "branches"],
   Component: FinderHero,
   defaults: {
     ...HERO_DEFAULTS,

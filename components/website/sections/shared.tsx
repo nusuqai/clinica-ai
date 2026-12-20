@@ -14,6 +14,7 @@ import {
 } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
 import { accentVars } from "@/lib/website/colors";
+import { ALIGN_COLUMN, ALIGN_OPTIONS, type Align } from "../align";
 import {
   BUTTON_LOOKS,
   Container,
@@ -31,7 +32,7 @@ export type FieldOf<C> = Field & { key: keyof C & string };
 export interface SectionConfig {
   heading: L10n;
   intro: L10n;
-  align: "start" | "center";
+  align: Align;
   background: Background;
   accentColor: string | null;
   maxWidth: number;
@@ -73,10 +74,7 @@ const SECTION_FIELDS: FieldOf<SectionConfig>[] = [
     key: "align",
     label: "محاذاة العنوان",
     group: "layout",
-    options: [
-      { value: "start", label: "مع بداية السطر" },
-      { value: "center", label: "في المنتصف" },
-    ],
+    options: ALIGN_OPTIONS,
   },
   { type: "background", key: "background", label: "الخلفية", group: "style" },
   ACCENT_FIELD,
@@ -161,23 +159,29 @@ export function Section({
 export function SectionHead({
   config: c,
   action,
+  stacked = false,
   className,
 }: {
   config: Pick<SectionConfig, "heading" | "intro" | "align">;
   /** Sits at the far end of the heading row. */
   action?: ReactNode;
+  /** In a narrow column: the action goes under the heading. */
+  stacked?: boolean;
   className?: string;
 }) {
   const { locale } = useSite();
   const heading = t(c.heading, locale);
   const intro = t(c.intro, locale);
   if (!heading && !intro && !action) return null;
-  const centered = c.align === "center";
   return (
     <div
       className={cn(
         "site-rise mb-10 flex flex-col gap-5 md:mb-12",
-        centered ? "items-center text-center" : "md:flex-row md:items-end md:justify-between",
+        ALIGN_COLUMN[c.align],
+        !stacked && c.align !== "center" && "md:items-end md:justify-between",
+        // The heading takes the end of the line, so the action moves to its start.
+        !stacked && c.align === "start" && "md:flex-row",
+        !stacked && c.align === "end" && "md:flex-row-reverse",
         className
       )}
     >
@@ -407,3 +411,31 @@ export function NextSlot({ doctor, className }: { doctor: SiteDoctor; className?
     </p>
   );
 }
+
+// ─── The panel beside a deck of cards ──────────────────────────────────────────
+
+export interface PanelConfig {
+  showPanel: boolean;
+  panelImage: string | null;
+}
+export const PANEL_DEFAULTS: PanelConfig = {
+  showPanel: true,
+  panelImage: "/landing/summary-bg.jpg",
+};
+export const PANEL_FIELDS: FieldOf<PanelConfig>[] = [
+  {
+    type: "boolean",
+    key: "showPanel",
+    label: "لوحة بجوار الكروت",
+    description: "اسم الكارت الظاهر وتفاصيله وترتيبه.",
+    group: "layout",
+    when: { key: "layout", in: ["deck"] },
+  },
+  {
+    type: "image",
+    key: "panelImage",
+    label: "صورة اللوحة",
+    group: "content",
+    when: { key: "layout", in: ["deck"] },
+  },
+];

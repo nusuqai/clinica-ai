@@ -1,12 +1,14 @@
 "use client";
 
 import { Quote } from "lucide-react";
-import { useState } from "react";
+import { Fragment } from "react";
 import type { ActionItem } from "@/lib/website/fields";
 import { t, type ReviewSource, type SiteReview } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
-import { Arrows, Marquee, Slider } from "../motion";
+import { ALIGN_ROW } from "../align";
+import { defineDesign, type SectionProps } from "../define";
+import { Marquee, Slider } from "../carousel";
+import { Deck } from "../deck";
 import { rise } from "../parts";
 import { useSite } from "../site-root";
 import { Actions, RatingLine, SOURCES } from "./kit";
@@ -32,7 +34,6 @@ interface Config extends SectionConfig {
 
 function ReviewsSlider({ config: c, data }: SectionProps<Config>) {
   const { locale } = useSite();
-  const [at, setAt] = useState(0);
   const reviews = data.reviews.filter(
     (r) =>
       (!c.reviewIds.length || c.reviewIds.includes(r.id)) &&
@@ -45,7 +46,6 @@ function ReviewsSlider({ config: c, data }: SectionProps<Config>) {
   const card = (r: SiteReview, large = false) => (
     <Card review={r} large={large} showSource={c.showSource} radius={c.radius} />
   );
-  const move = (by: number) => setAt((at + by + reviews.length) % reviews.length);
 
   return (
     <Section id="reviews" config={c}>
@@ -101,44 +101,13 @@ function ReviewsSlider({ config: c, data }: SectionProps<Config>) {
       )}
 
       {c.layout === "deck" && (
-        <div className="site-rise mx-auto max-w-2xl" style={rise(1)}>
-          <div className="relative pb-10">
-            {/* The next two wait behind, so it is clear there is more. */}
-            {[2, 1].map(
-              (n) =>
-                reviews.length > n && (
-                  <div
-                    key={n}
-                    aria-hidden
-                    className="absolute inset-x-0 bottom-0 top-0 border border-border bg-surface"
-                    style={{
-                      borderRadius: c.radius * 1.3,
-                      transform: `translateY(${-20 + n * 14}px) scale(${1 - n * 0.05})`,
-                      opacity: 1 - n * 0.3,
-                    }}
-                  />
-                )
-            )}
-            <div
-              key={reviews[at % reviews.length].id}
-              aria-live="polite"
-              className="site-fade relative"
-            >
-              {card(reviews[at % reviews.length], true)}
-            </div>
-          </div>
-          {reviews.length > 1 && (
-            <div className="flex items-center justify-center gap-4">
-              <Arrows onMove={move} />
-            </div>
-          )}
-        </div>
+        <Deck label={heading} width={560} radius={c.radius * 1.3}>
+          {reviews.map((r) => (
+            <Fragment key={r.id}>{card(r, true)}</Fragment>
+          ))}
+        </Deck>
       )}
-      <Actions
-        items={c.actions}
-        radius={c.radius}
-        className={cn("mt-10", c.align === "center" && "justify-center")}
-      />
+      <Actions items={c.actions} radius={c.radius} className={cn("mt-10", ALIGN_ROW[c.align])} />
     </Section>
   );
 }
@@ -214,13 +183,13 @@ function Card({
   );
 }
 
-export const sliderReviews = defineComponent<Config>({
+export const sliderReviews = defineDesign<Config>({
   id: "reviews-slider",
-  category: "reviews",
   name: "سلايدر الآراء ومصدرها",
   description:
     "آراء تتحرك، ومع كل رأي مصدره: جوجل، فيسبوك، إنستجرام، أو كتبه المريض للعيادة. ومتوسط التقييم بجوار العنوان.",
   needs: "reviews",
+  uses: ["reviews", "ratings"],
   Component: ReviewsSlider,
   defaults: {
     ...SECTION_DEFAULTS,
@@ -252,7 +221,7 @@ export const sliderReviews = defineComponent<Config>({
     },
     {
       id: "deck",
-      name: "كروت فوق بعض",
+      name: "كروت متراكبة",
       config: {
         layout: "deck",
         align: "center",
@@ -284,13 +253,14 @@ export const sliderReviews = defineComponent<Config>({
     {
       type: "select",
       key: "layout",
+      shape: true,
       label: "الحركة",
       group: "layout",
       options: [
         { value: "cards", label: "سلايدر بطاقات" },
         { value: "center", label: "رأي كبير في المنتصف" },
         { value: "stream", label: "صفان يتحركان" },
-        { value: "deck", label: "كروت فوق بعض" },
+        { value: "deck", label: "كروت متراكبة" },
       ],
     },
     {

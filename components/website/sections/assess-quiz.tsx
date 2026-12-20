@@ -6,7 +6,7 @@ import type { QuizQuestion } from "@/lib/website/fields";
 import { whatsappLink } from "@/lib/website/links";
 import { t, type L10n, type SiteData, type SiteService } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
+import { defineDesign, type SectionProps } from "../define";
 import { SiteButton } from "../parts";
 import { useSite } from "../site-root";
 import { Picture, serviceImage } from "./kit";
@@ -155,10 +155,7 @@ function QuizAssess({ config: c, data }: SectionProps<Config>) {
       {c.layout === "split" && (
         <div className="grid items-start gap-10 lg:grid-cols-[1fr_1.25fr] lg:gap-16">
           <div>
-            <SectionHead
-              config={{ ...c, align: "start" }}
-              className="mb-6 md:mb-6 md:flex-col md:items-start"
-            />
+            <SectionHead config={c} stacked className="mb-6 md:mb-6" />
             {chosen.length > 0 && (
               <ol className="border-t border-border">
                 {chosen.map((x, i) => (
@@ -188,7 +185,7 @@ function QuizAssess({ config: c, data }: SectionProps<Config>) {
 
       {c.layout === "focus" && (
         <div className="mx-auto max-w-3xl">
-          <SectionHead config={{ ...c, align: "center" }} />
+          <SectionHead config={c} />
           {progress}
           <Question text={done ? "" : t(questions[at].text, locale)} step={at} large>
             {done ? (
@@ -206,7 +203,7 @@ function QuizAssess({ config: c, data }: SectionProps<Config>) {
 
       {c.layout === "chat" && (
         <div className="mx-auto max-w-2xl">
-          <SectionHead config={{ ...c, align: "center" }} />
+          <SectionHead config={c} />
           <div className={cn(card, "space-y-4")} style={round}>
             {chosen.map((x, i) => (
               <div key={i} className="space-y-3">
@@ -391,13 +388,13 @@ const option = (ar: string, en: string, ...serviceIds: string[]) => ({
   serviceIds,
 });
 
-export const quizAssess = defineComponent<Config>({
+export const quizAssess = defineDesign<Config>({
   id: "assess-quiz",
-  category: "help",
   name: "تقييم يقترح الخدمة",
   description:
     "أسئلة قصيرة تنتهي بخدمة مقترحة وطبيبها وأقرب موعد. كل إجابة تُربط بخدمات من العيادة. اقتراح وليس تشخيصًا.",
   needs: "services",
+  uses: ["services", "doctors"],
   Component: QuizAssess,
   defaults: {
     ...SECTION_DEFAULTS,
@@ -447,12 +444,16 @@ export const quizAssess = defineComponent<Config>({
     {
       id: "focus",
       name: "سؤال كبير في المنتصف",
-      config: { layout: "focus", background: { type: "tone", tone: "gradient-soft" } },
+      config: {
+        layout: "focus",
+        align: "center",
+        background: { type: "tone", tone: "gradient-soft" },
+      },
     },
     {
       id: "chat",
       name: "على شكل محادثة",
-      config: { layout: "chat", background: { type: "tone", tone: "surface" } },
+      config: { layout: "chat", align: "center", background: { type: "tone", tone: "surface" } },
     },
   ],
   fields: sectionFields<Config>([
@@ -470,6 +471,7 @@ export const quizAssess = defineComponent<Config>({
     {
       type: "select",
       key: "layout",
+      shape: true,
       label: "الشكل",
       group: "layout",
       options: [

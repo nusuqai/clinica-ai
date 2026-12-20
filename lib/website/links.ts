@@ -43,6 +43,7 @@ export function resolveHref(
 
 /** The page that answers for an anchor when the open page does not have it. */
 export const ANCHOR_PAGE: Record<string, string> = {
+  "#book": "/book",
   "#services": "/services",
   "#doctors": "/doctors",
   "#branches": "/contact",
@@ -67,5 +68,6 @@ export const SECTION_ANCHORS = [
   { value: "#faq", label: "الأسئلة الشائعة" },
   { value: "#branches", label: "الفروع" },
   { value: "#contact", label: "التواصل" },
+  { value: "#data", label: "قائمة البيانات" },
   { value: "#", label: "أعلى الصفحة" },
 ];

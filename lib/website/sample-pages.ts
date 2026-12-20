@@ -16,6 +16,13 @@ export interface SamplePage {
   sections: SiteSection[];
   /** Pages of its own, besides the ones every site has. */
   extraPages?: SitePage[];
+  /** How this site sets its floating contact buttons. */
+  floating?: Omit<SiteSection, "component">;
+  /** …and the assistant. */
+  chat?: Omit<SiteSection, "component">;
+  /** The look of its account screens. */
+  account?: Omit<SiteSection, "component">;
+  booking?: Omit<SiteSection, "component">;
   data: SiteData;
 }
 
@@ -52,20 +59,41 @@ export const SAMPLE_PAGES: SamplePage[] = [
     paletteId: "nile-navy",
     fontPairId: "alexandria-almarai",
     data: SAMPLE_SITE,
+    floating: {
+      variant: "menu",
+    },
+    booking: { variant: "side" },
     sections: [
-      { component: "header-directory" },
-      { component: "hero-finder" },
-      { component: "trust-ticker" },
-      { component: "services-panels" },
-      { component: "assess-quiz" },
-      { component: "doctors-directory", config: { background: { type: "tone", tone: "page" } } },
       {
-        component: "stats-numbers",
-        config: { layout: "rings", background: { type: "tone", tone: "surface" } },
+        component: "header",
+        variant: "directory",
+        config: { navGap: 16, showLocale: true, maxWidth: 1320 },
       },
-      { component: "trust-insurance", config: { background: { type: "tone", tone: "page" } } },
-      { component: "offers-tickets" },
-      { component: "footer-branches", config: { background: { type: "tone", tone: "primary" } } },
+      { component: "hero", variant: "finder" },
+      { component: "ticker", variant: "small" },
+      { component: "services", variant: "specialties" },
+      { component: "quiz", variant: "split" },
+      {
+        component: "doctors",
+        variant: "directory",
+        config: { background: { type: "tone", tone: "page" } },
+      },
+      {
+        component: "numbers",
+        variant: "rings",
+        config: { background: { type: "tone", tone: "surface" } },
+      },
+      {
+        component: "data",
+        variant: "logos",
+        config: { background: { type: "tone", tone: "page" } },
+      },
+      { component: "offers", variant: "two" },
+      {
+        component: "footer",
+        variant: "branches",
+        config: { background: { type: "tone", tone: "primary" } },
+      },
     ],
     extraPages: [
       {
@@ -74,7 +102,8 @@ export const SAMPLE_PAGES: SamplePage[] = [
         title: { ar: "من نحن", en: "About us" },
         sections: [
           {
-            component: "about-profile",
+            component: "about",
+            variant: "doctor",
             config: {
               frame: "plain",
               flip: true,
@@ -89,8 +118,12 @@ export const SAMPLE_PAGES: SamplePage[] = [
               credentials: [],
             },
           },
-          { component: "steps-flow", config: { background: { type: "tone", tone: "surface" } } },
-          { component: "media-gallery", config: { layout: "slider", shape: "landscape" } },
+          {
+            component: "steps",
+            variant: "story",
+            config: { background: { type: "tone", tone: "surface" } },
+          },
+          { component: "gallery", variant: "slider", config: { shape: "landscape" } },
         ],
       },
     ],
@@ -109,13 +142,15 @@ export const SAMPLE_PAGES: SamplePage[] = [
       ["sara", "karim"],
       ["r1", "r4"]
     ),
+    chat: { variant: "edge" },
+    account: { variant: "photo" },
     sections: [
-      { component: "header-floating" },
-      { component: "hero-case", config: { paddingY: 136 } },
+      { component: "header", variant: "floating" },
+      { component: "hero", variant: "wide", config: { paddingY: 136 } },
       {
-        component: "services-showcase",
+        component: "services",
+        variant: "photos",
         config: {
-          layout: "photos",
           initial: 4,
           tabs: false,
           buttonTo: "whatsapp",
@@ -123,23 +158,25 @@ export const SAMPLE_PAGES: SamplePage[] = [
         },
       },
       {
-        component: "results-cases",
+        component: "results",
+        variant: "focus",
         config: {
-          layout: "focus",
           filter: false,
           background: { type: "tone", tone: "gradient-deep" },
         },
       },
-      { component: "media-reels" },
+      { component: "reels", variant: "fan" },
       {
-        component: "offers-packages",
+        component: "packages",
+        variant: "highlight",
         config: { background: { type: "tone", tone: "gradient-soft" } },
       },
       {
-        component: "reviews-slider",
-        config: { layout: "stream", align: "center", background: { type: "tone", tone: "page" } },
+        component: "reviews",
+        variant: "stream",
+        config: { align: "center", background: { type: "tone", tone: "page" } },
       },
-      { component: "footer-invitation" },
+      { component: "footer", variant: "invitation" },
     ],
     extraPages: [
       {
@@ -147,9 +184,13 @@ export const SAMPLE_PAGES: SamplePage[] = [
         path: "/results",
         title: { ar: "النتائج", en: "Results" },
         sections: [
-          { component: "results-cases", config: { layout: "grid", compare: "tap" } },
-          { component: "reviews-wall", config: { background: { type: "tone", tone: "muted" } } },
-          { component: "help-cta" },
+          { component: "results", variant: "grid", config: { compare: "tap" } },
+          {
+            component: "reviews",
+            variant: "wall",
+            config: { background: { type: "tone", tone: "muted" } },
+          },
+          { component: "cta", variant: "panel" },
         ],
       },
     ],
@@ -168,12 +209,18 @@ export const SAMPLE_PAGES: SamplePage[] = [
       ["sara"],
       ["r1"]
     ),
+    floating: {
+      variant: "chat",
+    },
+    chat: { hidden: true },
+    account: { variant: "card" },
+    booking: { variant: "single" },
     sections: [
-      { component: "header-centered" },
+      { component: "header", variant: "full-menu" },
       {
-        component: "hero-stage",
+        component: "hero",
+        variant: "edge",
         config: {
-          composition: "edge",
           parts: ["badge", "heading", "text", "actions"],
           badge: { ar: "د. سارة محمود", en: "Dr. Sara Mahmoud" },
           heading: {
@@ -190,7 +237,8 @@ export const SAMPLE_PAGES: SamplePage[] = [
         },
       },
       {
-        component: "about-profile",
+        component: "about",
+        variant: "doctor",
         config: {
           background: { type: "tone", tone: "page" },
           image: "/landing/doctor-female.jpg",
@@ -203,20 +251,25 @@ export const SAMPLE_PAGES: SamplePage[] = [
         },
       },
       {
-        component: "services-menu",
+        component: "services",
+        variant: "menu-list",
         config: {
-          grouping: "list",
           maxWidth: 860,
           align: "center",
           background: { type: "tone", tone: "surface" },
         },
       },
-      { component: "reviews-single", config: { background: { type: "tone", tone: "page" } } },
       {
-        component: "help-faq",
-        config: { layout: "stacked", maxWidth: 860, background: { type: "tone", tone: "surface" } },
+        component: "reviews",
+        variant: "single",
+        config: { background: { type: "tone", tone: "page" } },
       },
-      { component: "footer-map" },
+      {
+        component: "faq",
+        variant: "stacked",
+        config: { background: { type: "tone", tone: "surface" } },
+      },
+      { component: "footer", variant: "map" },
     ],
   },
   {
@@ -233,12 +286,16 @@ export const SAMPLE_PAGES: SamplePage[] = [
       ["mona", "karim", "hany"],
       ["r2", "r3", "r4", "r5"]
     ),
+    floating: {
+      variant: "bar",
+    },
+    chat: { variant: "pill" },
     sections: [
-      { component: "header-info-bar" },
+      { component: "header", variant: "info-bar" },
       {
-        component: "hero-stage",
+        component: "hero",
+        variant: "card",
         config: {
-          composition: "card",
           image: "/landing/doctor-male.jpg",
           parts: ["heading", "text", "actions", "chips"],
           heading: { ar: "رعاية تكبر\nمع طفلك", en: "Care that grows\nwith your child" },
@@ -249,32 +306,39 @@ export const SAMPLE_PAGES: SamplePage[] = [
         },
       },
       {
-        component: "services-tiles",
+        component: "services",
+        variant: "tiles",
         config: {
           background: { type: "tone", tone: "surface" },
           featureImage: null,
           featureBackground: { type: "tone", tone: "accent" },
         },
       },
-      { component: "trust-steps", config: { background: { type: "tone", tone: "page" } } },
       {
-        component: "doctors-cards",
+        component: "steps",
+        variant: "steps",
+        config: { background: { type: "tone", tone: "page" } },
+      },
+      {
+        component: "doctors",
+        variant: "grid",
         config: { columns: 3, background: { type: "tone", tone: "surface" } },
       },
       {
-        component: "stats-numbers",
-        config: { layout: "lead", background: { type: "tone", tone: "primary" } },
+        component: "numbers",
+        variant: "lead",
+        config: { background: { type: "tone", tone: "primary" } },
       },
       {
-        component: "reviews-slider",
+        component: "reviews",
+        variant: "deck",
         config: {
-          layout: "deck",
           align: "center",
           background: { type: "tone", tone: "gradient-soft" },
         },
       },
-      { component: "help-cta", config: { image: "/landing/hero-suite.jpg" } },
-      { component: "footer-sitemap" },
+      { component: "cta", variant: "photo" },
+      { component: "footer", variant: "sitemap" },
     ],
   },
 ];

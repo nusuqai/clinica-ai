@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { t, type L10n } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
+import { defineDesign, type SectionProps } from "../define";
 import { rise } from "../parts";
 import { useSite } from "../site-root";
 import { Compare } from "./kit";
@@ -30,7 +30,7 @@ function ResultsReviews({ config: c, data }: SectionProps<Config>) {
     <Section id="results" config={c}>
       <div className={cn(single && "grid items-center gap-x-16 gap-y-2 lg:grid-cols-[1fr_1.5fr]")}>
         <div>
-          <SectionHead config={c} className={cn(single && "md:mb-8 md:flex-col md:items-start")} />
+          <SectionHead config={c} stacked={single} className={cn(single && "md:mb-8")} />
           {single && data.results.length > 1 && (
             <ul className="site-rise mb-8 border-t border-border" style={rise(1)}>
               {data.results.map((r, i) => (
@@ -84,13 +84,13 @@ function ResultsReviews({ config: c, data }: SectionProps<Config>) {
   );
 }
 
-export const resultsReviews = defineComponent<Config>({
+export const resultsReviews = defineDesign<Config>({
   id: "reviews-results",
-  category: "results",
   name: "قبل وبعد",
   description:
     "المريض يسحب الخط ليقارن الصورتين. اختره للأسنان والجلدية والتجميل، بصور وافق أصحابها على نشرها.",
   needs: "results",
+  uses: ["results"],
   Component: ResultsReviews,
   defaults: {
     ...SECTION_DEFAULTS,
@@ -103,11 +103,16 @@ export const resultsReviews = defineComponent<Config>({
       en: "Photos are shared with consent. Results differ from person to person.",
     },
   },
+  variants: [
+    { id: "compare-one", name: "مقارنة واحدة كبيرة", config: {} },
+    { id: "compare-all", name: "مقارنات متجاورة", config: { layout: "grid" } },
+  ],
   fields: sectionFields<Config>([
     { type: "text", key: "note", label: "التنبيه أسفل الصور", group: "content", multiline: true },
     {
       type: "select",
       key: "layout",
+      shape: true,
       label: "طريقة العرض",
       group: "layout",
       options: [

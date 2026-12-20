@@ -2,7 +2,8 @@
 
 import { t, type L10n } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
+import { ALIGN_TEXT } from "../align";
+import { defineDesign, type SectionProps } from "../define";
 import { rise } from "../parts";
 import { useSite } from "../site-root";
 import { Photo, SECTION_DEFAULTS, Section, sectionFields, type SectionConfig } from "./shared";
@@ -24,7 +25,7 @@ function LetterTrust({ config: c }: SectionProps<Config>) {
           "grid items-center gap-10 lg:gap-20",
           c.image &&
             (c.imageSide === "start" ? "lg:grid-cols-[1fr_1.3fr]" : "lg:grid-cols-[1.3fr_1fr]"),
-          c.align === "center" && "text-center"
+          ALIGN_TEXT[c.align]
         )}
       >
         {c.image && (
@@ -61,9 +62,8 @@ function LetterTrust({ config: c }: SectionProps<Config>) {
   );
 }
 
-export const letterTrust = defineComponent<Config>({
+export const letterTrust = defineDesign<Config>({
   id: "trust-letter",
-  category: "about",
   name: "رسالة من الطبيب",
   description:
     "كلمة شخصية بتوقيع صاحب العيادة بجوار صورته. اختره مكان قسم «من نحن» المعتاد، خصوصًا للعيادات الصغيرة.",

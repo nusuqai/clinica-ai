@@ -3,7 +3,7 @@
 import { MapPin } from "lucide-react";
 import { t, type L10n } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
+import { defineDesign, type SectionProps } from "../define";
 import {
   Container,
   Phone,
@@ -102,12 +102,12 @@ function BranchesFooter({ config: c, data }: SectionProps<Config>) {
   );
 }
 
-export const branchesFooter = defineComponent<Config>({
+export const branchesFooter = defineDesign<Config>({
   id: "footer-branches",
-  category: "footer",
   name: "الفروع أولًا",
   description:
     "كل فرع بعنوانه ومواعيده ورقمه وزر الخريطة، ثم سطر صغير للشعار والروابط. اختره لعيادة لها أكثر من فرع.",
+  uses: ["contact", "branches"],
   Component: BranchesFooter,
   defaults: {
     ...FOOTER_DEFAULTS,

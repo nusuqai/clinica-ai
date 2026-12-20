@@ -2,7 +2,8 @@
 
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { CATEGORIES, SITE_COMPONENTS } from "@/components/website/registry";
+import { isEmptySection } from "@/components/website/define";
+import { GROUPS, SITE_COMPONENTS } from "@/components/website/registry";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,8 +16,8 @@ import {
 import { cn } from "@/lib/utils";
 import type { SiteData, SiteSection } from "@/lib/website/types";
 
-const POOL = SITE_COMPONENTS.filter((c) => c.category !== "header" && c.category !== "footer");
-const GROUPS = CATEGORIES.filter((g) => POOL.some((c) => c.category === g.id));
+const POOL = SITE_COMPONENTS.filter((c) => c.group !== "frame");
+const POOL_GROUPS = GROUPS.filter((g) => POOL.some((c) => c.group === g.id));
 
 /** The component pool: pick a component, or one of its ready shapes. */
 export function AddSectionDialog({
@@ -27,7 +28,7 @@ export function AddSectionDialog({
   onAdd: (section: SiteSection) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [group, setGroup] = useState(GROUPS[0].id);
+  const [group, setGroup] = useState(POOL_GROUPS[0].id);
   const add = (section: SiteSection) => {
     onAdd(section);
     setOpen(false);
@@ -50,7 +51,7 @@ export function AddSectionDialog({
         </DialogHeader>
         <div className="grid gap-4 md:grid-cols-[170px_1fr]">
           <nav aria-label="أنواع الأقسام" className="flex flex-wrap gap-0.5 md:flex-col">
-            {GROUPS.map((g) => (
+            {POOL_GROUPS.map((g) => (
               <button
                 key={g.id}
                 type="button"
@@ -68,42 +69,30 @@ export function AddSectionDialog({
             ))}
           </nav>
           <ul className="max-h-[60vh] divide-y divide-border overflow-y-auto pe-2">
-            {POOL.filter((c) => c.category === group).map((c) => (
+            {POOL.filter((c) => c.group === group).map((c) => (
               <li key={c.id} className="py-4 first:pt-0">
                 <h3 className="font-heading text-base font-bold text-foreground">{c.name}</h3>
                 <p className="mt-0.5 font-sans text-[13px] leading-relaxed text-muted-foreground">
                   {c.description}
                 </p>
-                {c.needs && !data[c.needs].length && (
+                {isEmptySection(c, { component: c.id }, data) && (
                   <p className="mt-1 font-sans text-[13px] text-destructive">
-                    لن يظهر الآن: بيانات العيادة لا تحتوي على ما يعرضه هذا القسم.
+                    بيانات العيادة لا تحتوي على ما يعرضه هذا القسم. أضفه ثم اختر «محتوى خاص».
                   </p>
                 )}
                 <div className="mt-2.5 flex flex-wrap gap-1.5">
-                  {c.variants ? (
-                    c.variants.map((v) => (
-                      <Button
-                        key={v.id}
-                        variant="outline"
-                        size="sm"
-                        aria-label={`إضافة ${c.name}: ${v.name}`}
-                        onClick={() => add({ component: c.id, config: v.config })}
-                      >
-                        <Plus />
-                        {v.name}
-                      </Button>
-                    ))
-                  ) : (
+                  {c.variants.map((v) => (
                     <Button
+                      key={v.id}
                       variant="outline"
                       size="sm"
-                      aria-label={`إضافة ${c.name}`}
-                      onClick={() => add({ component: c.id })}
+                      aria-label={`إضافة ${c.name}: ${v.name}`}
+                      onClick={() => add({ component: c.id, variant: v.id })}
                     >
                       <Plus />
-                      إضافة
+                      {v.name}
                     </Button>
-                  )}
+                  ))}
                 </div>
               </li>
             ))}

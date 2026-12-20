@@ -6,8 +6,9 @@ import { useState } from "react";
 import { whatsappLink } from "@/lib/website/links";
 import { t, type L10n, type SiteService } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
-import { Slider } from "../motion";
+import { defineDesign, type SectionProps } from "../define";
+import { Slider } from "../carousel";
+import { Deck } from "../deck";
 import { SiteButton, rise } from "../parts";
 import { useSite } from "../site-root";
 import { Forward, Picture, serviceImage } from "./kit";
@@ -20,11 +21,14 @@ import {
   sectionFields,
   specialtyOf,
   type SectionConfig,
+  PANEL_DEFAULTS,
+  PANEL_FIELDS,
+  type PanelConfig,
 } from "./shared";
 
-interface Config extends SectionConfig {
+interface Config extends SectionConfig, PanelConfig {
   serviceIds: string[];
-  layout: "cards" | "slider" | "photos" | "rows" | "list";
+  layout: "cards" | "slider" | "deck" | "photos" | "rows" | "list";
   tabs: boolean;
   initial: number;
   showPrice: boolean;
@@ -45,7 +49,7 @@ function ShowcaseServices({ config: c, data }: SectionProps<Config>) {
   if (!services.length) return null;
   const groups = data.specialties.filter((x) => services.some((s) => s.specialtyId === x.id));
   const inTab = tab ? services.filter((s) => s.specialtyId === tab) : services;
-  const cut = c.layout !== "slider" && !all && inTab.length > c.initial;
+  const cut = !["slider", "deck"].includes(c.layout) && !all && inTab.length > c.initial;
   const shown = cut ? inTab.slice(0, c.initial) : inTab;
 
   const book = (s: SiteService) =>
@@ -79,7 +83,7 @@ function ShowcaseServices({ config: c, data }: SectionProps<Config>) {
           {t(s.name, locale)}
         </h3>
         <p>{t(s.description, locale)}</p>
-        {c.readMore && <Details service={s} />}
+        {c.readMore && !(c.layout === "deck" && c.showPanel) && <Details service={s} />}
         <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-4">
           {price(s)}
           {button(s)}
@@ -152,7 +156,30 @@ function ShowcaseServices({ config: c, data }: SectionProps<Config>) {
         </div>
       )}
 
-      {c.layout === "slider" ? (
+      {c.layout === "deck" ? (
+        <Deck
+          key={tab}
+          label={t(c.heading, locale)}
+          radius={c.radius}
+          panel={
+            c.showPanel
+              ? {
+                  image: c.panelImage,
+                  items: shown.map((s) => ({
+                    title: t(s.name, locale),
+                    text: t(s.details ?? s.description, locale),
+                  })),
+                }
+              : undefined
+          }
+        >
+          {shown.map((s) => (
+            <div key={s.id} className="h-full">
+              {card(s)}
+            </div>
+          ))}
+        </Deck>
+      ) : c.layout === "slider" ? (
         <Slider key={tab} label={t(c.heading, locale)} itemWidth="min(76vw, 320px)">
           {shown.map((s) => (
             <div key={s.id} className="h-full">
@@ -279,16 +306,17 @@ function Details({ service: s }: { service: SiteService }) {
   );
 }
 
-export const showcaseServices = defineComponent<Config>({
+export const showcaseServices = defineDesign<Config>({
   id: "services-showcase",
-  category: "services",
   name: "عرض الخدمات",
   description:
     "كل الخدمات أو خدمات تختارها: بطاقات، سلايدر، صور، صفوف كبيرة أو قائمة تُفتح. مع أقسام و«اقرأ المزيد» و«اعرض الكل».",
   needs: "services",
+  uses: ["services", "specialties"],
   Component: ShowcaseServices,
   defaults: {
     ...SECTION_DEFAULTS,
+    ...PANEL_DEFAULTS,
     heading: { ar: "خدماتنا", en: "Our services" },
     background: { type: "tone", tone: "muted" },
     serviceIds: [],
@@ -306,6 +334,11 @@ export const showcaseServices = defineComponent<Config>({
       id: "slider",
       name: "سلايدر",
       config: { layout: "slider", background: { type: "tone", tone: "page" } },
+    },
+    {
+      id: "deck",
+      name: "كروت متراكبة",
+      config: { layout: "deck", background: { type: "tone", tone: "page" } },
     },
     {
       id: "photos",
@@ -360,14 +393,17 @@ export const showcaseServices = defineComponent<Config>({
       ],
     },
     { type: "boolean", key: "showPrice", label: "السعر", group: "content" },
+    ...PANEL_FIELDS,
     {
       type: "select",
       key: "layout",
+      shape: true,
       label: "طريقة العرض",
       group: "layout",
       options: [
         { value: "cards", label: "بطاقات" },
         { value: "slider", label: "سلايدر" },
+        { value: "deck", label: "كروت متراكبة" },
         { value: "photos", label: "صور كبيرة" },
         { value: "rows", label: "صف لكل خدمة" },
         { value: "list", label: "قائمة تُفتح" },
@@ -379,7 +415,7 @@ export const showcaseServices = defineComponent<Config>({
       key: "readMore",
       label: "زر «اقرأ المزيد»",
       group: "layout",
-      when: { key: "layout", in: ["cards", "slider"] },
+      when: { key: "layout", in: ["cards", "slider", "deck"] },
     },
     {
       type: "number",

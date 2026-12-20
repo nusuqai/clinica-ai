@@ -4,7 +4,7 @@ import type { CSSProperties } from "react";
 import type { ListItem } from "@/lib/website/fields";
 import { t } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
+import { defineDesign, type SectionProps } from "../define";
 import { rise } from "../parts";
 import { useSite } from "../site-root";
 import {
@@ -28,7 +28,7 @@ function StepsTrust({ config: c }: SectionProps<Config>) {
   return (
     <Section config={c}>
       <div className={cn(!row && "grid gap-x-16 lg:grid-cols-[1fr_1.4fr]")}>
-        <SectionHead config={c} className={cn(!row && "md:flex-col md:items-start")} />
+        <SectionHead config={c} stacked={!row} />
         <ol
           className={cn("grid", row && "lg:grid-cols-[repeat(var(--steps),minmax(0,1fr))]")}
           style={{ "--steps": c.items.length } as CSSProperties}
@@ -70,9 +70,8 @@ function StepsTrust({ config: c }: SectionProps<Config>) {
   );
 }
 
-export const stepsTrust = defineComponent<Config>({
+export const stepsTrust = defineDesign<Config>({
   id: "trust-steps",
-  category: "about",
   name: "خطوات الزيارة",
   description:
     "ماذا يحدث من الحجز حتى المتابعة، خطوة بخطوة. يطمئن المريض الجديد ويقلل الأسئلة على واتساب.",

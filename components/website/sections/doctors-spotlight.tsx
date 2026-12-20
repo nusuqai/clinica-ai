@@ -3,7 +3,7 @@
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { t } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
+import { defineDesign, type SectionProps } from "../define";
 import { SiteButton, rise } from "../parts";
 import { useSite } from "../site-root";
 import {
@@ -77,13 +77,13 @@ function SpotlightDoctors({ config: c, data }: SectionProps<Config>) {
   );
 }
 
-export const spotlightDoctors = defineComponent<Config>({
+export const spotlightDoctors = defineDesign<Config>({
   id: "doctors-spotlight",
-  category: "doctors",
   name: "طبيب في الضوء",
   description:
     "أسماء الأطباء بخط كبير، ومن تختاره تظهر صورته ونبذته. اختره لفريق صغير من ٢ إلى ٦ أطباء.",
   needs: "doctors",
+  uses: ["doctors"],
   Component: SpotlightDoctors,
   defaults: {
     ...SECTION_DEFAULTS,

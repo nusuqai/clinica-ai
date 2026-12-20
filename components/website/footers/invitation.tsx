@@ -3,7 +3,8 @@
 import { WhatsappIcon } from "@/components/icons/whatsapp-icon";
 import { t, type L10n } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
+import { ALIGN_COLUMN, ALIGN_OPTIONS, ALIGN_ROW, type Align } from "../align";
+import { defineDesign, type SectionProps } from "../define";
 import {
   BUTTON_LOOKS,
   Container,
@@ -30,21 +31,20 @@ interface Config extends FooterConfig {
   ctaColor: string | null;
   showWhatsapp: boolean;
   showWordmark: boolean;
-  align: "start" | "center";
+  align: Align;
 }
 
 function InvitationFooter({ config: c, data }: SectionProps<Config>) {
   const { locale } = useSite();
   const band = useBackground(c.background);
   const view = useInView<HTMLElement>();
-  const centred = c.align === "center";
   const name = t(data.name, locale);
 
   return (
     <footer {...band} {...view} className="overflow-hidden">
       <Container maxWidth={c.maxWidth}>
         <div
-          className={cn("flex flex-col", centred && "items-center text-center")}
+          className={cn("flex flex-col", ALIGN_COLUMN[c.align])}
           style={{ paddingBlock: c.paddingY }}
         >
           <h2
@@ -63,10 +63,7 @@ function InvitationFooter({ config: c, data }: SectionProps<Config>) {
             </p>
           )}
           <div
-            className={cn(
-              "site-rise mt-8 flex flex-wrap items-center gap-4",
-              centred && "justify-center"
-            )}
+            className={cn("site-rise mt-8 flex flex-wrap items-center gap-4", ALIGN_ROW[c.align])}
             style={rise(2)}
           >
             <SiteButton
@@ -114,12 +111,12 @@ function InvitationFooter({ config: c, data }: SectionProps<Config>) {
   );
 }
 
-export const invitationFooter = defineComponent<Config>({
+export const invitationFooter = defineDesign<Config>({
   id: "footer-invitation",
-  category: "footer",
   name: "دعوة للحجز",
   description:
     "جملة كبيرة تدعو للحجز، ثم اسم العيادة بحجم الشاشة في النهاية. اختره ليكون آخر ما يراه الزائر هو زر الحجز.",
+  uses: ["contact"],
   Component: InvitationFooter,
   defaults: {
     ...FOOTER_DEFAULTS,
@@ -155,10 +152,7 @@ export const invitationFooter = defineComponent<Config>({
       key: "align",
       label: "المحاذاة",
       group: "layout",
-      options: [
-        { value: "start", label: "من البداية" },
-        { value: "center", label: "في المنتصف" },
-      ],
+      options: ALIGN_OPTIONS,
     },
     {
       type: "select",

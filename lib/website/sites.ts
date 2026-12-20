@@ -2,71 +2,134 @@ import type { LinkItem } from "./fields";
 import { SAMPLE_PAGES, type SamplePage } from "./sample-pages";
 import type { L10n, Site, SitePage, SiteSection } from "./types";
 
-/**
- * Pages every website has. They can be redesigned freely, but not deleted or
- * moved to another address, because links we send to patients point at them.
- */
-export const REQUIRED_PAGES: { path: string; title: L10n }[] = [
-  { path: "/", title: { ar: "الرئيسية", en: "Home" } },
-  { path: "/services", title: { ar: "الخدمات", en: "Services" } },
-  { path: "/doctors", title: { ar: "الأطباء", en: "Doctors" } },
-  { path: "/contact", title: { ar: "الفروع والتواصل", en: "Branches and contact" } },
+const account = (screen: string) => (sample: SamplePage) => [
+  { ...sample.account, component: "account", config: { ...sample.account?.config, screen } },
 ];
 
-/** What a required page holds before anyone designs it. */
-const STARTING_SECTIONS: Record<string, SiteSection[]> = {
-  "/services": [
-    {
-      component: "services-showcase",
-      config: { background: { type: "tone", tone: "page" }, initial: 9 },
-    },
-    {
-      component: "help-faq",
-      config: { source: "topics", background: { type: "tone", tone: "surface" } },
-    },
-    { component: "help-cta" },
-  ],
-  "/doctors": [{ component: "doctors-directory" }, { component: "reviews-slider" }],
-  "/contact": [
-    { component: "contact-branches" },
-    {
-      component: "help-faq",
-      config: { source: "general", background: { type: "tone", tone: "surface" } },
-    },
-  ],
-};
+/**
+ * Pages every website has, because the system itself sends patients to them.
+ * They can be redesigned, but not deleted or moved. Any other page is up to
+ * the clinic. The account addresses are the ones the app already uses.
+ */
+export const REQUIRED_PAGES: {
+  path: string;
+  title: L10n;
+  bare?: boolean;
+  sections: (sample: SamplePage) => SiteSection[];
+}[] = [
+  {
+    path: "/",
+    title: { ar: "الرئيسية", en: "Home" },
+    sections: (sample) => sample.sections.slice(1, -1),
+  },
+  {
+    path: "/book",
+    title: { ar: "حجز موعد", en: "Book a visit" },
+    sections: (sample) => [{ ...sample.booking, component: "booking" }],
+  },
+  {
+    path: "/login",
+    title: { ar: "تسجيل الدخول", en: "Sign in" },
+    bare: true,
+    sections: account("login"),
+  },
+  {
+    path: "/register",
+    title: { ar: "حساب جديد", en: "Create an account" },
+    bare: true,
+    sections: account("register"),
+  },
+  {
+    path: "/verify-otp",
+    title: { ar: "كود التأكيد", en: "Confirm the code" },
+    bare: true,
+    sections: account("verify"),
+  },
+  {
+    path: "/forgot-password",
+    title: { ar: "نسيت كلمة المرور", en: "Forgot password" },
+    bare: true,
+    sections: account("forgot"),
+  },
+  {
+    path: "/reset-password",
+    title: { ar: "كلمة مرور جديدة", en: "New password" },
+    bare: true,
+    sections: account("reset"),
+  },
+];
+
+/** Ordinary pages the samples happen to have. Any of them can be deleted. */
+const COMMON_PAGES: SitePage[] = [
+  {
+    id: "services",
+    path: "/services",
+    title: { ar: "الخدمات", en: "Services" },
+    sections: [
+      {
+        component: "services",
+        variant: "cards",
+        config: { background: { type: "tone", tone: "page" }, initial: 9 },
+      },
+      {
+        component: "faq",
+        variant: "topics",
+        config: { background: { type: "tone", tone: "surface" } },
+      },
+      { component: "cta", variant: "panel" },
+    ],
+  },
+  {
+    id: "doctors",
+    path: "/doctors",
+    title: { ar: "الأطباء", en: "Doctors" },
+    sections: [
+      { component: "doctors", variant: "directory" },
+      { component: "reviews", variant: "cards" },
+    ],
+  },
+  {
+    id: "contact",
+    path: "/contact",
+    title: { ar: "الفروع والتواصل", en: "Branches and contact" },
+    sections: [
+      { component: "contact", variant: "picker" },
+      {
+        component: "faq",
+        variant: "side",
+        config: { background: { type: "tone", tone: "surface" } },
+      },
+    ],
+  },
+];
 
 const linkTo = (page: Pick<SitePage, "path" | "title">): LinkItem => ({
   label: page.title,
   href: page.path,
 });
 
-const requiredPage = (path: string, title: L10n, sections: SiteSection[]): SitePage => ({
-  id: path === "/" ? "home" : path.slice(1),
-  path,
-  title,
-  required: true,
-  sections,
-});
-
 function toSite(sample: SamplePage): Site {
-  const [header, ...rest] = sample.sections;
-  const footer = rest.pop()!;
-  const pages = [
-    ...REQUIRED_PAGES.map((p) =>
-      requiredPage(p.path, p.title, p.path === "/" ? rest : STARTING_SECTIONS[p.path])
-    ),
-    ...(sample.extraPages ?? []),
-  ];
+  const header = sample.sections[0];
+  const footer = sample.sections.at(-1)!;
+  const required = REQUIRED_PAGES.map(({ sections, ...page }) => ({
+    ...page,
+    id: page.path === "/" ? "home" : page.path.slice(1),
+    required: true,
+    sections: sections(sample),
+  }));
+  const own = [...COMMON_PAGES, ...(sample.extraPages ?? [])];
+  const links = [required[0], ...own].map(linkTo);
   return {
     id: sample.id,
     name: sample.name,
     description: sample.description,
     paletteId: sample.paletteId,
     fontPairId: sample.fontPairId,
-    header: { ...header, config: { ...header.config, links: pages.map(linkTo) } },
-    footer: { ...footer, config: { ...footer.config, links: pages.map(linkTo) } },
-    pages,
+    header: { ...header, config: { ...header.config, links } },
+    footer: { ...footer, config: { ...footer.config, links } },
+    floating: { ...sample.floating, component: "floating" },
+    chat: { ...sample.chat, component: "chat" },
+    pages: [required[0], ...own, ...required.slice(1)],
     data: sample.data,
   };
 }
@@ -153,6 +216,8 @@ export function movePage(site: Site, id: string, path: string): Site {
     ...site,
     header: follow(site.header),
     footer: follow(site.footer),
+    floating: follow(site.floating),
+    chat: follow(site.chat),
     pages: follow(site.pages).map((p) => (p.id === id ? { ...p, path } : p)),
   };
 }

@@ -16,6 +16,11 @@ interface BaseField {
   group: FieldGroup;
   /** Exact values, tucked under "إعدادات متقدمة". */
   advanced?: boolean;
+  /**
+   * The option that gives a design its shape. Each value has a variant, and
+   * picking the variant is how it changes, so it is not shown a second time.
+   */
+  shape?: boolean;
   /** Show the field only while another field has one of these values. */
   when?: { key: string; in: unknown[] };
 }
@@ -98,6 +103,8 @@ export type Field = BaseField &
     | { type: "quiz"; max: number }
     | { type: "points"; diagram: DiagramKind }
     | { type: "blocks" }
+    /** Floating contact buttons (see channels.ts). */
+    | { type: "channels"; max: number }
   );
 
 export type FieldType = Field["type"];

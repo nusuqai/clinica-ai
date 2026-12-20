@@ -17,6 +17,7 @@ export interface HeaderConfig {
   ctaHref: string;
   showPhone: boolean;
   showLocale: boolean;
+  showAccount: boolean;
   showName: boolean;
   sticky: boolean;
   background: Background;
@@ -44,6 +45,7 @@ export const HEADER_DEFAULTS: HeaderConfig = {
   ctaHref: "#book",
   showPhone: true,
   showLocale: true,
+  showAccount: true,
   showName: true,
   sticky: true,
   background: { type: "tone", tone: "surface" },
@@ -102,6 +104,7 @@ const HEADER_FIELDS: HeaderField[] = [
   },
   { type: "boolean", key: "showPhone", label: "رقم الهاتف", group: "content" },
   { type: "boolean", key: "showLocale", label: "مبدّل اللغة", group: "content" },
+  { type: "boolean", key: "showAccount", label: "رابط تسجيل الدخول", group: "content" },
   {
     type: "boolean",
     key: "showName",
@@ -162,11 +165,14 @@ export function IconButton({
 
 /** Phone menu in a dialog: from the side, or covering the screen. */
 export function MenuDialog({
+  trigger,
   variant,
   background,
   header,
   children,
 }: {
+  /** Opens it. Without one: an icon, on phones only. */
+  trigger?: ReactNode;
   variant: "side" | "full";
   background: Background;
   header: ReactNode;
@@ -177,9 +183,11 @@ export function MenuDialog({
   return (
     <DialogPrimitive.Root>
       <DialogPrimitive.Trigger asChild>
-        <IconButton label={WORDS.menu[locale]} className="lg:hidden">
-          <Menu className="size-6" />
-        </IconButton>
+        {trigger ?? (
+          <IconButton label={WORDS.menu[locale]} className="lg:hidden">
+            <Menu className="size-6" />
+          </IconButton>
+        )}
       </DialogPrimitive.Trigger>
       <DialogPrimitive.Portal container={portal}>
         {variant === "side" && (

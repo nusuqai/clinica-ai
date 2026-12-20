@@ -1,10 +1,9 @@
 "use client";
 
-import { useState } from "react";
 import { t } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
-import { Arrows } from "../motion";
+import { defineDesign, type SectionProps } from "../define";
+import { Slider } from "../carousel";
 import { rise } from "../parts";
 import { useSite } from "../site-root";
 import {
@@ -34,8 +33,6 @@ function CaseHero({ config: c, data }: SectionProps<Config>) {
   const cases = c.resultIds.length
     ? data.results.filter((r) => c.resultIds.includes(r.id))
     : data.results;
-  const [at, setAt] = useState(0);
-  const current = cases[at % Math.max(1, cases.length)];
   const parts = c.statsStrip ? { ...c, parts: c.parts.filter((p) => p !== "stats") } : c;
   return (
     <div className="relative isolate">
@@ -48,38 +45,35 @@ function CaseHero({ config: c, data }: SectionProps<Config>) {
         <div
           className={cn(
             "grid items-center gap-12 lg:gap-16",
-            current && (c.tall ? "lg:grid-cols-[1.4fr_1fr]" : "lg:grid-cols-2")
+            cases.length > 0 && (c.tall ? "lg:grid-cols-[1.4fr_1fr]" : "lg:grid-cols-2")
           )}
         >
           <Parts config={parts} data={data} className={cn(c.flip && "lg:order-2")} />
-          {current && (
+          {cases.length > 0 && (
             <figure
               data-tone="surface"
               className="site-rise p-4 shadow-xl md:p-5"
               style={{ ...rise(2), borderRadius: c.radius * 1.3 }}
             >
-              <div key={current.id} className="site-fade">
-                <Compare
-                  before={current.beforeUrl}
-                  after={current.afterUrl}
-                  title={t(current.title, locale)}
-                  radius={c.radius}
-                  mode={c.compare}
-                  ratio={c.tall ? "4 / 5" : "4 / 3"}
-                />
-              </div>
-              <figcaption className="mt-4 flex items-center justify-between gap-4">
-                <span aria-live="polite">
-                  <span className="site-heading block text-[length:var(--step-1)] text-heading">
-                    {t(current.title, locale)}
-                  </span>
-                  <span className="text-[length:var(--step-sm)]">{t(current.note, locale)}</span>
-                </span>
-                {cases.length > 1 && (
-                  <Arrows onMove={(by) => setAt((at + by + cases.length) % cases.length)} />
-                )}
-              </figcaption>
-              <p className="mt-2 text-[length:var(--step-sm)] text-muted-foreground">
+              <Slider label={ar ? "حالات قبل وبعد" : "Before and after cases"} itemWidth="100%">
+                {cases.map((r) => (
+                  <div key={r.id}>
+                    <Compare
+                      before={r.beforeUrl}
+                      after={r.afterUrl}
+                      title={t(r.title, locale)}
+                      radius={c.radius}
+                      mode={c.compare}
+                      ratio={c.tall ? "4 / 5" : "4 / 3"}
+                    />
+                    <p className="site-heading mt-4 text-[length:var(--step-1)] text-heading">
+                      {t(r.title, locale)}
+                    </p>
+                    <p className="text-[length:var(--step-sm)]">{t(r.note, locale)}</p>
+                  </div>
+                ))}
+              </Slider>
+              <p className="mt-3 text-[length:var(--step-sm)] text-muted-foreground">
                 {ar ? "منشورة بموافقة المريض." : "Shared with the patient's consent."}
               </p>
             </figure>
@@ -95,12 +89,12 @@ function CaseHero({ config: c, data }: SectionProps<Config>) {
   );
 }
 
-export const caseHero = defineComponent<Config>({
+export const caseHero = defineDesign<Config>({
   id: "hero-case",
-  category: "hero",
   name: "واجهة بحالات قبل وبعد",
   description:
     "الكلام والأزرار، وبجوارهم حالة حقيقية يقارنها الزائر بيده وينتقل بين الحالات. للأسنان والجلدية والتجميل.",
+  uses: ["results", "ratings"],
   Component: CaseHero,
   defaults: {
     ...PARTS_DEFAULTS,

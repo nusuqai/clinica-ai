@@ -13,6 +13,8 @@ export function announceLink(href: string, pages: SitePage[]) {
     else toast.error("هذا الرابط يشير إلى صفحة غير موجودة.");
   } else if (href.startsWith("tel:")) {
     toast.info("هذا الزر يتصل بالعيادة.");
+  } else if (href.startsWith("mailto:")) {
+    toast.info("هذا الزر يكتب بريدًا للعيادة.");
   } else if (href.startsWith("https://wa.me/")) {
     const message = new URL(href).searchParams.get("text");
     toast.info("هذا الزر يفتح واتساب العيادة", { description: message ?? undefined });

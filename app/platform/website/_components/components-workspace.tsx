@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo } from "react";
-import { CATEGORIES, SITE_COMPONENTS, getSiteComponent } from "@/components/website/registry";
+import { GROUPS, SITE_COMPONENTS, getSiteComponent } from "@/components/website/registry";
 import { cn } from "@/lib/utils";
 import { SAMPLE_SITE } from "@/lib/website/sample-data";
 import { SAMPLE_SITES } from "@/lib/website/sites";
@@ -17,11 +17,9 @@ export function ComponentsWorkspace() {
   const router = useRouter();
   // The open component is in the address, so a link can point at it.
   const component = getSiteComponent(useSearchParams().get("c")) ?? SITE_COMPONENTS[0];
-  const { configOf, setConfig } = useStudio();
-  const sections = useMemo(
-    () => [{ component: component.id, config: configOf(component.id) }],
-    [component.id, configOf]
-  );
+  const { sectionOf, setSection } = useStudio();
+  const section = sectionOf(component.id);
+  const sections = useMemo(() => [section], [section]);
 
   return (
     <div className="flex flex-col lg:grid lg:h-full lg:grid-cols-[200px_minmax(0,1fr)_320px]">
@@ -29,13 +27,11 @@ export function ComponentsWorkspace() {
         aria-label="قائمة المكونات"
         className="border-b border-border bg-card p-3 lg:overflow-y-auto lg:border-b-0 lg:border-e"
       >
-        {CATEGORIES.map((category) => (
-          <section key={category.id} className="mb-5">
-            <h2 className="px-3 pb-1.5 font-sans text-xs text-muted-foreground">
-              {category.label}
-            </h2>
+        {GROUPS.map((group) => (
+          <section key={group.id} className="mb-5">
+            <h2 className="px-3 pb-1.5 font-sans text-xs text-muted-foreground">{group.label}</h2>
             <ul className="flex flex-wrap gap-0.5 lg:flex-col">
-              {SITE_COMPONENTS.filter((c) => c.category === category.id).map((c) => {
+              {SITE_COMPONENTS.filter((c) => c.group === group.id).map((c) => {
                 const active = c.id === component.id;
                 return (
                   <li key={c.id}>
@@ -75,8 +71,9 @@ export function ComponentsWorkspace() {
       <ConfigPanel
         key={component.id}
         component={component}
-        config={configOf(component.id)}
-        onChange={(config) => setConfig(component.id, config)}
+        section={section}
+        data={SAMPLE_SITE}
+        onChange={setSection}
       />
     </div>
   );

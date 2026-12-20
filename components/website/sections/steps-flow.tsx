@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import type { ActionItem } from "@/lib/website/fields";
 import { t, type L10n } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
-import { Slider } from "../motion";
+import { defineDesign, type SectionProps } from "../define";
+import { Slider } from "../carousel";
 import { rise } from "../parts";
 import { useSite } from "../site-root";
 import { Actions } from "./kit";
@@ -312,9 +312,8 @@ const BOOKING: Step[] = [
   ),
 ];
 
-export const flowSteps = defineComponent<Config>({
+export const flowSteps = defineDesign<Config>({
   id: "steps-flow",
-  category: "about",
   name: "خطوات أو قصة",
   description:
     "أي شيء له ترتيب: خطوات الحجز، مراحل العلاج، أو قصة العيادة بالسنوات. خط يمتلئ مع القراءة، أو مراحل، أو سلايدر.",
@@ -402,6 +401,7 @@ export const flowSteps = defineComponent<Config>({
     {
       type: "select",
       key: "layout",
+      shape: true,
       label: "الشكل",
       group: "layout",
       options: [

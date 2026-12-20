@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus, Trash2 } from "lucide-react";
-import { useState, type MouseEvent } from "react";
+import { useMemo, useState, type MouseEvent } from "react";
 import {
   BLOCK_TYPES,
   OUTER_KEYS,
@@ -10,7 +10,14 @@ import {
   newBlock,
 } from "@/components/website/blocks";
 import { Diagram } from "@/components/website/diagrams";
-import { CATEGORIES, SITE_COMPONENTS, getSiteComponent } from "@/components/website/registry";
+import {
+  dataFor,
+  fullConfig,
+  variantOf,
+  withConfig,
+  withVariant,
+} from "@/components/website/define";
+import { GROUPS, SITE_COMPONENTS, getSiteComponent } from "@/components/website/registry";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -32,11 +39,14 @@ import {
   type FieldValue,
   type QuizQuestion,
 } from "@/lib/website/fields";
-import { t, type L10n } from "@/lib/website/types";
+import { t, type L10n, type SiteSection } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
 import { FieldControl } from "./field-control";
 import { FoldingList, LocalText, RecordsControl } from "./list-controls";
+import { EditorScopeProvider, useEditorScope } from "./editor-scope";
+import { OwnDataControl } from "./own-data-control";
 import { useStudio } from "./studio-provider";
+import { VariantPicker } from "./variant-picker";
 
 // ─── Quiz ──────────────────────────────────────────────────────────────────────
 
@@ -300,19 +310,8 @@ export function BlocksControl({
 
 function BlockEditor({ block, onChange }: { block: Block; onChange: (block: Block) => void }) {
   const embedded = block.type === "component";
-  const component = embedded ? getSiteComponent(block.config.component as string) : undefined;
-  const fields: Field[] = embedded
-    ? (component?.fields.filter((f) => !OUTER_KEYS.includes(f.key)) ?? [])
-    : (blockType(block.type)?.fields ?? []);
-  const inner = (embedded ? block.config.config : block.config) as ConfigValues;
-  const values = {
-    ...(embedded ? component?.defaults : blockType(block.type)?.defaults),
-    ...inner,
-  } as ConfigValues;
-  const set = (key: string, next: FieldValue) => {
-    const config = { ...inner, [key]: next };
-    onChange({ ...block, config: embedded ? { ...block.config, config } : config });
-  };
+  const type = blockType(block.type);
+  const values = { ...type?.defaults, ...block.config } as ConfigValues;
 
   return (
     <div className="space-y-4 pt-1">
@@ -336,42 +335,90 @@ function BlockEditor({ block, onChange }: { block: Block; onChange: (block: Bloc
           ))}
         </ToggleGroup>
       </div>
-      {embedded && (
-        <div className="space-y-1">
-          <p className="font-sans text-xs text-muted-foreground">المكوّن</p>
-          <Select
-            dir="rtl"
-            value={component?.id}
-            onValueChange={(id) => onChange({ ...block, config: { component: id, config: {} } })}
-          >
-            <SelectTrigger aria-label="المكوّن">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {CATEGORIES.filter((g) => EMBEDDABLE.some((c) => c.category === g.id)).map((g) => (
-                <SelectGroup key={g.id}>
-                  <SelectLabel>{g.label}</SelectLabel>
-                  {EMBEDDABLE.filter((c) => c.category === g.id).map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.name}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+      {embedded ? (
+        <EmbeddedEditor
+          section={block.config as unknown as SiteSection}
+          onChange={(section) => onChange({ ...block, config: { ...section } })}
+        />
+      ) : (
+        type?.fields
+          .filter((f) => isFieldVisible(f, values))
+          .map((f) => (
+            <FieldControl
+              key={f.key}
+              field={f}
+              value={values[f.key]}
+              onChange={(next) =>
+                onChange({ ...block, config: { ...block.config, [f.key]: next } })
+              }
+            />
+          ))
       )}
-      {fields
-        .filter((f) => isFieldVisible(f, values))
+    </div>
+  );
+}
+
+/** A ready component inside a custom section: the same choices it has outside. */
+function EmbeddedEditor({
+  section,
+  onChange,
+}: {
+  section: SiteSection;
+  onChange: (section: SiteSection) => void;
+}) {
+  const { data, pages } = useEditorScope();
+  const component = getSiteComponent(section.component);
+  const scope = useMemo(() => ({ data: dataFor(section, data), pages }), [section, data, pages]);
+  if (!component) return null;
+  const variant = variantOf(component, section);
+  const config = fullConfig(component, section);
+  return (
+    <EditorScopeProvider value={scope}>
+      <div className="space-y-1">
+        <p className="font-sans text-xs text-muted-foreground">المكوّن</p>
+        <Select dir="rtl" value={component.id} onValueChange={(id) => onChange({ component: id })}>
+          <SelectTrigger aria-label="المكوّن">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {GROUPS.filter((g) => EMBEDDABLE.some((c) => c.group === g.id)).map((g) => (
+              <SelectGroup key={g.id}>
+                <SelectLabel>{g.label}</SelectLabel>
+                {EMBEDDABLE.filter((c) => c.group === g.id).map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.name}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <VariantPicker
+        component={component}
+        value={variant.id}
+        onChange={(id) => onChange(withVariant(component, section, id))}
+      />
+      {variant.design.fields
+        .filter((f) => !f.shape && !OUTER_KEYS.includes(f.key) && isFieldVisible(f, config))
         .map((f) => (
           <FieldControl
             key={f.key}
             field={f}
-            value={values[f.key]}
-            onChange={(next) => set(f.key, next)}
+            value={config[f.key]}
+            onChange={(next) =>
+              onChange(withConfig(component, section, { ...config, [f.key]: next }))
+            }
           />
         ))}
-    </div>
+      {variant.design.uses && (
+        <OwnDataControl
+          uses={variant.design.uses}
+          section={section}
+          data={data}
+          onChange={(own) => onChange({ ...section, own })}
+        />
+      )}
+    </EditorScopeProvider>
   );
 }

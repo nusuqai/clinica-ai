@@ -3,7 +3,7 @@
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { t } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
+import { defineDesign, type SectionProps } from "../define";
 import { rise } from "../parts";
 import { useSite } from "../site-root";
 import {
@@ -109,13 +109,13 @@ function MenuServices({ config: c, data }: SectionProps<Config>) {
   );
 }
 
-export const menuServices = defineComponent<Config>({
+export const menuServices = defineDesign<Config>({
   id: "services-menu",
-  category: "services",
   name: "قائمة الأسعار",
   description:
     "الخدمات بأسعارها ومدتها مثل قائمة مطبوعة، مقسمة بالتخصص. اختره لعيادة تعلن أسعارها.",
   needs: "services",
+  uses: ["services", "specialties"],
   Component: MenuServices,
   defaults: {
     ...SECTION_DEFAULTS,
@@ -129,12 +129,17 @@ export const menuServices = defineComponent<Config>({
     showPrices: true,
     showDuration: true,
   },
+  variants: [
+    { id: "menu", name: "قائمة أسعار بالتخصص", config: {} },
+    { id: "menu-list", name: "قائمة أسعار كاملة", config: { grouping: "list" } },
+  ],
   fields: sectionFields<Config>([
     { type: "boolean", key: "showPrices", label: "عرض الأسعار", group: "content" },
     { type: "boolean", key: "showDuration", label: "عرض المدة", group: "content" },
     {
       type: "select",
       key: "grouping",
+      shape: true,
       label: "تقسيم التخصصات",
       group: "layout",
       options: [

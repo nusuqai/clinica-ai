@@ -12,6 +12,7 @@ import {
   pathProblem,
   renamePage,
   setInMenu,
+  updatePage,
 } from "@/lib/website/sites";
 import type { Site, SitePage } from "@/lib/website/types";
 
@@ -39,7 +40,7 @@ export function PageSettings({
         <h2 className="font-heading text-base font-bold text-foreground">{page.title.ar}</h2>
         <p className="mt-1 font-sans text-[13px] leading-relaxed text-muted-foreground">
           {page.required
-            ? "صفحة أساسية في كل موقع. صمّمها كما تريد؛ عنوانها ثابت ولا تُحذف."
+            ? "صفحة أساسية في كل موقع لأن النظام يعتمد عليها. صمّمها كما تريد؛ عنوانها ثابت ولا تُحذف."
             : "صفحة خاصة بهذا الموقع."}
         </p>
       </div>
@@ -93,6 +94,18 @@ export function PageSettings({
           id="page-menu"
           checked={isInMenu(site, page)}
           onCheckedChange={(on) => onChange((s) => setInMenu(s, page, on))}
+        />
+      </div>
+      <div className="flex min-h-9 items-center justify-between gap-3">
+        <label htmlFor="page-frame" className="font-sans text-sm font-medium text-foreground">
+          الهيدر والفوتر والأزرار العائمة
+        </label>
+        <Switch
+          id="page-frame"
+          checked={!page.bare}
+          onCheckedChange={(on) =>
+            onChange((s) => updatePage(s, page.id, (p) => ({ ...p, bare: !on })))
+          }
         />
       </div>
       <div className="flex gap-2 border-t border-border pt-4">

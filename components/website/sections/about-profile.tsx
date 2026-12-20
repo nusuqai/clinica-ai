@@ -4,7 +4,7 @@ import { Check } from "lucide-react";
 import type { ListItem } from "@/lib/website/fields";
 import { t } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
+import { defineDesign, type SectionProps } from "../define";
 import { rise } from "../parts";
 import { useSite } from "../site-root";
 import { PARTS_DEFAULTS, Parts, StatRow, partsFields, type PartsConfig } from "./kit";
@@ -94,9 +94,8 @@ function ProfileAbout({ config: c, data }: SectionProps<Config>) {
   );
 }
 
-export const profileAbout = defineComponent<Config>({
+export const profileAbout = defineDesign<Config>({
   id: "about-profile",
-  category: "about",
   name: "من نحن",
   description: "صورة داخل إطار، ونبذة، وقائمة شهادات، وأرقام. لطبيب واحد أو لقصة العيادة.",
   Component: ProfileAbout,

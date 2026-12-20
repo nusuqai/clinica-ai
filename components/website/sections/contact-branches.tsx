@@ -4,7 +4,7 @@ import { MapPin, MessageCircle, Phone as PhoneIcon } from "lucide-react";
 import { useState } from "react";
 import { t, type SiteBranch } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
+import { defineDesign, type SectionProps } from "../define";
 import { Phone, SiteButton, WORDS, rise } from "../parts";
 import { useSite } from "../site-root";
 import {
@@ -135,13 +135,13 @@ function BranchesContact({ config: c, data }: SectionProps<Config>) {
   );
 }
 
-export const branchesContact = defineComponent<Config>({
+export const branchesContact = defineDesign<Config>({
   id: "contact-branches",
-  category: "help",
   name: "الفروع والمواعيد",
   description:
     "عنوان كل فرع وهاتفه ومواعيده وزر للخريطة وواتساب يذكر اسم الفرع. القسم الأساسي في صفحة التواصل.",
   needs: "branches",
+  uses: ["branches"],
   Component: BranchesContact,
   defaults: {
     ...SECTION_DEFAULTS,
@@ -162,6 +162,7 @@ export const branchesContact = defineComponent<Config>({
     {
       type: "select",
       key: "layout",
+      shape: true,
       label: "الشكل",
       group: "layout",
       options: [

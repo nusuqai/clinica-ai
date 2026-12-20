@@ -91,7 +91,7 @@ export interface SiteTheme {
 
 // ─── Clinic content ────────────────────────────────────────────────────────────
 
-export type SocialPlatform = "facebook" | "instagram" | "youtube";
+export type SocialPlatform = "facebook" | "instagram" | "tiktok" | "youtube";
 
 export interface SiteBranch {
   id: string;
@@ -229,13 +229,31 @@ export interface SiteData {
   ratings: SiteRating[];
   faqs: SiteFaq[];
   results: SiteResult[];
-  insurers: { id: string; name: L10n }[];
 }
 
-/** One section of a page: which component, and what differs from its defaults. */
+/** Name, logo, numbers and social pages: what a header or footer shows. */
+export const CONTACT_KEYS = [
+  "name",
+  "tagline",
+  "logoUrl",
+  "phone",
+  "whatsapp",
+  "email",
+  "socials",
+] as const;
+export type ContactKey = (typeof CONTACT_KEYS)[number];
+
+/** A part of the clinic's data that a section can replace with its own. */
+export type DataKey = Exclude<keyof SiteData, ContactKey> | "contact";
+
+/** One section of a page: which component, and what differs from its variant. */
 export interface SiteSection {
   component: string;
+  /** Left out = the component's first variant. */
+  variant?: string;
   config?: Record<string, unknown>;
+  /** Content written for this section only. Absent = the clinic's data. */
+  own?: Partial<SiteData>;
   /** Kept in the page but not shown. */
   hidden?: boolean;
 }
@@ -249,6 +267,8 @@ export interface SitePage {
   title: L10n;
   /** Every website has it: it can be redesigned but not deleted or moved. */
   required?: boolean;
+  /** Shown without the header, footer and floating buttons. */
+  bare?: boolean;
   sections: SiteSection[];
 }
 
@@ -261,6 +281,10 @@ export interface Site {
   /** The same on every page. */
   header: SiteSection;
   footer: SiteSection;
+  /** Contact buttons that stay on screen. */
+  floating: SiteSection;
+  /** The AI assistant, open from every page. */
+  chat: SiteSection;
   pages: SitePage[];
   data: SiteData;
 }

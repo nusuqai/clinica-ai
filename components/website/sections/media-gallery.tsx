@@ -4,8 +4,10 @@ import { useState, type CSSProperties, type ReactNode } from "react";
 import type { ActionItem } from "@/lib/website/fields";
 import { t, type L10n } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
-import { Lightbox, Marquee, Slider } from "../motion";
+import { defineDesign, type SectionProps } from "../define";
+import { Marquee, Slider } from "../carousel";
+import { Deck } from "../deck";
+import { Lightbox } from "../motion";
 import { rise } from "../parts";
 import { useSite } from "../site-root";
 import { Actions, WHATSAPP_ACTION } from "./kit";
@@ -26,7 +28,7 @@ interface GalleryItem {
 
 interface Config extends SectionConfig {
   items: GalleryItem[];
-  layout: "grid" | "mosaic" | "slider" | "strip" | "strips";
+  layout: "grid" | "mosaic" | "slider" | "deck" | "strip" | "strips";
   shape: "portrait" | "square" | "landscape" | "round";
   columns: "2" | "3" | "4" | "5";
   captions: "below" | "over" | "none";
@@ -179,6 +181,16 @@ function Gallery({ config: c }: SectionProps<Config>) {
           {items.map(tile)}
         </Slider>
       )}
+      {c.layout === "deck" && (
+        <Deck
+          key={group}
+          label={t(c.heading, locale)}
+          width={c.shape === "landscape" ? 620 : 380}
+          radius={c.radius}
+        >
+          {items.map(tile)}
+        </Deck>
+      )}
       {(c.layout === "grid" || mosaic) && (
         <ul
           className={cn(
@@ -244,9 +256,8 @@ const photo = (image: string, ar: string, en: string, gAr: string, gEn: string):
   group: { ar: gAr, en: gEn },
 });
 
-export const galleryMedia = defineComponent<Config>({
+export const galleryMedia = defineDesign<Config>({
   id: "media-gallery",
-  category: "media",
   name: "معرض صور",
   description:
     "صور العيادة أو مرضى وثقوا بنا أو حالات: شبكة، فسيفساء، شريط متحرك، أو سلايدر. مع تصنيف وتكبير وأزرار.",
@@ -280,6 +291,11 @@ export const galleryMedia = defineComponent<Config>({
   variants: [
     { id: "mosaic", name: "فسيفساء", config: {} },
     {
+      id: "grid",
+      name: "شبكة منتظمة",
+      config: { layout: "grid", shape: "square", columns: "4" },
+    },
+    {
       id: "trusted",
       name: "وثقوا بنا (شريط)",
       config: {
@@ -312,6 +328,11 @@ export const galleryMedia = defineComponent<Config>({
       config: { layout: "slider", shape: "landscape", background: { type: "tone", tone: "muted" } },
     },
     {
+      id: "deck",
+      name: "كروت متراكبة",
+      config: { layout: "deck", shape: "landscape" },
+    },
+    {
       id: "strips",
       name: "شريطان متعاكسان",
       config: {
@@ -339,12 +360,14 @@ export const galleryMedia = defineComponent<Config>({
     {
       type: "select",
       key: "layout",
+      shape: true,
       label: "طريقة العرض",
       group: "layout",
       options: [
         { value: "mosaic", label: "فسيفساء" },
         { value: "grid", label: "شبكة منتظمة" },
         { value: "slider", label: "سلايدر" },
+        { value: "deck", label: "كروت متراكبة" },
         { value: "strip", label: "شريط متحرك" },
         { value: "strips", label: "شريطان متعاكسان" },
       ],

@@ -5,7 +5,7 @@ import { ExternalLink, MapPin } from "lucide-react";
 import { useState } from "react";
 import { t, type Background, type L10n } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
+import { defineDesign, type SectionProps } from "../define";
 import {
   Container,
   Phone,
@@ -164,12 +164,12 @@ function MapFooter({ config: c, data }: SectionProps<Config>) {
   );
 }
 
-export const mapFooter = defineComponent<Config>({
+export const mapFooter = defineDesign<Config>({
   id: "footer-map",
-  category: "footer",
   name: "الخريطة والعنوان",
   description:
     "مساحة خريطة كبيرة بجوار بطاقة الفرع، مع التنقل بين الفروع. اختره عندما يسأل المرضى كثيرًا عن المكان.",
+  uses: ["contact", "branches"],
   Component: MapFooter,
   defaults: {
     ...FOOTER_DEFAULTS,

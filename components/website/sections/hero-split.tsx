@@ -2,7 +2,7 @@
 
 import { t } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
+import { defineDesign, type SectionProps } from "../define";
 import { SiteButton, WORDS, rise, waHref } from "../parts";
 import { useSite } from "../site-root";
 import {
@@ -100,12 +100,12 @@ function SplitHero({ config: c, data }: SectionProps<Config>) {
   );
 }
 
-export const splitHero = defineComponent<Config>({
+export const splitHero = defineDesign<Config>({
   id: "hero-split",
-  category: "hero",
   name: "كلام وصورة بشكل",
   description:
     "الكلام في ناحية وصورة طولية في الأخرى بشكل قوس أو ورقة أو دائرة، وعليها أقرب موعد متاح. مرن ويناسب أغلب العيادات.",
+  uses: ["doctors", "contact"],
   Component: SplitHero,
   defaults: {
     ...HERO_DEFAULTS,

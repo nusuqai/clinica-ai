@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { t, type Background, type L10n } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
+import { defineDesign, type SectionProps } from "../define";
 import { SiteButton, WORDS, rise, specialtyIcon, useBackground, waHref } from "../parts";
 import { useSite } from "../site-root";
 import {
@@ -111,13 +111,13 @@ function ConcernsServices({ config: c, data }: SectionProps<Config>) {
   );
 }
 
-export const concernsServices = defineComponent<Config>({
+export const concernsServices = defineDesign<Config>({
   id: "services-concerns",
-  category: "services",
   name: "بماذا تشعر؟",
   description:
     "المريض يختار شكواه بكلامه هو، فيظهر القسم والطبيب المناسب وأقرب موعد. اختره لمركز متعدد التخصصات لا يعرف مرضاه أي طبيب يحتاجون.",
   needs: "specialties",
+  uses: ["specialties", "doctors"],
   Component: ConcernsServices,
   defaults: {
     ...SECTION_DEFAULTS,

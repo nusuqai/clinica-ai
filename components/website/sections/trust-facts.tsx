@@ -2,7 +2,7 @@
 
 import type { ListItem } from "@/lib/website/fields";
 import { t, type L10n } from "@/lib/website/types";
-import { defineComponent, type SectionProps } from "../define";
+import { defineDesign, type SectionProps } from "../define";
 import { rise } from "../parts";
 import { useSite } from "../site-root";
 import {
@@ -71,12 +71,12 @@ function FactsTrust({ config: c, data }: SectionProps<Config>) {
   );
 }
 
-export const factsTrust = defineComponent<Config>({
+export const factsTrust = defineDesign<Config>({
   id: "trust-facts",
-  category: "trust",
   name: "العيادة بالأرقام",
   description:
     "أرقام كبيرة تُحسب من بيانات العيادة نفسها، فلا يظهر رقم غير حقيقي. يمكن إضافة أرقام مكتوبة.",
+  uses: ["doctors", "specialties", "branches"],
   Component: FactsTrust,
   defaults: {
     ...SECTION_DEFAULTS,

@@ -61,6 +61,7 @@ export function FoldingList<T>({
   titleOf,
   leadOf,
   create,
+  adder,
   onChange,
   children,
 }: {
@@ -70,7 +71,10 @@ export function FoldingList<T>({
   empty: string;
   titleOf: (item: T, i: number) => string;
   leadOf?: (item: T) => ReactNode;
-  create: () => T;
+  /** One new row for the add button… */
+  create?: () => T;
+  /** …or another way to add. It gets a function that opens a row. */
+  adder?: (open: (index: number) => void) => ReactNode;
   onChange: (value: T[]) => void;
   children: (item: T, i: number, update: (next: T) => void) => ReactNode;
 }) {
@@ -122,19 +126,22 @@ export function FoldingList<T>({
           <li className="p-4 text-center font-sans text-sm text-muted-foreground">{empty}</li>
         )}
       </ul>
-      <Button
-        variant="outline"
-        size="sm"
-        className="mt-2 w-full"
-        disabled={value.length >= max}
-        onClick={() => {
-          onChange([...value, create()]);
-          setOpen(value.length);
-        }}
-      >
-        <Plus />
-        {value.length >= max ? `الحد الأقصى ${max}` : `إضافة ${noun}`}
-      </Button>
+      {adder?.(setOpen)}
+      {create && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="mt-2 w-full"
+          disabled={value.length >= max}
+          onClick={() => {
+            onChange([...value, create()]);
+            setOpen(value.length);
+          }}
+        >
+          <Plus />
+          {value.length >= max ? `الحد الأقصى ${max}` : `إضافة ${noun}`}
+        </Button>
+      )}
     </div>
   );
 }

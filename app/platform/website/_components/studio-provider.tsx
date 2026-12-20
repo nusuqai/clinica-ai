@@ -10,9 +10,7 @@ import {
   type ReactNode,
   type SetStateAction,
 } from "react";
-import { getSiteComponent } from "@/components/website/registry";
-import { onlyChanges } from "@/components/website/define";
-import type { ConfigValues } from "@/lib/website/fields";
+import { SITE_COMPONENTS } from "@/components/website/registry";
 import { PALETTES } from "@/lib/website/palettes";
 import { SAMPLE_IMAGES } from "@/lib/website/sample-data";
 import { SAMPLE_SITES } from "@/lib/website/sites";
@@ -22,6 +20,7 @@ import type {
   MotionLevel,
   Palette,
   Site,
+  SiteSection,
   SiteTheme,
   TypeSettings,
 } from "@/lib/website/types";
@@ -39,6 +38,9 @@ const SAMPLE_MEDIA: MediaFile[] = [
   { kind: "video", url: "/website-samples/lobby.mp4", label: "جولة في المدخل" },
   { kind: "video", url: "/website-samples/reel.mp4", label: "فيديو طولي" },
 ];
+const UNTOUCHED: Record<string, SiteSection> = Object.fromEntries(
+  SITE_COMPONENTS.map((c) => [c.id, { component: c.id }])
+);
 const MAX_MB = { image: 10, video: 50 };
 
 interface Studio {
@@ -54,8 +56,9 @@ interface Studio {
   setLocale: (locale: Locale) => void;
   device: Device;
   setDevice: Dispatch<SetStateAction<Device>>;
-  configOf: (componentId: string) => ConfigValues;
-  setConfig: (componentId: string, config: ConfigValues) => void;
+  /** A component as it stands in the catalogue. */
+  sectionOf: (componentId: string) => SiteSection;
+  setSection: (section: SiteSection) => void;
   media: MediaFile[];
   /** Keeps files for this visit only. Returns what was added and what was wrong. */
   addMedia: (
@@ -85,8 +88,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [motion, setMotion] = useState<MotionLevel>("subtle");
   const [locale, setLocale] = useState<Locale>("ar");
   const [device, setDevice] = useState<Device>("desktop");
-  /** Only the values changed from each component's defaults. */
-  const [changes, setChanges] = useState<Record<string, ConfigValues>>({});
+  const [sections, setSections] = useState<Record<string, SiteSection>>({});
 
   const [media, setMedia] = useState(SAMPLE_MEDIA);
   const [sites, setSites] = useState(SAMPLE_SITES);
@@ -108,15 +110,14 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     setCustomPalettes((list) => list.filter((p) => p.id !== id));
   }, []);
 
-  const configOf = useCallback(
-    (id: string) => ({ ...getSiteComponent(id)?.defaults, ...changes[id] }),
-    [changes]
+  const sectionOf = useCallback(
+    (id: string): SiteSection => sections[id] ?? UNTOUCHED[id] ?? { component: id },
+    [sections]
   );
-
-  const setConfig = useCallback((id: string, config: ConfigValues) => {
-    const component = getSiteComponent(id);
-    if (component) setChanges((all) => ({ ...all, [id]: onlyChanges(component, config) }));
-  }, []);
+  const setSection = useCallback(
+    (section: SiteSection) => setSections((all) => ({ ...all, [section.component]: section })),
+    []
+  );
 
   const addMedia = useCallback((files: File[], kind: MediaFile["kind"]) => {
     const fits = files.filter(
@@ -154,8 +155,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         setLocale,
         device,
         setDevice,
-        configOf,
-        setConfig,
+        sectionOf,
+        setSection,
         media,
         addMedia,
         sites,

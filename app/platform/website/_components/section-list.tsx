@@ -10,18 +10,22 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical } from "lucide-react";
+import { fullConfig, isEmptySection, variantOf } from "@/components/website/define";
 import { getSiteComponent } from "@/components/website/registry";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { t, type L10n, type SiteData, type SiteSection } from "@/lib/website/types";
 
-/** A section's name, with its own heading to tell two of a kind apart. */
+/** A section's name, with its heading (or shape) to tell two of a kind apart. */
 export function sectionTitle(section: SiteSection) {
   const component = getSiteComponent(section.component);
-  const heading = (section.config?.heading ?? component?.defaults.heading) as L10n | undefined;
+  if (!component) return { name: section.component, heading: "" };
+  const heading = fullConfig(component, section).heading as L10n | undefined;
   return {
-    name: component?.name ?? section.component,
-    heading: heading?.ar ? t(heading, "ar").replace(/\n/g, " ") : "",
+    name: component.name,
+    heading: heading?.ar
+      ? t(heading, "ar").replace(/\n/g, " ")
+      : variantOf(component, section).name,
   };
 }
 
@@ -93,8 +97,8 @@ function Row({
   const drag = useDraggable({ id: String(index) });
   const drop = useDroppable({ id: String(index) });
   const { name, heading } = sectionTitle(section);
-  const needs = getSiteComponent(section.component)?.needs;
-  const empty = !!needs && !data[needs].length;
+  const component = getSiteComponent(section.component);
+  const empty = !!component && isEmptySection(component, section, data);
 
   return (
     <li

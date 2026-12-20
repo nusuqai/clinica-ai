@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { getSiteComponent } from "@/components/website/registry";
 import { SiteRoot } from "@/components/website/site-root";
 import { SiteSections } from "@/components/website/site-sections";
@@ -38,6 +38,8 @@ export function PreviewStage() {
     return () => window.removeEventListener("message", onMessage);
   }, []);
 
+  const pressed = useRef<{ x: number; y: number } | null>(null);
+
   useEffect(() => {
     if (!target) return;
     if (target.section !== undefined)
@@ -50,13 +52,23 @@ export function PreviewStage() {
 
   if (!state) return null;
   const { sections, data, theme, locale, path } = state;
-  // A header or footer shown alone gets a page around it to scroll against.
+  // A header, footer or floating buttons alone get a page to scroll against.
   const alone =
-    sections.length === 1 ? getSiteComponent(sections[0].component)?.category : undefined;
+    sections.length === 1 && getSiteComponent(sections[0].component)?.group === "frame"
+      ? sections[0].component
+      : undefined;
 
   // Links look and focus like real ones. Those that stay on the page scroll;
   // the studio decides what to do with the rest.
   const onClick = (e: MouseEvent) => {
+    // The end of a swipe is not a click. Clicks from the keyboard or from code
+    // have no detail and no position.
+    const from = pressed.current;
+    if (from && e.detail && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 10) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     const el = e.target as HTMLElement;
     const link = el.closest("a");
     const href = link?.getAttribute("href");
@@ -71,11 +83,17 @@ export function PreviewStage() {
   };
 
   return (
-    <div onClickCapture={onClick} className="[&~.noise-overlay]:hidden">
+    <div
+      onPointerDownCapture={(e) => {
+        pressed.current = { x: e.clientX, y: e.clientY };
+      }}
+      onClickCapture={onClick}
+      className="[&~.noise-overlay]:hidden"
+    >
       <SiteRoot theme={theme} locale={locale} path={path} className="flex min-h-screen flex-col">
         {alone === "footer" && <PageStandIn part="end" />}
         <SiteSections sections={sections} data={data} />
-        {alone === "header" && <PageStandIn part="start" />}
+        {alone && alone !== "footer" && <PageStandIn part="start" />}
       </SiteRoot>
     </div>
   );

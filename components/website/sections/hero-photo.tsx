@@ -2,7 +2,7 @@
 
 import { t } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
+import { defineDesign, type SectionProps } from "../define";
 import { Container, Phone, SiteButton, rise, useBackground, useInView } from "../parts";
 import { useSite } from "../site-root";
 import { HERO_DEFAULTS, HeroHeading, Photo, heroFields, type HeroConfig } from "./shared";
@@ -58,12 +58,12 @@ function PhotoHero({ config: c, data }: SectionProps<Config>) {
   );
 }
 
-export const photoHero = defineComponent<Config>({
+export const photoHero = defineDesign<Config>({
   id: "hero-photo",
-  category: "hero",
   name: "صورة بعرض الشاشة",
   description:
     "صورة المكان تملأ الشاشة والكلام في أسفلها. اختره عندما تكون لدى العيادة صورة قوية، ومعه هيدر الكبسولة العائمة.",
+  uses: ["contact"],
   Component: PhotoHero,
   defaults: {
     ...HERO_DEFAULTS,

@@ -6,8 +6,11 @@ import type { ActionItem } from "@/lib/website/fields";
 import { resolveHref } from "@/lib/website/links";
 import { t, type L10n } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
-import { Lightbox, Slider } from "../motion";
+import { ALIGN_ROW } from "../align";
+import { defineDesign, type SectionProps } from "../define";
+import { Slider } from "../carousel";
+import { Deck } from "../deck";
+import { Lightbox } from "../motion";
 import { rise } from "../parts";
 import { useSite } from "../site-root";
 import { Actions, PlayMark } from "./kit";
@@ -29,7 +32,7 @@ interface Reel {
 
 interface Config extends SectionConfig {
   items: Reel[];
-  layout: "fan" | "slider" | "center" | "row";
+  layout: "fan" | "slider" | "deck" | "center" | "row";
   actions: ActionItem[];
 }
 
@@ -115,11 +118,8 @@ function Reels({ config: c, data }: SectionProps<Config>) {
       {c.layout === "fan" ? (
         <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[1fr_1.9fr]">
           <div>
-            <SectionHead
-              config={c}
-              className="mb-7 md:mb-7 md:flex-col md:items-start md:justify-start"
-            />
-            <Actions items={c.actions} radius={c.radius} />
+            <SectionHead config={c} stacked className="mb-7 md:mb-7" />
+            <Actions items={c.actions} radius={c.radius} className={ALIGN_ROW[c.align]} />
           </div>
           <div className="site-rise hidden justify-center py-8 md:flex" style={rise(1)}>
             {fanned.map((r, i) => (
@@ -151,6 +151,10 @@ function Reels({ config: c, data }: SectionProps<Config>) {
                 </li>
               ))}
             </ul>
+          ) : c.layout === "deck" ? (
+            <Deck label={heading} width={300} radius={c.radius}>
+              {items.map(card)}
+            </Deck>
           ) : (
             <Slider
               label={heading}
@@ -189,9 +193,8 @@ const reel = (cover: string, video: boolean, ar: string, en: string): Reel => ({
   title: { ar, en },
 });
 
-export const reelsMedia = defineComponent<Config>({
+export const reelsMedia = defineDesign<Config>({
   id: "media-reels",
-  category: "media",
   name: "فيديوهات قصيرة",
   description:
     "ريلز العيادة بشكل كروت مفرودة أو سلايدر. الفيديو المرفوع يعمل داخل الموقع، والرابط يفتح المنشور الأصلي.",
@@ -236,6 +239,11 @@ export const reelsMedia = defineComponent<Config>({
       config: { layout: "slider", background: { type: "tone", tone: "page" } },
     },
     {
+      id: "deck",
+      name: "كروت متراكبة",
+      config: { layout: "deck", background: { type: "tone", tone: "page" } },
+    },
+    {
       id: "row",
       name: "صف ثابت",
       config: { layout: "row", background: { type: "tone", tone: "surface" } },
@@ -260,12 +268,14 @@ export const reelsMedia = defineComponent<Config>({
     {
       type: "select",
       key: "layout",
+      shape: true,
       label: "طريقة العرض",
       group: "layout",
       options: [
         { value: "fan", label: "كروت مفرودة" },
         { value: "center", label: "سلايدر والأوسط أكبر" },
         { value: "slider", label: "سلايدر" },
+        { value: "deck", label: "كروت متراكبة" },
         { value: "row", label: "صف ثابت" },
       ],
     },

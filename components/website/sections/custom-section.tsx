@@ -2,13 +2,21 @@
 
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
-import type { ActionItem, Block, ConfigValues, ListItem } from "@/lib/website/fields";
-import { t, type Background, type L10n, type SiteData } from "@/lib/website/types";
+import type { ActionItem, Block, ListItem } from "@/lib/website/fields";
+import {
+  t,
+  type Background,
+  type L10n,
+  type SiteData,
+  type SiteSection,
+} from "@/lib/website/types";
 import { cn } from "@/lib/utils";
 import { blockType, canEmbed } from "../blocks";
-import { defineComponent, type SectionProps } from "../define";
+import { ALIGN_ROW, ALIGN_TEXT, type Align } from "../align";
+import { defineDesign, type SectionProps } from "../define";
 import { EmbedContext, rise } from "../parts";
 import { getSiteComponent } from "../registry";
+import { SiteSectionView } from "../site-sections";
 import { useSite } from "../site-root";
 import { Actions, BOOK_ACTION, StatRow, VideoCard, WHATSAPP_ACTION } from "./kit";
 import { Photo, SIZE_FIELDS, Section } from "./shared";
@@ -95,7 +103,7 @@ function Piece({ block, data, radius }: { block: Block; data: SiteData; radius: 
   const { locale } = useSite();
   const v = { ...blockType(block.type)?.defaults, ...block.config } as Record<string, unknown>;
   const text = (key: string) => t((v[key] ?? { ar: "", en: "" }) as L10n, locale);
-  const centered = v.align === "center";
+  const align = (v.align ?? "start") as Align;
 
   switch (block.type) {
     case "heading":
@@ -105,7 +113,7 @@ function Piece({ block, data, radius }: { block: Block; data: SiteData; radius: 
             "site-heading whitespace-pre-line",
             HEADING[v.size as keyof typeof HEADING],
             v.gradient ? "site-heading-gradient" : "text-heading",
-            centered && "text-center"
+            ALIGN_TEXT[align]
           )}
         >
           {text("text")}
@@ -117,7 +125,8 @@ function Piece({ block, data, radius }: { block: Block; data: SiteData; radius: 
           className={cn(
             "max-w-2xl whitespace-pre-line",
             Boolean(v.large) && "text-[length:var(--step-1)]",
-            centered && "mx-auto text-center"
+            ALIGN_TEXT[align],
+            { start: "", center: "mx-auto", end: "ms-auto" }[align]
           )}
         >
           {text("text")}
@@ -125,11 +134,7 @@ function Piece({ block, data, radius }: { block: Block; data: SiteData; radius: 
       );
     case "buttons":
       return (
-        <Actions
-          items={v.actions as ActionItem[]}
-          radius={radius}
-          className={cn(centered && "justify-center")}
-        />
+        <Actions items={v.actions as ActionItem[]} radius={radius} className={ALIGN_ROW[align]} />
       );
     case "image":
       return v.image ? (
@@ -166,18 +171,13 @@ function Piece({ block, data, radius }: { block: Block; data: SiteData; radius: 
     case "numbers":
       return <StatRow items={v.items as ListItem[]} />;
     case "component": {
-      const component = getSiteComponent(v.component as string);
-      if (!component || !canEmbed(component)) return null;
-      if (component.needs && !data[component.needs].length) return null;
-      const { Component, defaults } = component;
-      return (
+      const section = block.config as unknown as SiteSection;
+      const component = getSiteComponent(section.component);
+      return component && canEmbed(component) ? (
         <EmbedContext.Provider value={true}>
-          <Component
-            config={{ ...defaults, ...(v.config as object) } as ConfigValues}
-            data={data}
-          />
+          <SiteSectionView section={section} data={data} />
         </EmbedContext.Provider>
-      );
+      ) : null;
     }
     default:
       return null;
@@ -199,9 +199,8 @@ const block = (type: string, place: Block["place"], config: Record<string, unkno
   config,
 });
 
-export const customSection = defineComponent<Config>({
+export const customSection = defineDesign<Config>({
   id: "custom-section",
-  category: "custom",
   name: "قسم من تركيبك",
   description:
     "قسم تبنيه بنفسك: عناوين ونصوص وصور وفيديو وأزرار وأرقام، ومعها أي مكوّن جاهز، في عمود أو أعمدة وبأي ترتيب.",
@@ -249,13 +248,14 @@ export const customSection = defineComponent<Config>({
             },
           }),
           block("component", "full", {
-            component: "results-cases",
+            component: "results",
+            variant: "slider",
             config: { heading: { ar: "", en: "" }, intro: { ar: "", en: "" }, filter: false },
           }),
           block("component", "full", {
-            component: "help-faq",
+            component: "faq",
+            variant: "service",
             config: {
-              source: "service",
               serviceId: "implant",
               heading: { ar: "أسئلة عن الزراعة", en: "Implant questions" },
             },

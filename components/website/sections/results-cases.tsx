@@ -5,8 +5,9 @@ import { useState } from "react";
 import { whatsappLink } from "@/lib/website/links";
 import { t, type L10n, type SiteResult } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
-import { Arrows, Slider } from "../motion";
+import { defineDesign, type SectionProps } from "../define";
+import { Slider } from "../carousel";
+import { Deck } from "../deck";
 import { SiteButton, rise } from "../parts";
 import { useSite } from "../site-root";
 import { COMPARE_MODES, Compare, type CompareMode } from "./kit";
@@ -23,7 +24,7 @@ import {
 
 interface Config extends SectionConfig {
   resultIds: string[];
-  layout: "slider" | "focus" | "grid" | "story";
+  layout: "slider" | "deck" | "focus" | "grid" | "story";
   compare: CompareMode;
   filter: boolean;
   showPrice: boolean;
@@ -35,7 +36,6 @@ interface Config extends SectionConfig {
 function CasesResults({ config: c, data }: SectionProps<Config>) {
   const { locale } = useSite();
   const ar = locale === "ar";
-  const [at, setAt] = useState(0);
   const [specialty, setSpecialty] = useState<string | null>(null);
 
   const serviceOf = (r: SiteResult) => data.services.find((s) => s.id === r.serviceId);
@@ -120,7 +120,17 @@ function CasesResults({ config: c, data }: SectionProps<Config>) {
     />
   );
 
-  const current = cases[at % cases.length];
+  const framed = (r: SiteResult) => (
+    <article
+      key={r.id}
+      className="h-full border border-border bg-surface p-4 md:p-5"
+      style={{ borderRadius: c.radius * 1.4 }}
+    >
+      {compare(r)}
+      <div className="px-1 pb-1 pt-5">{details(r)}</div>
+    </article>
+  );
+
   const filters = c.filter && groups.length > 1 && (
     <div className="flex flex-wrap gap-2">
       {[null, ...groups].map((g) => (
@@ -128,10 +138,7 @@ function CasesResults({ config: c, data }: SectionProps<Config>) {
           key={g ?? "all"}
           type="button"
           aria-pressed={specialty === g}
-          onClick={() => {
-            setSpecialty(g);
-            setAt(0);
-          }}
+          onClick={() => setSpecialty(g)}
           className={cn(
             "min-h-11 border px-4 transition-colors [transition-duration:var(--motion-fast)]",
             specialty === g
@@ -151,38 +158,26 @@ function CasesResults({ config: c, data }: SectionProps<Config>) {
       <SectionHead config={c} action={filters || undefined} />
 
       {c.layout === "focus" && (
-        <div className="site-rise grid items-center gap-8 lg:grid-cols-[1.5fr_1fr] lg:gap-14">
-          <div key={current.id} className="site-fade">
-            {compare(current)}
-          </div>
-          <div aria-live="polite">
-            {details(current, true)}
-            {cases.length > 1 && (
-              <div className="mt-8 flex items-center gap-4 border-t border-border pt-5">
-                <Arrows onMove={(by) => setAt((at + by + cases.length) % cases.length)} />
-                <span className="tabular-nums text-muted-foreground" dir="ltr">
-                  {formatNumber((at % cases.length) + 1, locale)} /{" "}
-                  {formatNumber(cases.length, locale)}
-                </span>
-              </div>
-            )}
-          </div>
-        </div>
+        <Slider key={specialty} label={t(c.heading, locale)} itemWidth="100%">
+          {cases.map((r) => (
+            <div key={r.id} className="grid items-center gap-8 lg:grid-cols-[1.5fr_1fr] lg:gap-14">
+              {compare(r)}
+              {details(r, true)}
+            </div>
+          ))}
+        </Slider>
       )}
 
       {c.layout === "slider" && (
         <Slider key={specialty} label={t(c.heading, locale)} itemWidth="min(84vw, 480px)" gap={24}>
-          {cases.map((r) => (
-            <article
-              key={r.id}
-              className="h-full border border-border bg-surface p-4 md:p-5"
-              style={{ borderRadius: c.radius * 1.4 }}
-            >
-              {compare(r)}
-              <div className="px-1 pb-1 pt-5">{details(r)}</div>
-            </article>
-          ))}
+          {cases.map(framed)}
         </Slider>
+      )}
+
+      {c.layout === "deck" && (
+        <Deck key={specialty} label={t(c.heading, locale)} width={560} radius={c.radius * 1.4}>
+          {cases.map(framed)}
+        </Deck>
       )}
 
       {c.layout === "grid" && (
@@ -220,13 +215,13 @@ function CasesResults({ config: c, data }: SectionProps<Config>) {
   );
 }
 
-export const casesResults = defineComponent<Config>({
+export const casesResults = defineDesign<Config>({
   id: "results-cases",
-  category: "results",
   name: "حالات مع أزرار واتساب",
   description:
     "حالات قبل وبعد، وتحت كل حالة زر «أريد نتيجة مثلها» وزر للسؤال عنها. رسالة واتساب تذكر اسم الحالة تلقائيًا.",
   needs: "results",
+  uses: ["results", "services"],
   Component: CasesResults,
   defaults: {
     ...SECTION_DEFAULTS,
@@ -249,6 +244,7 @@ export const casesResults = defineComponent<Config>({
   },
   variants: [
     { id: "slider", name: "سلايدر بطاقات", config: {} },
+    { id: "deck", name: "كروت متراكبة", config: { layout: "deck" } },
     {
       id: "focus",
       name: "حالة واحدة كبيرة",
@@ -297,10 +293,12 @@ export const casesResults = defineComponent<Config>({
     {
       type: "select",
       key: "layout",
+      shape: true,
       label: "طريقة العرض",
       group: "layout",
       options: [
         { value: "slider", label: "سلايدر بطاقات" },
+        { value: "deck", label: "كروت متراكبة" },
         { value: "focus", label: "حالة واحدة كبيرة" },
         { value: "grid", label: "شبكة" },
         { value: "story", label: "صف لكل حالة" },

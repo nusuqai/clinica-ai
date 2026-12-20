@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { DiagramKind, DiagramPoint } from "@/lib/website/fields";
 import { t, type L10n } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { defineComponent, type SectionProps } from "../define";
+import { defineDesign, type SectionProps } from "../define";
 import { Diagram } from "../diagrams";
 import { SiteButton, rise } from "../parts";
 import { useSite } from "../site-root";
@@ -177,13 +177,13 @@ const point = (
   teeth: number[] = []
 ): DiagramPoint => ({ label: { ar, en }, x, y, teeth, serviceIds });
 
-export const diagramServices = defineComponent<Config>({
+export const diagramServices = defineDesign<Config>({
   id: "services-diagram",
-  category: "services",
   name: "خدمات على رسم",
   description:
     "خريطة أسنان أو جسم أو وجه. المريض يضغط على المكان فيرى خدماته وطبيبه وأقرب موعد. ضع النقاط بنفسك من الإعدادات.",
   needs: "services",
+  uses: ["services"],
   Component: DiagramServices,
   defaults: {
     ...SECTION_DEFAULTS,
@@ -261,6 +261,7 @@ export const diagramServices = defineComponent<Config>({
     {
       type: "select",
       key: "diagram",
+      shape: true,
       label: "الرسم",
       group: "content",
       options: [

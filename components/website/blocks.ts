@@ -1,4 +1,6 @@
+import { ALIGN_OPTIONS } from "./align";
 import type { Block, Field } from "@/lib/website/fields";
+import type { SiteComponent } from "./define";
 import { BOOK_ACTION, STAT_FIELDS, WHATSAPP_ACTION } from "./sections/kit";
 
 /**
@@ -18,10 +20,7 @@ const ALIGN: Field = {
   key: "align",
   label: "المحاذاة",
   group: "layout",
-  options: [
-    { value: "start", label: "بداية السطر" },
-    { value: "center", label: "المنتصف" },
-  ],
+  options: ALIGN_OPTIONS,
 };
 
 export const BLOCK_TYPES: BlockType[] = [
@@ -153,7 +152,7 @@ export const BLOCK_TYPES: BlockType[] = [
     type: "component",
     label: "مكوّن جاهز",
     fields: [],
-    defaults: { component: "reviews-slider", config: {} },
+    defaults: { component: "reviews", variant: "cards" },
   },
 ];
 
@@ -166,9 +165,9 @@ export const newBlock = (type: string): Block => ({
 });
 
 /** Whole-page pieces and the custom section itself cannot sit inside a section. */
-const NOT_INSIDE = ["header", "hero", "footer", "custom"];
-export const canEmbed = (c: { category: string; id: string }) =>
-  !NOT_INSIDE.includes(c.category) && c.id !== "trust-ticker";
+const NOT_INSIDE = ["hero", "ticker", "custom"];
+export const canEmbed = (c: SiteComponent) =>
+  !["frame", "flows"].includes(c.group) && !NOT_INSIDE.includes(c.id);
 
 /** Options the surrounding section already decides. */
 export const OUTER_KEYS = ["background", "maxWidth", "paddingY"];
