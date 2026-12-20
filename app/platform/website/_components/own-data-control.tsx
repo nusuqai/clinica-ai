@@ -3,6 +3,7 @@
 import { ChevronDown } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -198,7 +199,7 @@ function RecordList({
   );
 }
 
-function RecordFields({
+export function RecordFields({
   fields,
   value,
   name,
@@ -255,16 +256,17 @@ function FieldInput({
           onChange={(next) => onChange(f.optional && !next.ar && !next.en ? null : next)}
         />
       );
-    case "plain":
-      return (
-        <Input
-          dir="ltr"
-          aria-label={label}
-          placeholder={f.placeholder}
-          value={(value as string | null) ?? ""}
-          onChange={(e) => onChange(e.target.value || (f.optional ? null : ""))}
-        />
-      );
+    case "plain": {
+      const props = {
+        dir: f.arabic ? "rtl" : "ltr",
+        "aria-label": label,
+        placeholder: f.placeholder,
+        value: (value as string | null) ?? "",
+        onChange: (e: { target: { value: string } }) =>
+          onChange(e.target.value || (f.optional ? null : "")),
+      };
+      return f.multiline ? <Textarea rows={4} {...props} /> : <Input {...props} />;
+    }
     case "number":
       return (
         <Input

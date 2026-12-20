@@ -16,10 +16,19 @@ export type RecordField = Base &
         /** Both languages empty = nothing. */ optional?: boolean;
       }
     /** Not translated: a phone, an address on the web. */
-    | { kind: "plain"; placeholder?: string; optional?: boolean }
+    | {
+        kind: "plain";
+        placeholder?: string;
+        optional?: boolean;
+        /** Written in the clinic's language, from right to left. */
+        arabic?: boolean;
+        multiline?: boolean;
+        /** Must be an address on the web. */
+        url?: boolean;
+      }
     | { kind: "number"; min: number; max: number; optional?: boolean }
     | { kind: "date" }
-    | { kind: "image" }
+    | { kind: "image"; required?: boolean }
     | { kind: "select"; options: { value: string; label: string }[] }
     /** One record, or several, of another list. */
     | { kind: "ref"; from: ListKey; emptyLabel?: string }

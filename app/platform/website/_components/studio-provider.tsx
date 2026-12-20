@@ -11,8 +11,8 @@ import {
   type SetStateAction,
 } from "react";
 import { SITE_COMPONENTS } from "@/components/website/registry";
+import { SampleMedia } from "./media-library";
 import { PALETTES } from "@/lib/website/palettes";
-import { SAMPLE_IMAGES } from "@/lib/website/sample-data";
 import { same } from "@/lib/website/same";
 import { SAMPLE_SITES } from "@/lib/website/sites";
 import { DEFAULT_TYPE } from "@/lib/website/typography";
@@ -28,21 +28,9 @@ import type {
 
 export type Device = "desktop" | "tablet" | "phone";
 
-export interface MediaFile {
-  kind: "image" | "video";
-  url: string;
-  label: string;
-}
-
-const SAMPLE_MEDIA: MediaFile[] = [
-  ...SAMPLE_IMAGES.map((image) => ({ kind: "image" as const, ...image })),
-  { kind: "video", url: "/website-samples/lobby.mp4", label: "جولة في المدخل" },
-  { kind: "video", url: "/website-samples/reel.mp4", label: "فيديو طولي" },
-];
 const UNTOUCHED: Record<string, SiteSection> = Object.fromEntries(
   SITE_COMPONENTS.map((c) => [c.id, { component: c.id }])
 );
-const MAX_MB = { image: 10, video: 50 };
 
 interface Studio {
   theme: SiteTheme;
@@ -62,12 +50,6 @@ interface Studio {
   /** A component as it stands in the catalogue. */
   sectionOf: (componentId: string) => SiteSection;
   setSection: (section: SiteSection) => void;
-  media: MediaFile[];
-  /** Keeps files for this visit only. Returns what was added and what was wrong. */
-  addMedia: (
-    files: File[],
-    kind: MediaFile["kind"]
-  ) => { added: MediaFile[]; problem: string | null };
   sites: Site[];
   updateSite: (id: string, change: (site: Site) => Site) => void;
 }
@@ -93,7 +75,6 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [device, setDevice] = useState<Device>("desktop");
   const [sections, setSections] = useState<Record<string, SiteSection>>({});
 
-  const [media, setMedia] = useState(SAMPLE_MEDIA);
   const [sites, setSites] = useState(SAMPLE_SITES);
 
   const palettes = useMemo(() => [...customPalettes, ...PALETTES], [customPalettes]);
@@ -135,21 +116,6 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     []
   );
 
-  const addMedia = useCallback((files: File[], kind: MediaFile["kind"]) => {
-    const fits = files.filter(
-      (f) => f.type.startsWith(`${kind}/`) && f.size <= MAX_MB[kind] * 1024 * 1024
-    );
-    const added = fits.map((f) => ({ kind, url: URL.createObjectURL(f), label: f.name }));
-    setMedia((all) => [...added, ...all]);
-    const refused = files.filter((f) => !fits.includes(f)).map((f) => f.name);
-    return {
-      added,
-      problem: refused.length
-        ? `لم تتم إضافة: ${refused.join("، ")}. المسموح ${kind === "image" ? "صور" : "فيديو"} حتى ${MAX_MB[kind]} ميجابايت.`
-        : null,
-    };
-  }, []);
-
   const updateSite = useCallback(
     (id: string, change: (site: Site) => Site) =>
       setSites((all) => all.map((s) => (s.id === id ? change(s) : s))),
@@ -174,13 +140,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         setDevice,
         sectionOf,
         setSection,
-        media,
-        addMedia,
         sites,
         updateSite,
       }}
     >
-      {children}
+      <SampleMedia>{children}</SampleMedia>
     </StudioContext.Provider>
   );
 }

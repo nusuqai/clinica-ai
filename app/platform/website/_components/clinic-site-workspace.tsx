@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Check,
   CloudOff,
+  Database,
   EyeIcon,
   History,
   Loader2,
@@ -24,7 +25,9 @@ import {
   unpublishWebsiteAction,
 } from "@/server/actions/website";
 import type { WebsiteState } from "@/server/services/website";
+import type { MediaItem } from "@/server/services/websiteMedia";
 import { copyJson } from "./copy-json";
+import { ClinicMedia } from "./media-library";
 import { SiteEditor } from "./site-editor";
 import { VersionsDialog } from "./versions-dialog";
 
@@ -50,10 +53,12 @@ const SAVE_AFTER = 1200;
 export function ClinicSiteWorkspace({
   website,
   data,
+  media,
   siteUrl,
 }: {
   website: WebsiteState;
   data: SiteData;
+  media: MediaItem[];
   siteUrl: string;
 }) {
   const confirm = useConfirm();
@@ -152,7 +157,7 @@ export function ClinicSiteWorkspace({
   const previewUrl = `${siteUrl}/preview/${previewKey}`;
 
   return (
-    <>
+    <ClinicMedia clinicId={clinic.id} initial={media}>
       <SiteEditor
         key={opened}
         site={site}
@@ -190,6 +195,12 @@ export function ClinicSiteWorkspace({
               >
                 <EyeIcon />
                 معاينة
+              </Button>
+              <Button asChild variant="outline" size="sm">
+                <Link href={`/platform/website/clinics/${clinic.id}/content`}>
+                  <Database />
+                  المحتوى
+                </Link>
               </Button>
               <Button variant="outline" size="sm" onClick={() => setHistory(true)}>
                 <History />
@@ -271,7 +282,7 @@ export function ClinicSiteWorkspace({
           setOpened((n) => n + 1);
         }}
       />
-    </>
+    </ClinicMedia>
   );
 }
 

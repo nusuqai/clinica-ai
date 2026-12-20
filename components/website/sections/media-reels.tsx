@@ -12,6 +12,7 @@ import { Slider } from "../carousel";
 import { Deck } from "../deck";
 import { Lightbox } from "../motion";
 import { rise } from "../parts";
+import { VideoPlayer, VideoStill } from "../video";
 import { useSite } from "../site-root";
 import { Actions, PlayMark } from "./kit";
 import {
@@ -59,14 +60,7 @@ function Reels({ config: c, data }: SectionProps<Config>) {
         {r.cover ? (
           <Photo src={r.cover} position="50% 25%" className="absolute inset-0" />
         ) : (
-          <video
-            src={r.video!}
-            muted
-            playsInline
-            preload="metadata"
-            aria-hidden
-            className="absolute inset-0 size-full object-cover"
-          />
+          <VideoStill src={r.video!} />
         )}
         <PlayMark />
         {title && (
@@ -172,14 +166,7 @@ function Reels({ config: c, data }: SectionProps<Config>) {
         title={open ? t(open.title, locale) : ""}
       >
         {open?.video && (
-          <video
-            src={open.video}
-            controls
-            autoPlay
-            playsInline
-            className={cn("max-h-[76vh] max-w-full")}
-            style={{ borderRadius: c.radius }}
-          />
+          <VideoPlayer src={open.video} title={t(open.title, locale)} radius={c.radius} />
         )}
       </Lightbox>
     </Section>

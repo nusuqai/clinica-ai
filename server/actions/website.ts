@@ -2,7 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth";
+import type { ContentKind, ContentRow } from "@/lib/website/content";
 import * as Website from "@/server/services/website";
+import { saveContent } from "@/server/services/websiteContent";
+import * as Media from "@/server/services/websiteMedia";
 
 async function requirePlatform() {
   const user = await getCurrentUser();
@@ -48,4 +51,46 @@ export async function restoreWebsiteVersionAction(clinicId: string, versionId: s
 export async function renewWebsitePreviewAction(clinicId: string) {
   await requirePlatform();
   return Website.renewPreviewKey(clinicId);
+}
+
+// ─── Media ─────────────────────────────────────────────────────────────────────
+
+export async function startMediaUploadAction(
+  clinicId: string,
+  file: { type: string; size: number }
+) {
+  await requirePlatform();
+  return Media.startUpload(clinicId, file);
+}
+
+export async function finishMediaUploadAction(clinicId: string, path: string, label: string) {
+  await requirePlatform();
+  return Media.finishUpload(clinicId, path, label);
+}
+
+export async function addMediaLinkAction(clinicId: string, kind: "image" | "video", url: string) {
+  await requirePlatform();
+  return Media.addMediaLink(clinicId, kind, url);
+}
+
+export async function renameMediaAction(clinicId: string, id: string, label: string) {
+  await requirePlatform();
+  await Media.renameMedia(clinicId, id, label);
+}
+
+export async function deleteMediaAction(clinicId: string, id: string) {
+  await requirePlatform();
+  return Media.deleteMedia(clinicId, id);
+}
+
+// ─── Content ───────────────────────────────────────────────────────────────────
+
+export async function saveContentAction(
+  clinicId: string,
+  kind: ContentKind,
+  rows: ContentRow[],
+  known: string[]
+) {
+  await requirePlatform();
+  return saveContent(clinicId, kind, rows, known);
 }

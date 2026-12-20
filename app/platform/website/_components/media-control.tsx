@@ -1,7 +1,7 @@
 "use client";
 
 import { ImageIcon, Upload, Video, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -12,7 +12,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { useStudio } from "./studio-provider";
+import { videoEmbed } from "@/lib/website/video";
+import { useMediaLibrary } from "./media-library";
 
 /** An image or video: what is chosen now, and a way to the website's library. */
 export function MediaControl({
@@ -83,7 +84,8 @@ function Library({
   value: string | null;
   onPick: (url: string) => void;
 }) {
-  const { media, addMedia } = useStudio();
+  const { media, add, addLink } = useMediaLibrary();
+  const [busy, start] = useTransition();
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const [address, setAddress] = useState("");
@@ -92,9 +94,12 @@ function Library({
 
   const upload = (files: FileList | null) => {
     if (!files?.length) return;
-    const { added, problem } = addMedia([...files], kind);
-    setProblem(problem);
-    if (added.length === 1 && !problem) onPick(added[0].url);
+    const list = [...files];
+    start(async () => {
+      const { added, problem } = await add(list, kind);
+      setProblem(problem);
+      if (added.length === 1 && !problem) onPick(added[0].url);
+    });
   };
 
   return (
@@ -115,13 +120,13 @@ function Library({
           over ? "border-primary bg-muted" : "border-border"
         )}
       >
-        <Button onClick={() => input.current?.click()}>
+        <Button loading={busy} onClick={() => input.current?.click()}>
           <Upload />
           {image ? "ارفع صورًا" : "ارفع فيديو"}
         </Button>
         {image
           ? "أو اسحبها إلى هنا. حتى ١٠ ميجابايت للصورة."
-          : "أو اسحبه إلى هنا. حتى ٥٠ ميجابايت."}
+          : "أو اسحبه إلى هنا. MP4 حتى ٥٠ ميجابايت. للفيديو الأطول استخدم رابط يوتيوب أو إنستجرام."}
         <input
           ref={input}
           type="file"
@@ -168,17 +173,23 @@ function Library({
         className="flex gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          if (address.trim()) onPick(address.trim());
+          const url = address.trim();
+          if (!url) return;
+          start(async () => {
+            const problem = await addLink(url, kind);
+            setProblem(problem);
+            if (!problem) onPick(url);
+          });
         }}
       >
         <Input
           dir="ltr"
           aria-label="عنوان من الإنترنت"
-          placeholder={image ? "https://example.com/photo.jpg" : "https://example.com/video.mp4"}
+          placeholder={image ? "https://example.com/photo.jpg" : "https://youtube.com/watch?v=…"}
           value={address}
           onChange={(e) => setAddress(e.target.value)}
         />
-        <Button type="submit" variant="outline" disabled={!address.trim()}>
+        <Button type="submit" variant="outline" disabled={busy || !address.trim()}>
           استخدم الرابط
         </Button>
       </form>
@@ -202,9 +213,21 @@ export function Thumb({
         <Icon className="size-5 text-muted-foreground" />
       </span>
     );
-  return kind === "image" ? (
+  const embed = kind === "video" ? videoEmbed(url) : null;
+  if (embed && !embed.cover)
+    return (
+      <span className={cn("flex items-center justify-center bg-muted", className)}>
+        <Video className="size-5 text-muted-foreground" />
+      </span>
+    );
+  return kind === "image" || embed ? (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={url} alt="" className={cn("object-cover", className)} />
+    <img
+      src={embed?.cover ?? url}
+      alt=""
+      loading="lazy"
+      className={cn("object-cover", className)}
+    />
   ) : (
     <video
       src={url}

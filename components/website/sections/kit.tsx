@@ -26,6 +26,8 @@ import {
 import { cn } from "@/lib/utils";
 import { CountUp, Lightbox, useCalm } from "../motion";
 import { SiteButton, rise, specialtyIcon, useBackground } from "../parts";
+import { VideoPlayer, VideoStill } from "../video";
+import { videoEmbed } from "@/lib/website/video";
 import { useSite } from "../site-root";
 import { Photo, formatNumber, specialtyOf, SIZE_FIELDS, type FieldOf } from "./shared";
 import type { Background } from "@/lib/website/types";
@@ -529,7 +531,7 @@ export const serviceImage = (data: SiteData, s: SiteService) =>
 export function BackdropVideo({ src, poster }: { src: string | null; poster: string | null }) {
   const calm = useCalm();
   const cls = "absolute inset-0 size-full object-cover";
-  if (src && !calm)
+  if (src && !calm && !videoEmbed(src))
     return (
       <video
         key={src}
@@ -576,23 +578,12 @@ export function VideoCard({
         {poster ? (
           <Photo src={poster} className="absolute inset-0" />
         ) : (
-          video && (
-            <video
-              src={video}
-              muted
-              playsInline
-              preload="metadata"
-              aria-hidden
-              className="absolute inset-0 size-full object-cover"
-            />
-          )
+          video && <VideoStill src={video} />
         )}
         {video && <PlayMark />}
       </button>
       <Lightbox open={open} onClose={() => setOpen(false)} title={title}>
-        {video && (
-          <video src={video} controls autoPlay playsInline className="max-h-[75vh] max-w-full" />
-        )}
+        {video && <VideoPlayer src={video} title={title} />}
       </Lightbox>
     </>
   );
