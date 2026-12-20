@@ -247,6 +247,7 @@ export function LocaleLink({ className }: { className?: string }) {
 
 /** Phone number: always left-to-right, figures aligned. */
 export function Phone({ number, className }: { number: string; className?: string }) {
+  if (!number) return null;
   return (
     <A
       href={telHref(number)}

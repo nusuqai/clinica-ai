@@ -34,10 +34,12 @@ function BranchesContact({ config: c, data }: SectionProps<Config>) {
         <MapPin aria-hidden className="mt-1 size-5 shrink-0 text-brand-ink" />
         {t(b.address, locale)}
       </p>
-      <p className="flex gap-3">
-        <PhoneIcon aria-hidden className="mt-1 size-5 shrink-0 text-brand-ink" />
-        <Phone number={b.phone} className="font-bold text-heading" />
-      </p>
+      {b.phone && (
+        <p className="flex gap-3">
+          <PhoneIcon aria-hidden className="mt-1 size-5 shrink-0 text-brand-ink" />
+          <Phone number={b.phone} className="font-bold text-heading" />
+        </p>
+      )}
       {c.showHours && b.hours.length > 0 && (
         <dl className="border-t border-border">
           {b.hours.map((h, i) => (

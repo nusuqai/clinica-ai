@@ -1,6 +1,7 @@
 import "server-only";
 import sharp from "sharp";
 import type { WebsiteMedia } from "@prisma/client";
+import { videoEmbed } from "@/lib/website/video";
 import { prisma } from "@/lib/prisma";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { UploadTarget } from "@/lib/supabase/storage";
@@ -156,7 +157,13 @@ export async function addMediaLink(
   url: string
 ): Promise<Result<MediaItem>> {
   const link = url.trim();
-  if (!/^https:\/\/\S+$/i.test(link)) return err("اكتب رابطًا كاملًا يبدأ بـ https://");
+  if (!/^https:\/\/\S+$/i.test(link) || !URL.canParse(link))
+    return err("اكتب رابطًا كاملًا يبدأ بـ https://");
+  const plays = !!videoEmbed(link);
+  if (kind === "image" && plays) return err("هذا رابط فيديو. ضع هنا رابط صورة.");
+  // Any other page would show an empty player to visitors.
+  if (kind === "video" && !plays && !/\.(mp4|webm|mov|m4v)$/i.test(new URL(link).pathname))
+    return err("هذا الرابط ليس لفيديو. استخدم رابط يوتيوب أو إنستجرام أو Vimeo، أو ملف MP4.");
   const row = await prisma.websiteMedia.upsert({
     where: { clinicId_url: { clinicId, url: link } },
     create: { clinicId, kind: kind === "image" ? "IMAGE" : "VIDEO", url: link },

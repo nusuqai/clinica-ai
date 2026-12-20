@@ -308,12 +308,16 @@ export async function loadSiteData(clinicId: string): Promise<SiteData> {
       id: b.id,
       name: l(b.name),
       address: l([b.address, b.nearestLandmark].filter(Boolean).join("، ")),
-      phone: callable(b.phones) ?? "",
+      // A branch without its own number is reached through the clinic's.
+      phone: callable(b.phones) ?? callable(clinic.phones) ?? "",
       mapsUrl:
         b.mapsUrl ??
         (b.latitude && b.longitude
           ? `https://maps.google.com/?q=${b.latitude},${b.longitude}`
-          : ""),
+          : // No saved place: a search finds it better than a dead button.
+            `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+              [clinic.name, b.name, b.address].filter(Boolean).join(" ")
+            )}`),
       hours: hoursRows(b.hours),
     })),
     specialties: groups,

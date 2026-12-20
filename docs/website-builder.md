@@ -163,27 +163,30 @@ cannot be deleted or moved, but their design is free.
 | كود التأكيد      | `/verify-otp`      |
 | نسيت كلمة المرور | `/forgot-password` |
 | كلمة مرور جديدة  | `/reset-password`  |
+| حسابي            | `/account`         |
+| تفاصيل الخدمة    | `/services/*`      |
+| تفاصيل الطبيب    | `/doctors/*`       |
 
 - The account addresses are the ones the app already uses. These pages have no header or
   footer by default (a switch in the page settings) and are not in the menu.
 - The form itself cannot be hidden or removed from its page; anything can be added around it.
 - `/book` exists on every site (agreed 2026-12-20). A setting in the platform dashboard
   chooses what booking buttons do: open this page, or open booking as a popup.
-- `/account` joins the list in the logic phase: the patient's appointments and packages,
-  which are on the old landing page today.
+- `/account` shows the signed-in patient their coming and past visits, treatment records and
+  packages. Visitors go to `/login`, the clinic's team goes to its dashboard.
+- An app update that adds a required page reaches sites published before it.
 - Services, doctors and contact are now ordinary pages. The samples have them; any site
   can delete them.
 - Custom pages (about us, an offer, a campaign, one specialty) are free: any name,
   address and sections; they can be copied or deleted.
-- **Details pages** (one service, one doctor) should be a single design filled with
-  each record, not a page built by hand for every service. They come with the logic
-  phase because they need real records.
-- Booking and account screens follow the steps of the real ones (`book-appointment-modal.tsx`,
-  `app/(auth)`), so connecting them later does not change the design.
+- **Details pages** (one service, one doctor) are a single design filled with each record.
+- Booking and account screens use the same server actions as the standard ones.
 
 ## 6. Status
 
-Legend: ✅ built (UI only, awaiting review) · ⬜ not started
+### 6.1 Components
+
+Legend: ✅ built · ⬜ not started
 
 | #      | Request                      | Built                                                                                                                                                | State |
 | ------ | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
@@ -205,7 +208,7 @@ Legend: ✅ built (UI only, awaiting review) · ⬜ not started
 | 16     | Floating contact buttons     | `floating`: stack, menu, WhatsApp with a greeting, side strip, bottom bar                                                                            | ✅    |
 | 17, 21 | Static content               | Section 3.1                                                                                                                                          | ✅    |
 | 18, 19 | One picker, fewer components | Section 3. 25 components                                                                                                                             | ✅    |
-| 20     | Login, chat, booking         | `account` (5 screens × 3 variants), `chat` (3), `booking` (3). Screens only: nothing is sent or checked                                              | ✅    |
+| 20     | Login, chat, booking         | `account` (5 screens × 3 variants), `chat` (3), `booking` (3). Connected to the real system (section 7.5)                                            | ✅    |
 | 23     | Swiping                      | Section 3.2                                                                                                                                          | ✅    |
 | 24     | Headers                      | `header`: `sign` (logo on a hanging sign), `full-menu` (full-screen menu)                                                                            | ✅    |
 | 25     | Card deck                    | `deck` variant of doctors, services, packages, offers, results, reviews, gallery, reels and data. The steps slider has none: steps are read in order | ✅    |
@@ -226,9 +229,52 @@ Rules worth knowing:
 - All sample numbers, reviews, cases and doctors are invented. The two sample videos
   were made from the landing page photos.
 
+### 6.2 Logic phase: done
+
+Built and tested on the local database only, 2026-12-20. Not pushed, not deployed.
+
+| Part                | What works                                                                                                                                           | Commit    |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| 1. Save and publish | One site per clinic, saved as you work, two editors cannot overwrite each other, publish, unpublish, versions and restore, secret preview link       | `4a52c27` |
+| 2. Data and media   | Screens for reviews, cases, questions, photos and texts of doctors, services and specialties; uploads to the `website-media` bucket; links to videos | `a9b7a3e` |
+| 3. Public site, SEO | The clinic's subdomain shows its published site; a page for each service and doctor; section 7.4                                                     | `729c8fc` |
+| 4. Patient features | Booking as a page or a window, sign-in screens, `/account`, the clinic's assistant in the chat (section 7.5)                                         | `b4f3772` |
+
+### 6.3 Not done
+
+| What                                     | Why                                                                              |
+| ---------------------------------------- | -------------------------------------------------------------------------------- |
+| Production database, push and deployment | Only when the owner asks. One migration: `20261220000001_clinic_websites`        |
+| A clinic's own domain                    | The table `clinic_domains` is there, nothing uses it yet                         |
+| Quiz answers                             | Postponed, section 8                                                             |
+| "Generate with AI" button                | Next phase. The issue is written in section 10, GitHub sign-in was not available |
+| English sites                            | Later. The studio shows English, public sites are Arabic only                    |
+| Clinics editing their own site           | Later. The platform team edits now                                               |
+| Deleting the old landing page            | When the owner asks, after the new sites are published                           |
+| `/profile` and one appointment's page    | They keep the standard look, with links back to the website                      |
+
+### 6.4 Before publishing a real clinic
+
+- **Read every text.** A new site starts with sample sentences, and some are claims that may
+  be false for this clinic: years of experience, installments without interest, refunds,
+  sterilization steps, parking, "the assistant replies at any time".
+- Replace the sample photos. Reviews, cases and questions come from the clinic's own tables.
+- A booking alerts the clinic's team. **The patient gets no WhatsApp message**, so no text
+  may promise one unless the clinic has set up reminders.
+
+### 6.5 After deployment: what cannot be tested locally
+
+- [ ] Open `/sitemap.xml` and `/robots.txt` on a real clinic address: the links must be `https`.
+- [ ] Google Search Console: add the domain, send the sitemap, ask for the home page to be indexed.
+- [ ] [Rich Results Test](https://search.google.com/test/rich-results) for the home page, a doctor and a service.
+- [ ] Send a link on WhatsApp and Facebook, and check the title and the picture.
+- [ ] [PageSpeed Insights](https://pagespeed.web.dev) on a phone, with the clinic's real photos.
+- [ ] Register a real account with a real email, and reset a password.
+- [ ] One real question to the assistant, and one voice message from a signed-in patient.
+
 ## 7. Logic phase
 
-Nothing here is built yet. The table design (7.3) waits for approval.
+Built. Section 6.2 says where, section 6.3 what is left.
 
 ### 7.1 Decisions (owner, 2026-12-20)
 
@@ -260,7 +306,7 @@ Nothing here is built yet. The table design (7.3) waits for approval.
 - A component or variant is retired, not removed: hidden from the picker, still drawn.
   Its code is deleted only when no site uses it. A check fails the build otherwise.
 
-### 7.3 Proposed tables
+### 7.3 Tables
 
 | Table               | Holds                                                                                                                                                            |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -279,12 +325,13 @@ Nothing here is built yet. The table design (7.3) waits for approval.
 | `clinics`            | `tagline`, `email`                                                                                                                                                         |
 | `doctors`            | `photoUrl`, `slug`                                                                                                                                                         |
 | `services`           | `imageUrl`, `details` (the long text), `slug`                                                                                                                              |
-| `specialties`        | `description`, `imageUrl`, `icon`, `concerns`, `slug`                                                                                                                      |
+| `specialties`        | `description`, `imageUrl`, `icon`, `concerns`                                                                                                                              |
 | `catalog_categories` | `specialtyId`: the components group services by specialty, but the database groups them by category. This links the two; a category with no link is shown as its own group |
 
 Every new table has `clinicId` (or belongs to a website that has it) and row-level
 security on, like the other recent tables. Only public fields reach the site:
 `agentNotes` never does. Migrations run on the local database only until the owner asks.
+Specialties have no `slug`: there is no page for one specialty by itself.
 
 ### 7.4 SEO
 
@@ -292,27 +339,80 @@ security on, like the other recent tables. Only public fields reach the site:
 - `/services/[slug]` and `/doctors/[slug]`: one design filled from each record.
 - Per clinic: sitemap, robots, canonical address, structured data (clinic, doctors, FAQs).
 - Cached pages that load only the components they use.
+- Sign-in screens, `/account` and previews are hidden from search engines on purpose.
+- Lighthouse on a local production build, sample photos, 2026-12-20:
+
+| Page        | Speed, phone | Speed, desktop | Accessibility | SEO                   |
+| ----------- | ------------ | -------------- | ------------- | --------------------- |
+| `/`         | 98           | 100            | 97            | 100                   |
+| `/services` | 99           | 100            | 95            | 100                   |
+| `/book`     | 98           | 100            | 95            | 100                   |
+| `/login`    | 85           | 100            | 100           | 66 (hidden by design) |
+
+### 7.5 Patient features
+
+- **Booking.** Doctor, service, time, confirm. It uses the system's own rules: exact times, queue
+  numbers, order of arrival, or a day only. It shows the real price with offers, lets the
+  patient pay from a package, and asks the clinic's required questions on a first booking.
+- Someone not signed in chooses first. The choice is kept while they sign in or register,
+  then the booking opens where it stopped. If the time was taken meanwhile, it says so.
+- **Page or window:** page settings of `/book` in the site editor. `/book` stays a page either way.
+- **Sign-in screens** are drawn in the clinic's design when it has a published site. Other
+  clinics, the root domain and staff invitations (`/set-password`) keep the standard screens.
+- **Chat** is the clinic's existing assistant (`hooks/use-assistant-chat.ts` is shared with the
+  old bubble). Visitors can write, signed-in patients can also record. The team does not see
+  it. If a person has to answer, the chat stays silent until they do, as on WhatsApp.
+- In the studio the same components show samples and send nothing: `useSite().live` is null.
 
 ## 8. Open questions
 
 1. **Quiz answers (postponed by the owner, 2026-12-20).** They are health information. Either
    do not store them, and send them only if the patient taps WhatsApp, or save them as
    leads for the clinic. Build nothing for this until it is answered.
-2. When does AI assemble sites: after saving, publishing and real data work, or alongside?
-3. Is the logic phase delivered in steps to review, or all together?
+
+Answered 2026-12-20: the owner builds the sites with Claude himself, and an AI button comes in
+the next phase (section 10). The logic phase was delivered all together.
 
 ## 9. Work log
 
-| Date       | Work                                                                                                                                                                                                                                                                 |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12-19 | Reference sites collected and sorted. Approach agreed                                                                                                                                                                                                                |
-| 2026-12-19 | Catalogue, 4 headers, 4 footers, colors, fonts (commit `7127df0`)                                                                                                                                                                                                    |
-| 2026-12-19 | 21 sections from our own ideas and 4 sample sites                                                                                                                                                                                                                    |
-| 2026-12-19 | Owner's 15 ideas received, reference sites studied in the browser, this document written                                                                                                                                                                             |
-| 2026-12-19 | The 15 requests: 17 new components with named variants, media library, link picker, quiz, diagram and section editors, site builder with pages. Samples are now multi-page                                                                                           |
-| 2026-12-20 | Floating contact buttons: 5 variants, 12 kinds of button, shared by all pages of a site                                                                                                                                                                              |
-| 2026-12-20 | Owner's 7 comments: components merged into 25 with variants, one variant picker, own content per section, account, booking and chat screens, new required pages, Embla sliders                                                                                       |
-| 2026-12-20 | Chat window larger by default (480 × 720), with three sizes to choose from                                                                                                                                                                                           |
-| 2026-12-20 | Centred-logo headers replaced by two others: a hanging sign and a full-screen menu. The card deck of the clinic landing page added as the `deck` variant of doctors, services, packages, offers, results, reviews, gallery and reels (`components/website/deck.tsx`) |
-| 2026-12-20 | `data` component (10 variants) replaces `insurance`, and the `insurers` list is gone from the clinic data. Titles can sit at the end of the line                                                                                                                     |
-| 2026-12-20 | Logic phase: 13 questions answered (one postponed), tables proposed, waiting for approval. No code yet                                                                                                                                                               |
+| Date       | Work                                                                                                                                                                                                                                                                                                                                                                        |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-19 | Reference sites collected and sorted. Approach agreed                                                                                                                                                                                                                                                                                                                       |
+| 2026-12-19 | Catalogue, 4 headers, 4 footers, colors, fonts (commit `7127df0`)                                                                                                                                                                                                                                                                                                           |
+| 2026-12-19 | 21 sections from our own ideas and 4 sample sites                                                                                                                                                                                                                                                                                                                           |
+| 2026-12-19 | Owner's 15 ideas received, reference sites studied in the browser, this document written                                                                                                                                                                                                                                                                                    |
+| 2026-12-19 | The 15 requests: 17 new components with named variants, media library, link picker, quiz, diagram and section editors, site builder with pages. Samples are now multi-page                                                                                                                                                                                                  |
+| 2026-12-20 | Floating contact buttons: 5 variants, 12 kinds of button, shared by all pages of a site                                                                                                                                                                                                                                                                                     |
+| 2026-12-20 | Owner's 7 comments: components merged into 25 with variants, one variant picker, own content per section, account, booking and chat screens, new required pages, Embla sliders                                                                                                                                                                                              |
+| 2026-12-20 | Chat window larger by default (480 × 720), with three sizes to choose from                                                                                                                                                                                                                                                                                                  |
+| 2026-12-20 | Centred-logo headers replaced by two others: a hanging sign and a full-screen menu. The card deck of the clinic landing page added as the `deck` variant of doctors, services, packages, offers, results, reviews, gallery and reels (`components/website/deck.tsx`)                                                                                                        |
+| 2026-12-20 | `data` component (10 variants) replaces `insurance`, and the `insurers` list is gone from the clinic data. Titles can sit at the end of the line                                                                                                                                                                                                                            |
+| 2026-12-20 | Logic phase: 13 questions answered (one postponed), tables proposed, waiting for approval. No code yet                                                                                                                                                                                                                                                                      |
+| 2026-12-20 | Logic phase approved and built in four parts (section 6.2). Found and fixed while testing: a password could appear in the address if the form was sent before the page finished loading, the home page search ignored the choices, any web page was accepted as a video, branches without a phone had an empty link, emailed links left the clinic's address behind a proxy |
+
+## 10. Next phase: GitHub issue to add
+
+> **Title:** Website builder: generate a site with AI
+>
+> **Goal:** In the platform dashboard, a button writes a first draft of a clinic's website from its
+> real data and a short brief. A person reviews it and publishes it.
+>
+> **How it should work**
+>
+> - Input: the clinic (services, doctors, branches, reviews, photos) and a brief: style, what to
+>   highlight, words to avoid, a website they like.
+> - Output: the same JSON the editor saves. The AI chooses from `lib/website/manifest.json` (28
+>   components, 144 variants, their fields) and never writes code.
+> - The answer is checked with the same server check as a normal save. A bad answer is corrected or
+>   refused, never saved.
+> - It fills the draft only. Publishing is always a person's decision. An existing draft is kept as
+>   a version first.
+>
+> **Rules**
+>
+> - No invented facts: no numbers, certificates, reviews or prices that are not in the clinic's data.
+> - Two clinics should not get the same design: show the AI what nearby clinics use.
+> - Count the cost with the existing AI usage screens.
+>
+> **Done when:** a draft for a clinic with real data opens in the editor without errors, has every
+> required page, and contains no claim that is missing from the clinic's data.
