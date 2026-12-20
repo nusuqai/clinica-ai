@@ -1,6 +1,6 @@
 "use client";
 
-import { Blocks, Palette as PaletteIcon, Type } from "lucide-react";
+import { Blocks, LayoutTemplate, Palette as PaletteIcon, Type } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -9,11 +9,12 @@ import { useStudio } from "./studio-provider";
 
 const PAGES = [
   { href: "/platform/website", label: "المكونات", icon: Blocks },
+  { href: "/platform/website/pages", label: "مواقع كاملة", icon: LayoutTemplate },
   { href: "/platform/website/colors", label: "الألوان", icon: PaletteIcon },
   { href: "/platform/website/fonts", label: "الخطوط", icon: Type },
 ];
 
-/** Title, the three pages, and the theme every page is currently wearing. */
+/** Title, the pages, and the theme every page is currently wearing. */
 export function StudioBar() {
   const pathname = usePathname();
   const { theme } = useStudio();

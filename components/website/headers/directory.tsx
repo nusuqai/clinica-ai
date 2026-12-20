@@ -48,7 +48,7 @@ function DirectoryHeader({ config: c, data }: SectionProps<Config>) {
                   data={data}
                   size={c.logoSize}
                   showName={c.showName}
-                  className="max-lg:flex-1"
+                  className="max-lg:flex-1 lg:shrink-0 lg:whitespace-nowrap"
                 />
                 {specialties.length > 0 && (
                   <PopoverPrimitive.Trigger
@@ -59,8 +59,12 @@ function DirectoryHeader({ config: c, data }: SectionProps<Config>) {
                     <ChevronDown className="size-4 transition-transform [transition-duration:var(--motion-fast)] group-data-[state=open]:rotate-180" />
                   </PopoverPrimitive.Trigger>
                 )}
-                <nav className="hidden flex-1 lg:block">
-                  <ul className="flex items-center" style={{ gap: c.navGap, fontSize: c.navSize }}>
+                {/* A menu longer than the bar scrolls inside it and never pushes the button out. */}
+                <nav className="site-slider hidden min-w-0 flex-1 overflow-x-auto lg:block">
+                  <ul
+                    className="flex w-max items-center"
+                    style={{ gap: c.navGap, fontSize: c.navSize }}
+                  >
                     {c.links.map((link, i) => (
                       <li key={i}>
                         <a
@@ -75,7 +79,14 @@ function DirectoryHeader({ config: c, data }: SectionProps<Config>) {
                 </nav>
                 {c.showLocale && <LocaleLink className="max-lg:hidden" />}
                 {c.showPhone && data.phone && (
-                  <Phone number={data.phone} className="font-bold text-heading max-xl:hidden" />
+                  <Phone
+                    number={data.phone}
+                    className={cn(
+                      "font-bold text-heading",
+                      // A long menu needs the room; the number is also in the footer.
+                      c.links.length > 5 ? "max-2xl:hidden" : "max-xl:hidden"
+                    )}
+                  />
                 )}
                 {c.showCta && (
                   <SiteButton

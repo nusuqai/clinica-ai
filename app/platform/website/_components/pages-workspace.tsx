@@ -1,0 +1,436 @@
+"use client";
+
+import { Copy, Lock, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+import { onlyChanges } from "@/components/website/define";
+import { SITE_COMPONENTS, getSiteComponent } from "@/components/website/registry";
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import type { ConfigValues } from "@/lib/website/fields";
+import { ANCHOR_PAGE } from "@/lib/website/links";
+import type { PreviewTarget } from "@/lib/website/preview";
+import { SAMPLE_SITES, freePath, newPageId, removePage, updatePage } from "@/lib/website/sites";
+import type { Site, SitePage, SiteSection } from "@/lib/website/types";
+import { DEFAULT_TYPE } from "@/lib/website/typography";
+import { AddSectionDialog } from "./add-section-dialog";
+import { ConfigPanel } from "./config-panel";
+import { copyJson } from "./copy-json";
+import { EditorScopeProvider } from "./editor-scope";
+import { announceLink } from "./link-notice";
+import { PageSettings } from "./page-settings";
+import { PreviewFrame } from "./preview-frame";
+import { PreviewToolbar } from "./preview-toolbar";
+import { SectionList } from "./section-list";
+import { useStudio } from "./studio-provider";
+
+/** What the options panel is about. A number is a section of the open page. */
+type Selection = "page" | "header" | "footer" | number;
+
+/** A whole website: its pages, the sections of each, and everything's options. */
+export function PagesWorkspace() {
+  const router = useRouter();
+  const wanted = useSearchParams().get("p");
+  const { sites, updateSite, selectPalette, setType, theme } = useStudio();
+  const site = sites.find((s) => s.id === wanted) ?? sites[0];
+  const [pageId, setPageId] = useState("home");
+  const [selection, setSelection] = useState<Selection>("page");
+  const [show, setShow] = useState<PreviewTarget | null>(null);
+  const page = site.pages.find((p) => p.id === pageId) ?? site.pages[0];
+  const selected = typeof selection === "number" && !page.sections[selection] ? "page" : selection;
+
+  const change = useCallback(
+    (by: (site: Site) => Site) => updateSite(site.id, by),
+    [site.id, updateSite]
+  );
+  const setSections = (by: (sections: SiteSection[]) => SiteSection[]) =>
+    change((s) => updatePage(s, page.id, (p) => ({ ...p, sections: by(p.sections) })));
+
+  // A site opens in its own colours and fonts; what the toolbar changes after
+  // that belongs to the site.
+  const loaded = useRef<string | null>(null);
+  useEffect(() => () => void (loaded.current = null), []);
+  const paletteId = theme.palette.id;
+  const fontPairId = theme.type.pairId;
+  useEffect(() => {
+    if (loaded.current !== site.id) {
+      loaded.current = site.id;
+      selectPalette(site.paletteId);
+      setType({ ...DEFAULT_TYPE, pairId: site.fontPairId });
+    } else if (paletteId !== site.paletteId || fontPairId !== site.fontPairId) {
+      change((s) => ({ ...s, paletteId, fontPairId }));
+    }
+    // Only the toolbar and opening another site matter here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [site.id, paletteId, fontPairId]);
+
+  const openPage = (id: string, anchor?: string) => {
+    setPageId(id);
+    setSelection("page");
+    setShow({ anchor });
+  };
+  const select = (next: Selection) => {
+    setSelection(next);
+    if (next === "header") setShow({});
+    else if (next === "footer") setShow({ section: page.sections.length + 1 });
+    else if (next !== "page") setShow({ section: next + 1 });
+  };
+
+  const followLink = (href: string) => {
+    const [path, anchor] = href.startsWith("#")
+      ? [ANCHOR_PAGE[href] ?? "/", href.slice(1)]
+      : href.split("#");
+    const target = site.pages.find((p) => p.path === path);
+    if (href === "#book")
+      toast.info("هذا الزر يفتح الحجز", { description: "يُربط بصفحة الحجز في مرحلة الربط." });
+    else if (target && target.id !== page.id) openPage(target.id, anchor);
+    else if (target && href.startsWith("/")) setShow({ anchor });
+    else announceLink(href, site.pages);
+  };
+
+  const addPage = (copyOf?: SitePage) => {
+    const added: SitePage = {
+      id: newPageId(),
+      path: freePath(
+        site,
+        copyOf ? `${copyOf.path === "/" ? "/home" : copyOf.path}-copy` : "/page"
+      ),
+      title: copyOf
+        ? { ar: `${copyOf.title.ar} (نسخة)`, en: `${copyOf.title.en} (copy)` }
+        : { ar: "صفحة جديدة", en: "New page" },
+      sections: copyOf?.sections ?? [],
+    };
+    change((s) => ({ ...s, pages: [...s.pages, added] }));
+    openPage(added.id);
+  };
+  /** Puts back a whole earlier version, colours and fonts included. */
+  const restore = (version: Site) => {
+    change(() => version);
+    selectPalette(version.paletteId);
+    setType({ ...theme.type, pairId: version.fontPairId });
+  };
+  /** Deletes now, and offers a way back for a few seconds. */
+  const removing = (message: string, by: (site: Site) => Site) => {
+    const before = site;
+    change(by);
+    setSelection("page");
+    toast(message, { action: { label: "تراجع", onClick: () => restore(before) } });
+  };
+
+  const sections = useMemo(
+    () => [site.header, ...page.sections, site.footer],
+    [site.header, site.footer, page.sections]
+  );
+  const scope = useMemo(() => ({ data: site.data, pages: site.pages }), [site.data, site.pages]);
+
+  const current =
+    selected === "header"
+      ? site.header
+      : selected === "footer"
+        ? site.footer
+        : typeof selected === "number"
+          ? page.sections[selected]
+          : null;
+  const component = current && getSiteComponent(current.component);
+  const setCurrent = (next: SiteSection) => {
+    if (selected === "header" || selected === "footer") change((s) => ({ ...s, [selected]: next }));
+    else setSections((list) => list.map((x, i) => (i === selected ? next : x)));
+  };
+
+  const copySite = () => {
+    const { data: _data, name: _name, description: _description, ...rest } = site;
+    return copyJson(rest, "تم نسخ وصف الموقع");
+  };
+
+  return (
+    <EditorScopeProvider value={scope}>
+      <div className="flex flex-col lg:grid lg:h-full lg:grid-cols-[272px_minmax(0,1fr)_320px]">
+        <aside
+          aria-label="بنية الموقع"
+          className="flex flex-col border-b border-border bg-card lg:min-h-0 lg:border-b-0 lg:border-e"
+        >
+          <div className="space-y-1.5 border-b border-border p-3">
+            <Select
+              dir="rtl"
+              value={site.id}
+              onValueChange={(id) => {
+                router.replace(`/platform/website/pages?p=${id}`, { scroll: false });
+                openPage("home");
+              }}
+            >
+              <SelectTrigger aria-label="الموقع">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {sites.map((s) => (
+                  <SelectItem key={s.id} value={s.id}>
+                    {s.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="px-1 font-sans text-xs leading-relaxed text-muted-foreground">
+              {site.description}
+            </p>
+          </div>
+
+          <div className="p-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+            <div className="flex items-center justify-between ps-1">
+              <h2 className="font-sans text-xs text-muted-foreground">الصفحات</h2>
+              <Button variant="ghost" size="sm" onClick={() => addPage()}>
+                <Plus />
+                صفحة
+              </Button>
+            </div>
+            <ul className="mb-5 space-y-0.5">
+              {site.pages.map((p) => (
+                <li key={p.id}>
+                  <button
+                    type="button"
+                    aria-current={p.id === page.id ? "page" : undefined}
+                    onClick={() => openPage(p.id)}
+                    className={cn(
+                      "flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-start font-sans text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30",
+                      p.id === page.id
+                        ? "bg-muted font-medium text-foreground"
+                        : "text-foreground hover:bg-muted/60"
+                    )}
+                  >
+                    <span className="truncate">{p.title.ar || p.path}</span>
+                    {p.required && (
+                      <Lock aria-label="صفحة أساسية" className="size-3 text-muted-foreground" />
+                    )}
+                    <span dir="ltr" className="ms-auto truncate text-xs text-muted-foreground">
+                      {p.path}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+
+            <h2 className="mb-1.5 ps-1 font-sans text-xs text-muted-foreground">
+              أقسام «{page.title.ar}»
+            </h2>
+            <SharedRow
+              label="الهيدر"
+              selected={selected === "header"}
+              onClick={() => select("header")}
+            />
+            {page.sections.length ? (
+              <SectionList
+                sections={page.sections}
+                data={site.data}
+                selected={typeof selected === "number" ? selected : null}
+                onSelect={select}
+                onMove={(from, to) => {
+                  setSections((list) => {
+                    const next = [...list];
+                    next.splice(to, 0, ...next.splice(from, 1));
+                    return next;
+                  });
+                  select(to);
+                }}
+                onToggle={(i) =>
+                  setSections((list) =>
+                    list.map((x, n) => (n === i ? { ...x, hidden: !x.hidden } : x))
+                  )
+                }
+              />
+            ) : (
+              <p className="rounded-lg border border-dashed border-border p-4 text-center font-sans text-sm text-muted-foreground">
+                الصفحة فارغة. أضف أول قسم.
+              </p>
+            )}
+            <SharedRow
+              label="الفوتر"
+              selected={selected === "footer"}
+              onClick={() => select("footer")}
+            />
+          </div>
+
+          <div className="space-y-2 border-t border-border p-3">
+            <AddSectionDialog
+              data={site.data}
+              onAdd={(section) => {
+                // After the selected section, or at the end.
+                const at = typeof selected === "number" ? selected + 1 : page.sections.length;
+                setSections((list) => list.toSpliced(at, 0, section));
+                select(at);
+              }}
+            />
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="flex-1"
+                onClick={() => {
+                  const before = site;
+                  restore(SAMPLE_SITES.find((s) => s.id === site.id)!);
+                  openPage("home");
+                  toast("عاد الموقع لحالته الأولى", {
+                    action: { label: "تراجع", onClick: () => restore(before) },
+                  });
+                }}
+              >
+                <RotateCcw />
+                إرجاع الموقع
+              </Button>
+              <Button variant="outline" size="sm" className="flex-1" onClick={copySite}>
+                <Copy />
+                نسخ JSON
+              </Button>
+            </div>
+          </div>
+        </aside>
+
+        <section aria-label="المعاينة" className="flex min-w-0 flex-col lg:min-h-0">
+          <PreviewToolbar />
+          <PreviewFrame
+            sections={sections}
+            data={site.data}
+            title={`${site.name}، ${page.title.ar}`}
+            path={page.path}
+            show={show}
+            onLink={followLink}
+            onSelect={(i) =>
+              setSelection(i === 0 ? "header" : i > page.sections.length ? "footer" : i - 1)
+            }
+          />
+        </section>
+
+        {component && current ? (
+          <ConfigPanel
+            key={`${page.id}-${selected}-${current.component}`}
+            component={component}
+            config={{ ...component.defaults, ...(current.config as ConfigValues) }}
+            onChange={(config) =>
+              setCurrent({ ...current, config: onlyChanges(component, config) })
+            }
+            actions={
+              typeof selected === "number" ? (
+                <div className="mt-3 flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="flex-1"
+                    onClick={() => {
+                      setSections((list) => list.toSpliced(selected + 1, 0, current));
+                      select(selected + 1);
+                    }}
+                  >
+                    <Copy />
+                    تكرار القسم
+                  </Button>
+                  <Button
+                    variant="ghost-destructive"
+                    size="sm"
+                    className="flex-1"
+                    onClick={() =>
+                      removing(`تم حذف «${component.name}»`, (s) =>
+                        updatePage(s, page.id, (p) => ({
+                          ...p,
+                          sections: p.sections.toSpliced(selected, 1),
+                        }))
+                      )
+                    }
+                  >
+                    <Trash2 />
+                    حذف القسم
+                  </Button>
+                </div>
+              ) : (
+                <SwapComponent
+                  category={component.category}
+                  value={component.id}
+                  // The links and button stay; the rest belongs to the old design.
+                  onChange={(id) => {
+                    const { links, ctaHref, ctaLabel } = current.config ?? {};
+                    const kept = Object.entries({ links, ctaHref, ctaLabel }).filter(
+                      ([key, v]) => v !== undefined && key in getSiteComponent(id)!.defaults
+                    );
+                    setCurrent({ component: id, config: Object.fromEntries(kept) as ConfigValues });
+                  }}
+                />
+              )
+            }
+          />
+        ) : (
+          <aside
+            aria-label="إعدادات الصفحة"
+            className="border-t border-border bg-card lg:min-h-0 lg:overflow-y-auto lg:border-s lg:border-t-0"
+          >
+            <PageSettings
+              key={page.id}
+              site={site}
+              page={page}
+              onChange={change}
+              onDuplicate={() => addPage(page)}
+              onDelete={() =>
+                removing(`تم حذف صفحة «${page.title.ar}»`, (s) => removePage(s, page))
+              }
+            />
+          </aside>
+        )}
+      </div>
+    </EditorScopeProvider>
+  );
+}
+
+/** The header and footer: the same on every page, so they never move. */
+function SharedRow({
+  label,
+  selected,
+  onClick,
+}: {
+  label: string;
+  selected: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-current={selected || undefined}
+      onClick={onClick}
+      className={cn(
+        "my-0.5 flex min-h-11 w-full items-center justify-between rounded-lg pe-3 ps-6 font-sans text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30",
+        selected ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"
+      )}
+    >
+      {label}
+      <span className="text-xs opacity-75">في كل الصفحات</span>
+    </button>
+  );
+}
+
+function SwapComponent({
+  category,
+  value,
+  onChange,
+}: {
+  category: string;
+  value: string;
+  onChange: (id: string) => void;
+}) {
+  return (
+    <Select dir="rtl" value={value} onValueChange={onChange}>
+      <SelectTrigger aria-label="التصميم" className="mt-3">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {SITE_COMPONENTS.filter((c) => c.category === category).map((c) => (
+          <SelectItem key={c.id} value={c.id}>
+            {c.name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}

@@ -1,4 +1,4 @@
-import type { Background, L10n } from "./types";
+import type { Background, L10n, SiteData } from "./types";
 
 /**
  * A component's configuration, described as data. The catalogue draws its
@@ -25,6 +25,55 @@ export interface LinkItem {
   href: string;
 }
 
+export interface ItemField {
+  key: string;
+  label: string;
+  /** Text by default. */
+  type?: "text" | "image" | "video" | "link";
+  multiline?: boolean;
+}
+
+/** A row of a list written by hand: one text per item field. */
+export type ListItem = Record<string, L10n>;
+
+/** A row that can also hold images, videos and links. */
+export type MediaItem = Record<string, L10n | string | null>;
+
+export interface ActionItem {
+  label: L10n;
+  href: string;
+  look: "solid" | "gradient" | "outline" | "soft";
+}
+
+export interface QuizQuestion {
+  text: L10n;
+  options: { label: L10n; serviceIds: string[] }[];
+}
+
+/** A spot on a drawing (x and y in percent), or a group of teeth. */
+export interface DiagramPoint {
+  label: L10n;
+  x: number;
+  y: number;
+  teeth: number[];
+  serviceIds: string[];
+}
+
+export type DiagramKind = "body" | "face" | "teeth";
+
+/** A piece of a custom section. */
+export interface Block {
+  type: string;
+  /** Neighbouring pieces that are not "full" share one row. */
+  place: "full" | "start" | "middle" | "end";
+  config: Record<string, unknown>;
+}
+
+/** The clinic lists a person can pick records from. */
+export type RecordList = {
+  [K in keyof SiteData]: SiteData[K] extends { id: string }[] ? K : never;
+}[keyof SiteData];
+
 export type Field = BaseField &
   (
     | { type: "text"; multiline?: boolean }
@@ -35,10 +84,24 @@ export type Field = BaseField &
     | { type: "color" }
     | { type: "background" }
     | { type: "links"; max: number }
+    /** Address of an image, or null for none. */
+    | { type: "image" }
+    | { type: "video" }
+    | { type: "link" }
+    | { type: "actions"; max: number }
+    | { type: "items"; max: number; itemFields: ItemField[] }
+    /** The visible parts, in order. A part left out of the value is hidden. */
+    | { type: "parts"; options: { value: string; label: string }[] }
+    /** Ids from one of the clinic's lists; none chosen = all of them. */
+    | { type: "records"; from: RecordList }
+    | { type: "record"; from: RecordList }
+    | { type: "quiz"; max: number }
+    | { type: "points"; diagram: DiagramKind }
+    | { type: "blocks" }
   );
 
 export type FieldType = Field["type"];
-export type FieldValue = L10n | boolean | string | number | null | Background | LinkItem[];
+export type FieldValue = L10n | boolean | string | number | null | Background | object[] | string[];
 export type ConfigValues = Record<string, FieldValue>;
 
 export const isFieldVisible = (field: Field, values: ConfigValues) =>

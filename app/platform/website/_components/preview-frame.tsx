@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PREVIEW_PATH, type PreviewMessage } from "@/lib/website/preview";
+import { PREVIEW_PATH, type PreviewMessage, type PreviewTarget } from "@/lib/website/preview";
+import type { SiteData, SiteSection } from "@/lib/website/types";
 import { useStudio, type Device } from "./studio-provider";
 
 const WIDTHS: Record<Device, number> = { desktop: 1440, tablet: 820, phone: 390 };
@@ -9,12 +10,28 @@ const PHONE_HEIGHT = 800;
 const GUTTER = 20;
 
 /**
- * The component at a real screen width. The frame keeps that width and is
+ * Sections at a real screen width. The frame keeps that width and is
  * scaled down to fit, so what you see is what a visitor on that screen gets.
  */
-export function PreviewFrame({ componentId, title }: { componentId: string; title: string }) {
-  const { theme, locale, device, configOf } = useStudio();
-  const config = configOf(componentId);
+export function PreviewFrame({
+  sections,
+  data,
+  title,
+  path,
+  show,
+  onLink,
+  onSelect,
+}: {
+  sections: SiteSection[];
+  data: SiteData;
+  title: string;
+  path?: string;
+  /** A new object scrolls the preview to its target. */
+  show?: PreviewTarget | null;
+  onLink?: (href: string) => void;
+  onSelect?: (section: number) => void;
+}) {
+  const { theme, locale, setLocale, device } = useStudio();
   const frame = useRef<HTMLIFrameElement>(null);
   const area = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
@@ -35,23 +52,39 @@ export function PreviewFrame({ componentId, title }: { componentId: string; titl
     const onMessage = (e: MessageEvent<PreviewMessage>) => {
       if (e.origin !== window.location.origin) return;
       if (e.source !== frame.current?.contentWindow) return;
-      if (e.data?.type === "site-preview:ready") setReady(true);
+      switch (e.data?.type) {
+        case "site-preview:ready":
+          return setReady(true);
+        case "site-preview:link":
+          return onLink?.(e.data.href);
+        case "site-preview:select":
+          return onSelect?.(e.data.section);
+        case "site-preview:locale":
+          return setLocale(locale === "ar" ? "en" : "ar");
+      }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, []);
+  }, [onLink, onSelect, locale, setLocale]);
 
   const send = useCallback(() => {
     const message: PreviewMessage = {
       type: "site-preview:render",
-      state: { componentId, config, theme, locale },
+      state: { sections, data, theme, locale, path },
     };
     frame.current?.contentWindow?.postMessage(message, window.location.origin);
-  }, [componentId, config, theme, locale]);
+  }, [sections, data, theme, locale, path]);
 
   // Either side may load first. Sending here covers a frame that is already up
   // (it answers "ready"); its own "ready" on load covers one that comes later.
   useEffect(() => send(), [ready, send]);
+
+  // After the render above, so a page that just changed is already there.
+  useEffect(() => {
+    if (!show) return;
+    const message: PreviewMessage = { type: "site-preview:show", target: show };
+    frame.current?.contentWindow?.postMessage(message, window.location.origin);
+  }, [show]);
 
   const width = WIDTHS[device];
   const scale = Math.min(1, (size.width - GUTTER * 2) / width);

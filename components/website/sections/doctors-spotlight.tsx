@@ -1,0 +1,108 @@
+"use client";
+
+import * as TabsPrimitive from "@radix-ui/react-tabs";
+import { t } from "@/lib/website/types";
+import { cn } from "@/lib/utils";
+import { defineComponent, type SectionProps } from "../define";
+import { SiteButton, rise } from "../parts";
+import { useSite } from "../site-root";
+import {
+  DoctorPhoto,
+  NextSlot,
+  SECTION_DEFAULTS,
+  Section,
+  SectionHead,
+  branchNames,
+  sectionFields,
+  type SectionConfig,
+} from "./shared";
+
+interface Config extends SectionConfig {
+  photoSide: "start" | "end";
+  showBio: boolean;
+}
+
+function SpotlightDoctors({ config: c, data }: SectionProps<Config>) {
+  const { locale } = useSite();
+  if (!data.doctors.length) return null;
+  return (
+    <Section id="doctors" config={c}>
+      <SectionHead config={c} />
+      <TabsPrimitive.Root
+        defaultValue={data.doctors[0].id}
+        orientation="vertical"
+        dir={locale === "ar" ? "rtl" : "ltr"}
+        className={cn(
+          "site-rise grid gap-8 lg:gap-16",
+          c.photoSide === "end" ? "lg:grid-cols-[1fr_1.15fr]" : "lg:grid-cols-[1.15fr_1fr]"
+        )}
+        style={rise(1)}
+      >
+        <TabsPrimitive.List
+          aria-label={t(c.heading, locale)}
+          className={cn("flex flex-col self-center", c.photoSide === "start" && "lg:order-2")}
+        >
+          {data.doctors.map((d) => (
+            <TabsPrimitive.Trigger
+              key={d.id}
+              value={d.id}
+              className="group border-b border-border py-4 text-start transition-opacity [transition-duration:var(--motion-fast)] last:border-0 data-[state=inactive]:text-muted-foreground data-[state=inactive]:hover:text-heading lg:py-5"
+            >
+              <span className="site-heading block text-[length:var(--step-3)] group-data-[state=active]:text-heading lg:text-[length:var(--step-4)]">
+                {t(d.name, locale)}
+              </span>
+              <span className="block group-data-[state=active]:text-brand-ink">
+                {t(d.title, locale)}
+              </span>
+            </TabsPrimitive.Trigger>
+          ))}
+        </TabsPrimitive.List>
+        {data.doctors.map((d) => (
+          <TabsPrimitive.Content key={d.id} value={d.id} className="min-w-0">
+            <DoctorPhoto doctor={d} className="aspect-[4/3]" style={{ borderRadius: c.radius }} />
+            {c.showBio && <p className="mt-6 text-[length:var(--step-1)]">{t(d.bio, locale)}</p>}
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-5">
+              <div>
+                <NextSlot doctor={d} />
+                <p className="text-muted-foreground">{branchNames(data, d.branchIds, locale)}</p>
+              </div>
+              <SiteButton href="#book" radius={c.radius * 0.7} size="lg">
+                {locale === "ar" ? "احجز مع الطبيب" : "Book this doctor"}
+              </SiteButton>
+            </div>
+          </TabsPrimitive.Content>
+        ))}
+      </TabsPrimitive.Root>
+    </Section>
+  );
+}
+
+export const spotlightDoctors = defineComponent<Config>({
+  id: "doctors-spotlight",
+  category: "doctors",
+  name: "طبيب في الضوء",
+  description:
+    "أسماء الأطباء بخط كبير، ومن تختاره تظهر صورته ونبذته. اختره لفريق صغير من ٢ إلى ٦ أطباء.",
+  needs: "doctors",
+  Component: SpotlightDoctors,
+  defaults: {
+    ...SECTION_DEFAULTS,
+    background: { type: "tone", tone: "gradient-deep" },
+    heading: { ar: "من سيعالجك", en: "Who will treat you" },
+    photoSide: "end",
+    showBio: true,
+  },
+  fields: sectionFields<Config>([
+    { type: "boolean", key: "showBio", label: "نبذة الطبيب", group: "content" },
+    {
+      type: "select",
+      key: "photoSide",
+      label: "مكان الصورة",
+      group: "layout",
+      options: [
+        { value: "end", label: "بعد الأسماء" },
+        { value: "start", label: "قبل الأسماء" },
+      ],
+    },
+  ]),
+});

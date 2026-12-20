@@ -1,14 +1,20 @@
 "use client";
 
 import { ChevronDown, Copy, RotateCcw } from "lucide-react";
-import { toast } from "sonner";
-import type { SiteComponent } from "@/components/website/define";
+import type { ReactNode } from "react";
+import { applyVariant, currentVariant, type SiteComponent } from "@/components/website/define";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { isFieldVisible, type Field, type FieldGroup } from "@/lib/website/fields";
+import {
+  isFieldVisible,
+  type ConfigValues,
+  type Field,
+  type FieldGroup,
+} from "@/lib/website/fields";
+import { cn } from "@/lib/utils";
+import { copyJson } from "./copy-json";
 import { FieldControl } from "./field-control";
-import { useStudio } from "./studio-provider";
 
 const GROUPS: { id: FieldGroup; label: string }[] = [
   { id: "content", label: "المحتوى" },
@@ -17,33 +23,33 @@ const GROUPS: { id: FieldGroup; label: string }[] = [
 ];
 
 /** A component's options, drawn from its field list. */
-export function ConfigPanel({ component }: { component: SiteComponent }) {
-  const { configOf, setField, resetConfig } = useStudio();
-  const config = configOf(component.id);
+export function ConfigPanel({
+  component,
+  config,
+  onChange,
+  actions,
+}: {
+  component: SiteComponent;
+  /** Complete: the defaults with the changes over them. */
+  config: ConfigValues;
+  onChange: (config: ConfigValues) => void;
+  /** What can be done with the section itself, above its options. */
+  actions?: ReactNode;
+}) {
+  const variant = currentVariant(component, config);
   const isChanged = (key: string) =>
     JSON.stringify(config[key]) !== JSON.stringify(component.defaults[key]);
   const changedCount = component.fields.filter((f) => isChanged(f.key)).length;
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(
-        JSON.stringify({ component: component.id, config }, null, 2)
-      );
-      toast.success("تم نسخ الإعدادات");
-    } catch {
-      toast.error("تعذّر النسخ. اسمح للمتصفح بالوصول إلى الحافظة ثم أعد المحاولة.");
-    }
-  };
 
   const renderField = (field: Field) => (
     <FieldControl
       key={field.key}
       field={field}
       value={config[field.key]}
-      onChange={(value) => setField(component.id, field.key, value)}
+      onChange={(value) => onChange({ ...config, [field.key]: value })}
       onReset={
         isChanged(field.key)
-          ? () => setField(component.id, field.key, component.defaults[field.key])
+          ? () => onChange({ ...config, [field.key]: component.defaults[field.key] })
           : undefined
       }
     />
@@ -59,6 +65,31 @@ export function ConfigPanel({ component }: { component: SiteComponent }) {
         <p className="mt-1 font-sans text-[13px] leading-relaxed text-muted-foreground">
           {component.description}
         </p>
+        {actions}
+        {component.variants && (
+          <div
+            role="group"
+            aria-label="أشكال جاهزة"
+            className="-mx-1 mt-3 flex max-h-32 flex-wrap gap-1.5 overflow-y-auto p-1"
+          >
+            {component.variants.map((v) => (
+              <button
+                key={v.id}
+                type="button"
+                aria-pressed={v === variant}
+                onClick={() => onChange(applyVariant(component, config, v))}
+                className={cn(
+                  "min-h-9 rounded-lg border px-3 font-sans text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30",
+                  v === variant
+                    ? "border-primary bg-primary font-medium text-primary-foreground"
+                    : "border-border text-foreground hover:bg-muted"
+                )}
+              >
+                {v.name}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <Tabs defaultValue="content" dir="rtl" className="flex flex-col lg:min-h-0 lg:flex-1">
@@ -102,12 +133,16 @@ export function ConfigPanel({ component }: { component: SiteComponent }) {
           variant="outline"
           className="flex-1"
           disabled={!changedCount}
-          onClick={() => resetConfig(component.id)}
+          onClick={() => onChange(component.defaults)}
         >
           <RotateCcw />
           إرجاع الكل
         </Button>
-        <Button variant="outline" className="flex-1" onClick={copy}>
+        <Button
+          variant="outline"
+          className="flex-1"
+          onClick={() => copyJson({ component: component.id, config }, "تم نسخ الإعدادات")}
+        >
           <Copy />
           نسخ JSON
         </Button>

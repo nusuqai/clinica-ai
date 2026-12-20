@@ -1,0 +1,143 @@
+"use client";
+
+import { ChevronDown } from "lucide-react";
+import { t, type Background, type L10n } from "@/lib/website/types";
+import { cn } from "@/lib/utils";
+import { defineComponent, type SectionProps } from "../define";
+import { SiteButton, rise, useBackground } from "../parts";
+import { useSite } from "../site-root";
+import { HERO_DEFAULTS, HeroHeading, Photo, Section, heroFields, type HeroConfig } from "./shared";
+
+interface Config extends HeroConfig {
+  image: string | null;
+  imageHeight: number;
+  barBackground: Background;
+}
+
+interface Choice {
+  label: L10n;
+  any: L10n;
+  options: { id: string; name: L10n }[];
+}
+
+function FinderHero({ config: c, data }: SectionProps<Config>) {
+  const { locale } = useSite();
+  const bar = useBackground(c.barBackground);
+  const choices: Choice[] = [
+    {
+      label: { ar: "التخصص", en: "Specialty" },
+      any: { ar: "كل التخصصات", en: "All specialties" },
+      options: data.specialties,
+    },
+    {
+      label: { ar: "الطبيب", en: "Doctor" },
+      any: { ar: "أي طبيب متاح", en: "Any available doctor" },
+      options: data.doctors,
+    },
+    {
+      label: { ar: "الفرع", en: "Branch" },
+      any: { ar: "أقرب فرع", en: "Nearest branch" },
+      options: data.branches,
+    },
+  ].filter((choice) => choice.options.length > 1);
+
+  const button = (
+    <SiteButton href="#book" look={c.buttonLook} radius={c.radius * 0.6} size="lg">
+      {t(c.buttonLabel, locale)}
+    </SiteButton>
+  );
+
+  return (
+    <Section config={c}>
+      <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr] lg:items-end lg:gap-16">
+        <HeroHeading config={c} className="text-[length:var(--step-6)]" />
+        <p className="site-rise max-w-md text-[length:var(--step-1)]" style={rise(1)}>
+          {t(c.text, locale)}
+        </p>
+      </div>
+
+      {c.image && (
+        <div
+          className="site-rise mt-10 overflow-hidden lg:mt-14"
+          style={{ ...rise(2), borderRadius: c.radius, height: `min(${c.imageHeight}px, 64vw)` }}
+        >
+          <Photo src={c.image} />
+        </div>
+      )}
+
+      {choices.length > 0 ? (
+        <form
+          {...bar}
+          aria-label={locale === "ar" ? "ابحث عن موعد" : "Find a visit"}
+          onSubmit={(e) => e.preventDefault()}
+          className={cn(
+            "relative grid gap-3 p-4 shadow-[0_16px_40px_-16px_rgb(var(--ink)/0.35)] lg:flex lg:items-end lg:p-5",
+            c.image ? "mx-3 -mt-8 lg:mx-12 lg:-mt-12" : "mt-10"
+          )}
+          style={{ ...bar.style, borderRadius: c.radius }}
+        >
+          {choices.map((choice) => (
+            <label key={choice.label.en} className="block flex-1">
+              <span className="mb-1 block text-[length:var(--step-sm)] text-muted-foreground">
+                {t(choice.label, locale)}
+              </span>
+              <span className="relative block">
+                <select
+                  className="h-14 w-full appearance-none truncate border border-border bg-background pe-11 ps-4 font-bold text-heading"
+                  style={{ borderRadius: c.radius * 0.6 }}
+                >
+                  <option value="">{t(choice.any, locale)}</option>
+                  {choice.options.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {t(o.name, locale)}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute end-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              </span>
+            </label>
+          ))}
+          {button}
+        </form>
+      ) : (
+        <div className="mt-8">{button}</div>
+      )}
+    </Section>
+  );
+}
+
+export const finderHero = defineComponent<Config>({
+  id: "hero-finder",
+  category: "hero",
+  name: "ابحث عن موعدك",
+  description:
+    "عنوان كبير وصورة، وفوقها شريط يختار منه المريض التخصص والطبيب والفرع. اختره لمركز به أكثر من تخصص أو فرع.",
+  Component: FinderHero,
+  defaults: {
+    ...HERO_DEFAULTS,
+    heading: { ar: "طبيبك المناسب،\nفي أقرب موعد", en: "The right doctor,\nat the nearest time" },
+    text: {
+      ar: "اختر التخصص والفرع، وسنعرض لك المواعيد المتاحة فعلًا اليوم وهذا الأسبوع.",
+      en: "Pick a specialty and a branch to see the times that are really open today and this week.",
+    },
+    buttonLabel: { ar: "اعرض المواعيد", en: "Show times" },
+    image: "/landing/hero-suite.jpg",
+    imageHeight: 440,
+    barBackground: { type: "tone", tone: "surface" },
+  },
+  fields: heroFields<Config>([
+    { type: "image", key: "image", label: "الصورة", group: "content" },
+    { type: "background", key: "barBackground", label: "خلفية شريط البحث", group: "style" },
+    {
+      type: "number",
+      key: "imageHeight",
+      label: "ارتفاع الصورة",
+      group: "layout",
+      min: 240,
+      max: 720,
+      step: 10,
+      unit: "px",
+      advanced: true,
+    },
+  ]),
+});

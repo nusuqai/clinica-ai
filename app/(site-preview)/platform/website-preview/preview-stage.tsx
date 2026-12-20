@@ -4,20 +4,30 @@ import Image from "next/image";
 import { useEffect, useState, type MouseEvent } from "react";
 import { getSiteComponent } from "@/components/website/registry";
 import { SiteRoot } from "@/components/website/site-root";
-import type { PreviewMessage, PreviewState } from "@/lib/website/preview";
-import { SAMPLE_SITE } from "@/lib/website/sample-data";
+import { SiteSections } from "@/components/website/site-sections";
+import type { PreviewMessage, PreviewState, PreviewTarget } from "@/lib/website/preview";
+
+const tell = (message: PreviewMessage) =>
+  window.parent.postMessage(message, window.location.origin);
+
+/** Scrolls to a section's anchor. False when the page has no such section. */
+function goTo(anchor: string) {
+  const el = anchor ? document.getElementById(anchor) : document.documentElement;
+  el?.scrollIntoView({ behavior: "smooth" });
+  return !!el;
+}
 
 export function PreviewStage() {
   const [state, setState] = useState<PreviewState | null>(null);
 
+  const [target, setTarget] = useState<PreviewTarget | null>(null);
+
   useEffect(() => {
-    const sayReady = () => {
-      const ready: PreviewMessage = { type: "site-preview:ready" };
-      window.parent.postMessage(ready, window.location.origin);
-    };
+    const sayReady = () => tell({ type: "site-preview:ready" });
     let answered = false;
     const onMessage = (e: MessageEvent<PreviewMessage>) => {
       if (e.origin !== window.location.origin || e.source !== window.parent) return;
+      if (e.data?.type === "site-preview:show") return setTarget(e.data.target);
       if (e.data?.type !== "site-preview:render") return;
       setState(e.data.state);
       if (!answered) sayReady();
@@ -28,21 +38,44 @@ export function PreviewStage() {
     return () => window.removeEventListener("message", onMessage);
   }, []);
 
-  const component = getSiteComponent(state?.componentId ?? null);
-  if (!state || !component) return null;
-  const { Component, category, id } = component;
+  useEffect(() => {
+    if (!target) return;
+    if (target.section !== undefined)
+      document
+        .querySelector(`[data-section="${target.section}"]`)
+        ?.firstElementChild?.scrollIntoView({ behavior: "smooth", block: "start" });
+    else if (target.anchor) goTo(target.anchor);
+    else window.scrollTo({ top: 0, behavior: "instant" });
+  }, [target]);
 
-  // Links look and focus like real ones but lead nowhere in a preview.
-  const blockLinks = (e: MouseEvent) => {
-    if ((e.target as HTMLElement).closest("a")) e.preventDefault();
+  if (!state) return null;
+  const { sections, data, theme, locale, path } = state;
+  // A header or footer shown alone gets a page around it to scroll against.
+  const alone =
+    sections.length === 1 ? getSiteComponent(sections[0].component)?.category : undefined;
+
+  // Links look and focus like real ones. Those that stay on the page scroll;
+  // the studio decides what to do with the rest.
+  const onClick = (e: MouseEvent) => {
+    const el = e.target as HTMLElement;
+    const link = el.closest("a");
+    const href = link?.getAttribute("href");
+    if (href) {
+      e.preventDefault();
+      if (link!.hasAttribute("data-locale-switch")) return tell({ type: "site-preview:locale" });
+      if (href.startsWith("#") && goTo(href.slice(1))) return;
+      return tell({ type: "site-preview:link", href });
+    }
+    const section = el.closest("[data-section]")?.getAttribute("data-section");
+    if (section) tell({ type: "site-preview:select", section: Number(section) });
   };
 
   return (
-    <div onClickCapture={blockLinks} className="[&~.noise-overlay]:hidden">
-      <SiteRoot theme={state.theme} locale={state.locale} className="flex min-h-screen flex-col">
-        {category === "footer" && <PageStandIn part="end" />}
-        <Component key={id} config={state.config} data={SAMPLE_SITE} />
-        {category === "header" && <PageStandIn part="start" />}
+    <div onClickCapture={onClick} className="[&~.noise-overlay]:hidden">
+      <SiteRoot theme={theme} locale={locale} path={path} className="flex min-h-screen flex-col">
+        {alone === "footer" && <PageStandIn part="end" />}
+        <SiteSections sections={sections} data={data} />
+        {alone === "header" && <PageStandIn part="start" />}
       </SiteRoot>
     </div>
   );

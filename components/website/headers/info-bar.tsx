@@ -14,7 +14,14 @@ import {
   useBackground,
 } from "../parts";
 import { useSite } from "../site-root";
-import { HEADER_DEFAULTS, MenuDialog, MenuLink, headerFields, type HeaderConfig } from "./shared";
+import {
+  HEADER_DEFAULTS,
+  MenuDialog,
+  MenuLink,
+  headerFields,
+  type HeaderConfig,
+  isCurrent,
+} from "./shared";
 
 interface Config extends HeaderConfig {
   showBar: boolean;
@@ -29,7 +36,7 @@ interface Config extends HeaderConfig {
 const NAV_ALIGN = { start: "justify-start", center: "justify-center", end: "justify-end" };
 
 function InfoBarHeader({ config: c, data }: SectionProps<Config>) {
-  const { locale } = useSite();
+  const { locale, path } = useSite();
   const main = useBackground(c.background);
   const bar = useBackground(c.barBackground);
   const hours = data.branches[0]?.hours[0];
@@ -81,12 +88,12 @@ function InfoBarHeader({ config: c, data }: SectionProps<Config>) {
             <nav className={cn("hidden flex-1 lg:flex", NAV_ALIGN[c.navAlign])}>
               <ul className="flex items-center" style={{ gap: c.navGap, fontSize: c.navSize }}>
                 {c.links.map((link, i) => {
-                  const active = i === 0 && c.activeLink !== "none";
+                  const active = isCurrent(link.href, path) && c.activeLink !== "none";
                   return (
                     <li key={i}>
                       <a
                         href={link.href}
-                        aria-current={i === 0 ? "page" : undefined}
+                        aria-current={isCurrent(link.href, path) ? "page" : undefined}
                         className={cn(
                           "relative flex min-h-11 items-center whitespace-nowrap transition-colors [transition-duration:var(--motion-fast)] hover:text-brand-ink",
                           active ? "font-bold text-brand-ink" : "text-text/85",

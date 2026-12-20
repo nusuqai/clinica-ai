@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { defineComponent, type SectionProps } from "../define";
 import { LocaleLink, SiteButton, SiteLogo, WORDS, telHref, useBackground } from "../parts";
 import { useSite } from "../site-root";
-import { HEADER_DEFAULTS, IconButton, headerFields, type HeaderConfig } from "./shared";
+import { HEADER_DEFAULTS, IconButton, headerFields, type HeaderConfig, isCurrent } from "./shared";
 
 interface Config extends HeaderConfig {
   overlay: boolean;
@@ -23,7 +23,7 @@ const SHADOWS = {
 };
 
 function FloatingHeader({ config: c, data }: SectionProps<Config>) {
-  const { locale } = useSite();
+  const { locale, path } = useSite();
   const { style, ...band } = useBackground(c.background);
   const [open, setOpen] = useState(false);
   // Only a plain tone can be see-through; gradients and exact colours stay solid.
@@ -61,18 +61,23 @@ function FloatingHeader({ config: c, data }: SectionProps<Config>) {
             data={data}
             size={c.logoSize}
             showName={c.showName}
-            className="max-lg:flex-1 lg:min-w-44"
+            className="max-lg:flex-1 lg:min-w-44 lg:shrink-0"
           />
-          <nav className="hidden flex-1 justify-center lg:flex">
-            <ul className="flex items-center" style={{ gap: c.navGap, fontSize: c.navSize }}>
+          <nav className="site-slider hidden min-w-0 flex-1 overflow-x-auto lg:block">
+            <ul
+              className="mx-auto flex w-max items-center"
+              style={{ gap: c.navGap, fontSize: c.navSize }}
+            >
               {c.links.map((link, i) => (
                 <li key={i}>
                   <a
                     href={link.href}
-                    aria-current={i === 0 ? "page" : undefined}
+                    aria-current={isCurrent(link.href, path) ? "page" : undefined}
                     className={cn(
                       "flex min-h-10 items-center whitespace-nowrap px-3 transition-colors [transition-duration:var(--motion-fast)] hover:bg-secondary xl:px-4",
-                      i === 0 ? "bg-secondary font-bold text-heading" : "text-text/85"
+                      isCurrent(link.href, path)
+                        ? "bg-secondary font-bold text-heading"
+                        : "text-text/85"
                     )}
                     style={{ borderRadius: c.radius }}
                   >
@@ -82,7 +87,7 @@ function FloatingHeader({ config: c, data }: SectionProps<Config>) {
               ))}
             </ul>
           </nav>
-          <div className="flex items-center justify-end gap-2 lg:min-w-44">
+          <div className="flex items-center justify-end gap-2 lg:min-w-44 lg:shrink-0">
             {c.showLocale && <LocaleLink className="px-2 max-lg:hidden" />}
             {c.showPhone && data.phone && (
               <a

@@ -1,0 +1,112 @@
+"use client";
+
+import { Copy, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import {
+  cleanPath,
+  isInMenu,
+  movePage,
+  pathProblem,
+  renamePage,
+  setInMenu,
+} from "@/lib/website/sites";
+import type { Site, SitePage } from "@/lib/website/types";
+
+/** A page's name, address and place in the menu. */
+export function PageSettings({
+  site,
+  page,
+  onChange,
+  onDuplicate,
+  onDelete,
+}: {
+  site: Site;
+  page: SitePage;
+  onChange: (change: (site: Site) => Site) => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+}) {
+  // What is being typed; it reaches the site only once it is a valid address.
+  const [path, setPath] = useState(page.path);
+  const problem = page.required ? null : pathProblem(site, page.id, path);
+
+  return (
+    <div className="space-y-5 p-4">
+      <div>
+        <h2 className="font-heading text-base font-bold text-foreground">{page.title.ar}</h2>
+        <p className="mt-1 font-sans text-[13px] leading-relaxed text-muted-foreground">
+          {page.required
+            ? "صفحة أساسية في كل موقع. صمّمها كما تريد؛ عنوانها ثابت ولا تُحذف."
+            : "صفحة خاصة بهذا الموقع."}
+        </p>
+      </div>
+      {(["ar", "en"] as const).map((locale) => (
+        <div key={locale} className="space-y-1.5">
+          <label
+            htmlFor={`page-title-${locale}`}
+            className="font-sans text-sm font-medium text-foreground"
+          >
+            {locale === "ar" ? "اسم الصفحة بالعربية" : "اسم الصفحة بالإنجليزية"}
+          </label>
+          <Input
+            id={`page-title-${locale}`}
+            dir={locale === "ar" ? "rtl" : "ltr"}
+            value={page.title[locale]}
+            onChange={(e) => {
+              const title = { ...page.title, [locale]: e.target.value };
+              onChange((s) => renamePage(s, page.id, title));
+            }}
+          />
+        </div>
+      ))}
+      <div className="space-y-1.5">
+        <label htmlFor="page-path" className="font-sans text-sm font-medium text-foreground">
+          العنوان
+        </label>
+        <Input
+          id="page-path"
+          dir="ltr"
+          disabled={page.required}
+          value={path}
+          aria-invalid={!!problem}
+          aria-describedby={problem ? "page-path-problem" : undefined}
+          onChange={(e) => {
+            const next = cleanPath(e.target.value);
+            setPath(next);
+            if (!pathProblem(site, page.id, next)) onChange((s) => movePage(s, page.id, next));
+          }}
+        />
+        {problem && (
+          <p id="page-path-problem" role="alert" className="font-sans text-xs text-destructive">
+            {problem}
+          </p>
+        )}
+      </div>
+      <div className="flex min-h-9 items-center justify-between gap-3">
+        <label htmlFor="page-menu" className="font-sans text-sm font-medium text-foreground">
+          تظهر في قائمة الموقع
+        </label>
+        <Switch
+          id="page-menu"
+          checked={isInMenu(site, page)}
+          onCheckedChange={(on) => onChange((s) => setInMenu(s, page, on))}
+        />
+      </div>
+      <div className="flex gap-2 border-t border-border pt-4">
+        <Button variant="outline" className="flex-1" onClick={onDuplicate}>
+          <Copy />
+          نسخ الصفحة
+        </Button>
+        {!page.required && (
+          <Button variant="ghost-destructive" className="flex-1" onClick={onDelete}>
+            <Trash2 />
+            حذف
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}

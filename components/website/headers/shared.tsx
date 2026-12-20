@@ -57,6 +57,10 @@ export const HEADER_DEFAULTS: HeaderConfig = {
   radius: 12,
 };
 
+/** A menu item for the open page. On a one-page site "#" is the home item. */
+export const isCurrent = (href: string, path: string) =>
+  href === path || (path === "/" && href === "#");
+
 type HeaderField = Field & { key: keyof HeaderConfig };
 
 const px = (
@@ -89,16 +93,12 @@ const HEADER_FIELDS: HeaderField[] = [
     when: { key: "showCta", in: [true] },
   },
   {
-    type: "select",
+    type: "link",
     key: "ctaHref",
     label: "وجهة زر الحجز",
     description: "أين يذهب الزائر عند الضغط على الزر.",
     group: "content",
     when: { key: "showCta", in: [true] },
-    options: [
-      { value: "#book", label: "قسم الحجز" },
-      { value: "#contact", label: "قسم التواصل" },
-    ],
   },
   { type: "boolean", key: "showPhone", label: "رقم الهاتف", group: "content" },
   { type: "boolean", key: "showLocale", label: "مبدّل اللغة", group: "content" },

@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import {
   Baby,
   Bone,
@@ -18,7 +26,8 @@ import {
 import { actionVars, backgroundProps } from "@/lib/website/colors";
 import { t, type Background, type SiteData } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
-import { useSite } from "./site-root";
+import { resolveHref } from "@/lib/website/links";
+import { useSite, useSiteData } from "./site-root";
 
 /** Small interface words the components own; everything else is config or data. */
 export const WORDS = {
@@ -130,6 +139,13 @@ const LOOK_CLASS: Record<ButtonLook, string> = {
   soft: "bg-secondary text-heading hover:bg-border",
 };
 
+/**
+ * True inside a custom section, where a component leaves its own band,
+ * width and outer spacing to the section around it.
+ */
+export const EmbedContext = createContext(false);
+export const useEmbedded = () => useContext(EmbedContext);
+
 export function SiteButton({
   href = "#",
   look = "solid",
@@ -148,9 +164,12 @@ export function SiteButton({
   className?: string;
   children: ReactNode;
 }) {
+  const data = useSiteData();
+  const to = resolveHref(href, data);
+  if (to === null) return null;
   return (
     <a
-      href={href}
+      href={to}
       className={cn(
         "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap font-bold",
         "transition-[background-color,filter,transform] [transition-duration:var(--motion-fast)] active:scale-[0.97]",
@@ -192,6 +211,7 @@ export function LocaleLink({ className }: { className?: string }) {
   return (
     <a
       href="#"
+      data-locale-switch
       lang={locale === "ar" ? "en" : "ar"}
       className={cn(
         "inline-flex min-h-10 items-center transition-colors hover:text-brand-ink",

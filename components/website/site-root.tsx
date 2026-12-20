@@ -10,13 +10,16 @@ import {
 } from "react";
 import { paletteCss } from "@/lib/website/colors";
 import { typeVars } from "@/lib/website/typography";
-import type { Locale, Palette, SiteTheme } from "@/lib/website/types";
+import type { Locale, MotionLevel, Palette, SiteData, SiteTheme } from "@/lib/website/types";
 import "./fonts/fonts.css";
 import "./site.css";
 
 interface SiteContextValue {
   locale: Locale;
   palette: Palette;
+  motion: MotionLevel;
+  /** Address of the open page, for marking it in menus. */
+  path: string;
   /** Menus and dialogs open in here, so they keep the site's colours and fonts. */
   portal: HTMLElement | null;
 }
@@ -29,15 +32,23 @@ export function useSite(): SiteContextValue {
   return ctx;
 }
 
+const DataContext = createContext<SiteData | null>(null);
+
+/** Lets small parts (a WhatsApp button deep in a card) reach the clinic's data. */
+export const SiteDataProvider = DataContext.Provider;
+export const useSiteData = () => useContext(DataContext);
+
 /** Applies a theme (palette, fonts, motion) and a language to everything inside. */
 export function SiteRoot({
   theme,
   locale,
+  path = "/",
   children,
   className = "",
 }: {
   theme: SiteTheme;
   locale: Locale;
+  path?: string;
   children: ReactNode;
   className?: string;
 }) {
@@ -45,7 +56,9 @@ export function SiteRoot({
   const [portal, setPortal] = useState<HTMLElement | null>(null);
 
   return (
-    <SiteContext.Provider value={{ locale, palette: theme.palette, portal }}>
+    <SiteContext.Provider
+      value={{ locale, palette: theme.palette, motion: theme.motion, path, portal }}
+    >
       <style
         dangerouslySetInnerHTML={{ __html: paletteCss(`[data-site="${scope}"]`, theme.palette) }}
       />

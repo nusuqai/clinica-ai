@@ -107,6 +107,104 @@ export interface SiteSpecialty {
   name: L10n;
   description: L10n;
   icon: string;
+  /** How patients describe what they feel, in their own words. */
+  concerns: L10n[];
+  imageUrl: string | null;
+}
+
+export interface SiteDoctor {
+  id: string;
+  name: L10n;
+  /** أخصائي / استشاري */
+  title: L10n;
+  specialtyId: string | null;
+  photoUrl: string | null;
+  yearsOfExperience: number | null;
+  expertise: L10n;
+  bio: L10n;
+  branchIds: string[];
+  /** Nearest free appointment, already worded. null = none is open. */
+  nextSlot: L10n | null;
+  /** The same moment as an ISO date, to find the soonest doctor. */
+  nextSlotAt: string | null;
+}
+
+/** Mirrors the clinic's pricing types. "after" = decided by the doctor. */
+export type SitePrice =
+  | { type: "fixed" | "from"; amount: number }
+  | { type: "unit"; amount: number; unit: L10n }
+  | { type: "after"; min: number | null; max: number | null };
+
+export interface SiteService {
+  id: string;
+  specialtyId: string;
+  name: L10n;
+  description: L10n;
+  price: SitePrice | null;
+  durationMin: number | null;
+  imageUrl: string | null;
+  /** The longer text behind "read more". */
+  details: L10n | null;
+}
+
+export interface SitePackage {
+  id: string;
+  name: L10n;
+  description: L10n;
+  price: number;
+  validityDays: number;
+  items: { name: L10n; quantity: number }[];
+}
+
+export interface SiteOffer {
+  id: string;
+  label: L10n;
+  details: L10n;
+  /** The short, big part: "٢٥٪", "١ + ١". */
+  badge: L10n;
+  /** ISO date; null = always on. */
+  endsAt: string | null;
+}
+
+/** Where a review was written. "direct" = given to the clinic by the patient. */
+export type ReviewSource = "google" | "facebook" | "instagram" | "whatsapp" | "direct";
+
+export interface SiteReview {
+  id: string;
+  author: L10n;
+  text: L10n;
+  /** 1 to 5. */
+  rating: number;
+  about: L10n | null;
+  source: ReviewSource;
+  /** The original post, when it is public. */
+  url: string | null;
+  photoUrl: string | null;
+}
+
+/** A public average, as the platform shows it. */
+export interface SiteRating {
+  source: ReviewSource;
+  average: number;
+  count: number;
+  url: string | null;
+}
+
+export interface SiteFaq {
+  id: string;
+  /** null = about the clinic in general. */
+  serviceId: string | null;
+  question: L10n;
+  answer: L10n;
+}
+
+export interface SiteResult {
+  id: string;
+  title: L10n;
+  note: L10n;
+  serviceId: string | null;
+  beforeUrl: string;
+  afterUrl: string;
 }
 
 /**
@@ -123,4 +221,46 @@ export interface SiteData {
   socials: { platform: SocialPlatform; url: string }[];
   branches: SiteBranch[];
   specialties: SiteSpecialty[];
+  doctors: SiteDoctor[];
+  services: SiteService[];
+  packages: SitePackage[];
+  offers: SiteOffer[];
+  reviews: SiteReview[];
+  ratings: SiteRating[];
+  faqs: SiteFaq[];
+  results: SiteResult[];
+  insurers: { id: string; name: L10n }[];
+}
+
+/** One section of a page: which component, and what differs from its defaults. */
+export interface SiteSection {
+  component: string;
+  config?: Record<string, unknown>;
+  /** Kept in the page but not shown. */
+  hidden?: boolean;
+}
+
+// ─── A whole website ───────────────────────────────────────────────────────────
+
+export interface SitePage {
+  id: string;
+  /** "/" for the home page, "/about" for the others. */
+  path: string;
+  title: L10n;
+  /** Every website has it: it can be redesigned but not deleted or moved. */
+  required?: boolean;
+  sections: SiteSection[];
+}
+
+export interface Site {
+  id: string;
+  name: string;
+  description: string;
+  paletteId: string;
+  fontPairId: string;
+  /** The same on every page. */
+  header: SiteSection;
+  footer: SiteSection;
+  pages: SitePage[];
+  data: SiteData;
 }

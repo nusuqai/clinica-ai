@@ -308,6 +308,22 @@ export function backgroundWarning(background: Background): string | null {
     : "النص صعب القراءة على هذه الخلفية. جرّب لون نص أغمق أو أفتح.";
 }
 
+/** Replaces the main colour inside one section, kept readable on its background. */
+export function accentVars(
+  color: string | null,
+  background: Background,
+  palette: Palette
+): Record<string, string> | undefined {
+  if (!color) return undefined;
+  const behind =
+    background.type === "tone"
+      ? toneColors(palette, background.tone)
+      : background.type === "color"
+        ? [background.color]
+        : background.gradient.stops;
+  return { ...actionVars(color), "--brand-ink": triplet(ensureContrast(color, behind)) };
+}
+
 /** Re-colours one button with an exact colour (null = leave it to the palette). */
 export function actionVars(color: string | null): Record<string, string> | undefined {
   if (!color) return undefined;

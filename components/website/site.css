@@ -9,6 +9,8 @@
   --motion-ease: cubic-bezier(0.23, 1, 0.32, 1);
   --motion-fast: 180ms;
   --motion-slow: 420ms;
+  /* Full-width strips reach past the content column. */
+  overflow-x: clip;
 }
 .site-root[data-motion="rich"] {
   --motion-fast: 240ms;
@@ -27,6 +29,10 @@
   /* The gradient only paints inside the box; Arabic tails hang below it. */
   padding-bottom: 0.2em;
 }
+/* Menu links land below a sticky header. */
+.site-root section[id] {
+  scroll-margin-top: 88px;
+}
 .site-root :focus-visible {
   outline: 2px solid hsl(var(--ring));
   outline-offset: 3px;
@@ -38,7 +44,7 @@
   }
 }
 
-/* One entrance, used by footers at the "rich" level only. */
+/* One entrance, at the "rich" level only. */
 @keyframes site-rise {
   from {
     opacity: 0;
@@ -62,4 +68,35 @@
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* A row that keeps moving. The track holds its content twice, so half of its
+   width is one full turn. */
+@keyframes site-marquee {
+  to {
+    transform: translateX(var(--marquee-end));
+  }
+}
+.site-marquee-track {
+  animation: site-marquee var(--marquee-time, 40s) linear infinite;
+}
+.site-marquee:hover .site-marquee-track,
+.site-marquee:focus-within .site-marquee-track,
+.site-marquee[data-paused="true"] .site-marquee-track {
+  animation-play-state: paused;
+}
+.site-slider {
+  scrollbar-width: none;
+}
+.site-slider::-webkit-scrollbar {
+  display: none;
+}
+@keyframes site-fade {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.site-fade {
+  animation: site-fade var(--motion-slow) var(--motion-ease);
 }

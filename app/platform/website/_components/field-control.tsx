@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Plus, RotateCcw } from "lucide-react";
 import { useId, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,11 +13,31 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import type { Field, FieldValue, LinkItem } from "@/lib/website/fields";
+import type {
+  ActionItem,
+  Block,
+  DiagramPoint,
+  Field,
+  FieldValue,
+  LinkItem,
+  MediaItem,
+  QuizQuestion,
+} from "@/lib/website/fields";
 import type { Background, L10n } from "@/lib/website/types";
 import { BackgroundControl } from "./background-control";
 import { ColorInput } from "./color-input";
+import { LinkControl } from "./link-control";
+import {
+  ActionsControl,
+  ItemsControl,
+  PartsControl,
+  RecordControl,
+  RecordsControl,
+} from "./list-controls";
+import { MediaControl } from "./media-control";
 import { NumberControl } from "./number-control";
+import { RowActions } from "./row-actions";
+import { BlocksControl, PointsControl, QuizControl } from "./special-controls";
 import { useStudio } from "./studio-provider";
 
 interface Props {
@@ -32,7 +52,9 @@ interface Props {
 export function FieldControl({ field, value, onChange, onReset }: Props) {
   const id = useId();
   const { locale, theme } = useStudio();
-  const localized = field.type === "text" || field.type === "links";
+  const localized = ["text", "links", "items", "actions", "quiz", "points", "blocks"].includes(
+    field.type
+  );
   const inline = field.type === "boolean";
 
   const label = (
@@ -126,6 +148,78 @@ export function FieldControl({ field, value, onChange, onReset }: Props) {
       break;
     case "links":
       control = <LinksControl value={value as LinkItem[]} max={field.max} onChange={onChange} />;
+      break;
+    case "items":
+      control = (
+        <ItemsControl
+          value={value as MediaItem[]}
+          max={field.max}
+          itemFields={field.itemFields}
+          onChange={onChange}
+        />
+      );
+      break;
+    case "image":
+    case "video":
+      control = (
+        <MediaControl
+          id={id}
+          kind={field.type}
+          label={field.label}
+          value={value as string | null}
+          onChange={onChange}
+        />
+      );
+      break;
+    case "link":
+      control = (
+        <LinkControl id={id} label={field.label} value={value as string} onChange={onChange} />
+      );
+      break;
+    case "actions":
+      control = (
+        <ActionsControl value={value as ActionItem[]} max={field.max} onChange={onChange} />
+      );
+      break;
+    case "parts":
+      control = (
+        <PartsControl value={value as string[]} options={field.options} onChange={onChange} />
+      );
+      break;
+    case "records":
+      control = (
+        <RecordsControl
+          from={field.from}
+          label={field.label}
+          value={value as string[]}
+          onChange={onChange}
+        />
+      );
+      break;
+    case "record":
+      control = (
+        <RecordControl
+          id={id}
+          from={field.from}
+          value={value as string | null}
+          onChange={onChange}
+        />
+      );
+      break;
+    case "quiz":
+      control = <QuizControl value={value as QuizQuestion[]} max={field.max} onChange={onChange} />;
+      break;
+    case "points":
+      control = (
+        <PointsControl
+          diagram={field.diagram}
+          value={value as DiagramPoint[]}
+          onChange={onChange}
+        />
+      );
+      break;
+    case "blocks":
+      control = <BlocksControl value={value as Block[]} onChange={onChange} />;
   }
 
   return (
@@ -161,11 +255,6 @@ function LinksControl({
 }) {
   const { locale } = useStudio();
   const update = (i: number, next: LinkItem) => onChange(value.map((l, n) => (n === i ? next : l)));
-  const move = (i: number, by: number) => {
-    const next = [...value];
-    [next[i], next[i + by]] = [next[i + by], next[i]];
-    onChange(next);
-  };
 
   return (
     <div>
@@ -184,39 +273,13 @@ function LinksControl({
                   }
                   className="h-9"
                 />
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  disabled={i === 0}
-                  aria-label={`تقديم ${name}`}
-                  onClick={() => move(i, -1)}
-                >
-                  <ArrowUp />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  disabled={i === value.length - 1}
-                  aria-label={`تأخير ${name}`}
-                  onClick={() => move(i, 1)}
-                >
-                  <ArrowDown />
-                </Button>
-                <Button
-                  variant="ghost-destructive"
-                  size="icon-sm"
-                  aria-label={`حذف ${name}`}
-                  onClick={() => onChange(value.filter((_, n) => n !== i))}
-                >
-                  <Trash2 />
-                </Button>
+                <RowActions list={value} index={i} name={name} onChange={onChange} />
               </div>
-              <Input
-                aria-label={`وجهة الرابط ${i + 1}`}
-                dir="ltr"
+              <LinkControl
+                label={`وجهة الرابط ${i + 1}`}
                 value={link.href}
-                onChange={(e) => update(i, { ...link, href: e.target.value })}
-                className="h-8 text-xs text-muted-foreground"
+                kinds={["section", "page", "external"]}
+                onChange={(href) => update(i, { ...link, href })}
               />
             </li>
           );
