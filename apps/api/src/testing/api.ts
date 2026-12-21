@@ -1,0 +1,76 @@
+import "reflect-metadata";
+import { request as httpRequest, type IncomingMessage } from "node:http";
+import type { AddressInfo } from "node:net";
+import type { Type } from "@nestjs/common";
+import { Test } from "@nestjs/testing";
+import type { Request } from "express";
+import { ROOT_DOMAIN } from "@clinica/core/lib/clinic-url";
+import { assertTestDatabase, type TestClinic } from "@clinica/core/testing/db";
+import { AppModule } from "../app.module";
+import { SessionService } from "../auth/session.service";
+
+/** Signs in whoever `x-test-user` names; everything after that is the real thing. */
+class FakeSessions extends SessionService {
+  async verify(req: Request) {
+    const id = req.headers["x-test-user"];
+    return typeof id === "string" ? { id, email: "" } : null;
+  }
+}
+
+export interface Call {
+  user?: string;
+  clinic?: TestClinic;
+  method?: string;
+  headers?: Record<string, string>;
+  body?: string;
+}
+
+/** The whole API on a free port, against the test database. */
+export async function startTestApi({ controllers = [] }: { controllers?: Type[] } = {}) {
+  assertTestDatabase();
+  const module = await Test.createTestingModule({ imports: [AppModule], controllers })
+    .overrideProvider(SessionService)
+    .useValue(new FakeSessions())
+    .compile();
+  const app = module.createNestApplication({ logger: false });
+  app.setGlobalPrefix("api");
+  await app.listen(0, "127.0.0.1");
+  const { port } = app.getHttpServer().address() as AddressInfo;
+
+  // node:http rather than fetch, which refuses to set Host.
+  function open(path: string, { user, clinic, method = "GET", headers, body }: Call = {}) {
+    return new Promise<IncomingMessage>((resolve, reject) => {
+      const req = httpRequest(
+        {
+          host: "127.0.0.1",
+          port,
+          path: `/api/${path}`,
+          method,
+          headers: {
+            host: clinic ? `${clinic.slug}.${ROOT_DOMAIN}` : ROOT_DOMAIN,
+            ...(user && { "x-test-user": user }),
+            ...(body && { "content-type": "application/json" }),
+            ...headers,
+          },
+        },
+        resolve
+      );
+      req.on("error", reject);
+      req.end(body);
+    });
+  }
+
+  return {
+    app,
+    /** The raw response, for streams. */
+    open,
+    async call(path: string, options?: Call) {
+      const res = await open(path, options);
+      let text = "";
+      for await (const chunk of res) text += chunk;
+      return { status: res.statusCode!, body: JSON.parse(text) as Record<string, unknown> };
+    },
+    close: () => app.close(),
+  };
+}
+export type TestApi = Awaited<ReturnType<typeof startTestApi>>;

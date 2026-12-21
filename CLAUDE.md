@@ -3,13 +3,14 @@
 ## Layout (npm workspaces)
 
 - `apps/web`: the Next.js app. `@/…` imports resolve here.
-- `apps/api`: the NestJS API. It is replacing the server side of `apps/web` and Supabase step by step; today it only serves `/api/health` and `/api/me`.
+- `apps/api`: the NestJS API. It is replacing the server side of `apps/web` and Supabase step by step; today it serves `/api/health`, `/api/me` and `/api/realtime` (the live inbox).
 - `packages/core`: services, AI agent and shared `lib`, imported as `@clinica/core/…`. Framework-free: no `next/*`, no React, no Nest. Use relative imports inside it, and `import "#server-only"` for modules that must not reach the browser.
 - `packages/db`: Prisma schema and migrations.
 
 Rules:
 
 - Every API route needs an access decorator (`apps/api/src/auth/access.decorators.ts`). A route without one is refused.
+- Live updates: the visibility rule for each event is `realtimeEventFor` in `packages/core/src/server/services/realtime.ts`. In the browser use the hooks in `apps/web/hooks/use-realtime-messages.ts`, and pair them with `useRealtimeResync` to refetch after a gap.
 - Run `npm test` after touching access rules, booking or the API (`npm run test:db:up` once first).
 
 ## Stack (verify in each workspace's package.json before assuming)

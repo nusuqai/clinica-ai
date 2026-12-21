@@ -1,200 +1,78 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { SenderType } from "@prisma/client";
-import { createClient } from "@/lib/supabase/client";
+import type {
+  RealtimeEscalationRow,
+  RealtimeEvent,
+  RealtimeInternalNoteRow,
+  RealtimeMessageNoteRow,
+  RealtimeMessageRow,
+  RealtimeStaffAlertRow,
+} from "@clinica/core/lib/realtime-events";
+import { subscribeRealtime } from "@/lib/realtime";
 
-/**
- * Parses a timestamp from a realtime row. Prisma `DateTime` columns are
- * `timestamp(3)` WITHOUT time zone, holding UTC — so realtime sends them with
- * no offset ("2026-11-08T08:00:00.123"), which `new Date()` would read as the
- * browser's LOCAL time (2h off in Cairo) and sort the row into the past.
- */
-export function parseDbTimestamp(value: string): Date {
-  const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value);
-  return new Date(hasZone ? value : `${value.replace(" ", "T")}Z`);
+export type {
+  RealtimeEscalationRow,
+  RealtimeInternalNoteRow,
+  RealtimeMessageNoteRow,
+  RealtimeMessageRow,
+  RealtimeStaffAlertRow,
+} from "@clinica/core/lib/realtime-events";
+
+// Live inbox updates from the API. It has already checked that this user may see
+// each event; the filters below only pick what each screen is showing.
+
+/** Runs `onEvent` for every live event while `enabled`. */
+function useRealtimeEvents(onEvent: (event: RealtimeEvent) => void, enabled = true) {
+  const ref = useRef(onEvent);
+  ref.current = onEvent;
+  useEffect(() => {
+    if (!enabled) return;
+    return subscribeRealtime({ onEvent: (event) => ref.current(event) });
+  }, [enabled]);
 }
 
-/** Raw shape of a `messages` row as delivered by Supabase Realtime. */
-export interface RealtimeMessageRow {
-  id: string;
-  conversationId: string;
-  sessionId: string | null;
-  senderType: SenderType;
-  senderId: string | null;
-  aiAgentId: string | null;
-  /** The message this one quotes, if any. */
-  replyToId: string | null;
-  content: string;
-  metadata: unknown;
-  isRead: boolean;
-  createdAt: string;
-  clinicId: string;
-  /** The clinic WhatsApp number it came in on / went out from. */
-  whatsappConfigId?: string | null;
+/**
+ * Runs `onResync` when live updates may have been missed (the connection dropped
+ * and came back). Nothing is replayed: re-read what the screen shows.
+ */
+export function useRealtimeResync(onResync: () => void, enabled = true) {
+  const ref = useRef(onResync);
+  ref.current = onResync;
+  useEffect(() => {
+    if (!enabled) return;
+    return subscribeRealtime({ onResync: () => ref.current() });
+  }, [enabled]);
 }
 
 export function useRealtimeMessages(
   conversationId: string | null,
   onNewMessage: (row: RealtimeMessageRow) => void
 ) {
-  const callbackRef = useRef(onNewMessage);
-  callbackRef.current = onNewMessage;
-
-  useEffect(() => {
-    if (!conversationId) return;
-    const supabase = createClient();
-    const channel = supabase
-      .channel(`messages:${conversationId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "messages",
-          filter: `conversationId=eq.${conversationId}`,
-        },
-        (payload) => {
-          const row = payload.new as unknown as RealtimeMessageRow;
-          if (row.conversationId !== conversationId) return;
-          callbackRef.current(row);
-        }
-      )
-      .subscribe();
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [conversationId]);
-}
-
-/** Raw shape of an `escalations` row as delivered by Supabase Realtime. */
-export interface RealtimeEscalationRow {
-  id: string;
-  conversationId: string;
-  sessionId: string;
-  reason: string | null;
-  createdAt: string;
-  resolvedAt: string | null;
-}
-
-/** Raw shape of a `staff_alerts` row (a colleague escalation / assignment
- *  addressed to one team member) as delivered by Supabase Realtime. */
-export interface RealtimeStaffAlertRow {
-  id: string;
-  conversationId: string;
-  messageId: string | null;
-  recipientId: string;
-  actorId: string | null;
-  kind: "ESCALATION" | "ASSIGNMENT";
-  note: string | null;
-  createdAt: string;
-  resolvedAt: string | null;
+  useRealtimeEvents((event) => {
+    if (event.table !== "messages" || event.op !== "insert") return;
+    if (event.row.conversationId === conversationId) onNewMessage(event.row);
+  }, !!conversationId);
 }
 
 export function useRealtimeEscalations(
   onInsert: (row: RealtimeEscalationRow) => void,
   onResolve: (row: RealtimeEscalationRow) => void,
   clinicId: string,
-  /** Staff alerts ride the SAME channel, filtered to the signed-in member. */
+  /** Colleague alerts addressed to the signed-in member. */
   staffAlerts?: {
     userId: string;
     onAlert: (row: RealtimeStaffAlertRow, event: "insert" | "update") => void;
   }
 ) {
-  const insertRef = useRef(onInsert);
-  insertRef.current = onInsert;
-  const resolveRef = useRef(onResolve);
-  resolveRef.current = onResolve;
-  const alertRef = useRef(staffAlerts?.onAlert);
-  alertRef.current = staffAlerts?.onAlert;
-  const alertUserId = staffAlerts?.userId;
-
-  useEffect(() => {
-    const supabase = createClient();
-    let channel = supabase
-      .channel("escalations:all")
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "escalations",
-          filter: `clinicId=eq.${clinicId}`,
-        },
-        (payload) => {
-          insertRef.current(payload.new as unknown as RealtimeEscalationRow);
-        }
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "escalations",
-          filter: `clinicId=eq.${clinicId}`,
-        },
-        (payload) => {
-          const row = payload.new as unknown as RealtimeEscalationRow;
-          if (row.resolvedAt) resolveRef.current(row);
-        }
-      );
-    if (alertUserId) {
-      channel = channel
-        .on(
-          "postgres_changes",
-          {
-            event: "INSERT",
-            schema: "public",
-            table: "staff_alerts",
-            filter: `recipientId=eq.${alertUserId}`,
-          },
-          (payload) => {
-            const row = payload.new as unknown as RealtimeStaffAlertRow;
-            // Belt and braces: never surface someone else's alert.
-            if (row.recipientId === alertUserId) alertRef.current?.(row, "insert");
-          }
-        )
-        .on(
-          "postgres_changes",
-          {
-            event: "UPDATE",
-            schema: "public",
-            table: "staff_alerts",
-            filter: `recipientId=eq.${alertUserId}`,
-          },
-          (payload) => {
-            const row = payload.new as unknown as RealtimeStaffAlertRow;
-            if (row.recipientId === alertUserId) alertRef.current?.(row, "update");
-          }
-        );
+  useRealtimeEvents((event) => {
+    if (event.table === "escalations") {
+      if (event.op === "insert") onInsert(event.row);
+      else if (event.row.resolvedAt) onResolve(event.row);
+    } else if (event.table === "staff_alerts" && event.row.recipientId === staffAlerts?.userId) {
+      staffAlerts.onAlert(event.row, event.op);
     }
-    channel.subscribe();
-    return () => {
-      supabase.removeChannel(channel);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [alertUserId]);
-}
-
-/** Raw shape of an `internal_notes` row (staff-only message) from Realtime. */
-export interface RealtimeInternalNoteRow {
-  id: string;
-  conversationId: string;
-  clinicId: string;
-  authorId: string | null;
-  content: string;
-  createdAt: string;
-}
-
-/** Raw shape of a `message_notes` row as delivered by Supabase Realtime. */
-export interface RealtimeMessageNoteRow {
-  id: string;
-  conversationId: string;
-  messageId: string;
-  authorId: string;
-  content: string;
-  visibility: "PRIVATE" | "CLINIC";
-  createdAt: string;
+  }, !!clinicId);
 }
 
 /** Live staff-only notes for the open conversation: thread notes
@@ -208,67 +86,16 @@ export function useRealtimeInternalNotes(
     onDelete: (id: string) => void;
   }
 ) {
-  const insertRef = useRef(onInsert);
-  insertRef.current = onInsert;
-  const deleteRef = useRef(onDelete);
-  deleteRef.current = onDelete;
-  const messageNotesRef = useRef(messageNotes);
-  messageNotesRef.current = messageNotes;
-
-  useEffect(() => {
-    if (!conversationId) return;
-    const supabase = createClient();
-    const channel = supabase
-      .channel(`internal-notes:${conversationId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "message_notes",
-          filter: `conversationId=eq.${conversationId}`,
-        },
-        (payload) => {
-          const row = payload.new as unknown as RealtimeMessageNoteRow;
-          if (row.conversationId === conversationId) messageNotesRef.current?.onInsert(row);
-        }
-      )
-      .on(
-        "postgres_changes",
-        // DELETE payloads carry only the primary key, so no filter is possible —
-        // removing an unknown id is a no-op.
-        { event: "DELETE", schema: "public", table: "message_notes" },
-        (payload) => {
-          const id = (payload.old as { id?: string } | null)?.id;
-          if (id) messageNotesRef.current?.onDelete(id);
-        }
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "internal_notes",
-          filter: `conversationId=eq.${conversationId}`,
-        },
-        (payload) => {
-          const row = payload.new as unknown as RealtimeInternalNoteRow;
-          if (row.conversationId === conversationId) insertRef.current(row);
-        }
-      )
-      .on(
-        "postgres_changes",
-        { event: "DELETE", schema: "public", table: "internal_notes" },
-        (payload) => {
-          const id = (payload.old as { id?: string } | null)?.id;
-          if (id) deleteRef.current?.(id);
-        }
-      )
-      .subscribe();
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [conversationId]);
+  useRealtimeEvents((event) => {
+    if (event.table === "internal_notes") {
+      // A delete carries only the id; removing an unknown one is a no-op.
+      if (event.op === "delete") onDelete?.(event.id);
+      else if (event.row.conversationId === conversationId) onInsert(event.row);
+    } else if (event.table === "message_notes") {
+      if (event.op === "delete") messageNotes?.onDelete(event.id);
+      else if (event.row.conversationId === conversationId) messageNotes?.onInsert(event.row);
+    }
+  }, !!conversationId);
 }
 
 export function useRealtimeConversations(
@@ -279,47 +106,10 @@ export function useRealtimeConversations(
    *  admin sees the audio player without a reload. */
   onUpdateMessage?: (row: RealtimeMessageRow) => void
 ) {
-  const messageRef = useRef(onNewMessage);
-  messageRef.current = onNewMessage;
-  const updateRef = useRef(onUpdateMessage);
-  updateRef.current = onUpdateMessage;
-
-  useEffect(() => {
-    const supabase = createClient();
-    const channel = supabase
-      .channel("admin-inbox-messages")
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "messages",
-          filter: `clinicId=eq.${clinicId}`,
-
-          // no conversation_id filter — this admin needs every conversation's
-          // inserts to keep the sidebar accurate; the callback decides what
-          // to do with each row based on the currently open thread
-        },
-        (payload) => {
-          messageRef.current(payload.new as unknown as RealtimeMessageRow);
-        }
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "messages",
-          filter: `clinicId=eq.${clinicId}`,
-        },
-        (payload) => {
-          updateRef.current?.(payload.new as unknown as RealtimeMessageRow);
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, []); // subscribe once, never tear down/rebuild on activeId change
+  // Every conversation, not just the open one: the sidebar needs them all.
+  useRealtimeEvents((event) => {
+    if (event.table !== "messages" || event.row.clinicId !== clinicId) return;
+    if (event.op === "insert") onNewMessage(event.row);
+    else onUpdateMessage?.(event.row);
+  });
 }

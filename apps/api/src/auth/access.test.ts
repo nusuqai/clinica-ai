@@ -1,24 +1,13 @@
 import "reflect-metadata";
 import assert from "node:assert/strict";
-import { request as httpRequest } from "node:http";
-import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
-import { Body, Controller, Get, Post, type INestApplication } from "@nestjs/common";
-import { Test } from "@nestjs/testing";
-import type { Request } from "express";
+import { Body, Controller, Get, Post } from "@nestjs/common";
 import { z } from "zod";
 import { ROOT_DOMAIN } from "@clinica/core/lib/clinic-url";
-import {
-  assertTestDatabase,
-  makeClinic,
-  makeMember,
-  makeProfile,
-  type TestClinic,
-} from "@clinica/core/testing/db";
-import { AppModule } from "../app.module";
+import { makeClinic, makeMember, makeProfile, type TestClinic } from "@clinica/core/testing/db";
 import { ZodPipe } from "../common/zod.pipe";
+import { startTestApi, type TestApi } from "../testing/api";
 import { PlatformAdmin, Public, RequirePermission, SignedIn } from "./access.decorators";
-import { SessionService } from "./session.service";
 
 @Controller("probe")
 class ProbeController {
@@ -44,69 +33,16 @@ class ProbeController {
   }
 }
 
-/** Signs in whoever `x-test-user` names; everything after that is the real thing. */
-class FakeSessions extends SessionService {
-  async verify(req: Request) {
-    const id = req.headers["x-test-user"];
-    return typeof id === "string" ? { id, email: "" } : null;
-  }
-}
-
-let app: INestApplication;
-let port: number;
+let api: TestApi;
 let a: TestClinic;
 let b: TestClinic;
+const call: TestApi["call"] = (path, options) => api.call(path, options);
 
 before(async () => {
-  assertTestDatabase();
-  const module = await Test.createTestingModule({
-    imports: [AppModule],
-    controllers: [ProbeController],
-  })
-    .overrideProvider(SessionService)
-    .useValue(new FakeSessions())
-    .compile();
-  app = module.createNestApplication({ logger: false });
-  app.setGlobalPrefix("api");
-  await app.listen(0, "127.0.0.1");
-  port = (app.getHttpServer().address() as AddressInfo).port;
+  api = await startTestApi({ controllers: [ProbeController] });
   [a, b] = await Promise.all([makeClinic(), makeClinic()]);
 });
-after(() => app.close());
-
-interface Call {
-  user?: string;
-  clinic?: TestClinic;
-  method?: string;
-  headers?: Record<string, string>;
-  body?: string;
-}
-// node:http rather than fetch, which refuses to set Host.
-function call(path: string, { user, clinic, method = "GET", headers, body }: Call = {}) {
-  return new Promise<{ status: number; body: Record<string, unknown> }>((resolve, reject) => {
-    const req = httpRequest(
-      {
-        host: "127.0.0.1",
-        port,
-        path: `/api/${path}`,
-        method,
-        headers: {
-          host: clinic ? `${clinic.slug}.${ROOT_DOMAIN}` : ROOT_DOMAIN,
-          ...(user && { "x-test-user": user }),
-          ...(body && { "content-type": "application/json" }),
-          ...headers,
-        },
-      },
-      (res) => {
-        let text = "";
-        res.on("data", (c) => (text += c));
-        res.on("end", () => resolve({ status: res.statusCode!, body: JSON.parse(text) }));
-      }
-    );
-    req.on("error", reject);
-    req.end(body);
-  });
-}
+after(() => api.close());
 
 test("health is public and reaches the database", async () => {
   assert.equal((await call("health")).status, 200);

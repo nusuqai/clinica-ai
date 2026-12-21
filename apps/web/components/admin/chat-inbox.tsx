@@ -51,7 +51,7 @@ import {
 import {
   useRealtimeConversations,
   useRealtimeInternalNotes,
-  parseDbTimestamp,
+  useRealtimeResync,
   RealtimeMessageRow,
 } from "@/hooks/use-realtime-messages";
 import { useEscalationAlerts } from "@/components/general/escalation-provider";
@@ -73,6 +73,7 @@ import {
   fetchConversations,
   fetchConversationDetail,
   fetchMessages,
+  fetchInternalNotes,
 } from "@/server/actions/conversations";
 import type { AgentMessageMetadata } from "@clinica/core/agent/types";
 import { Card } from "@/components/ui/card";
@@ -692,7 +693,7 @@ export default function ChatInbox({
                   : null,
               agentName: row.aiAgentId ? (agentNames[row.aiAgentId] ?? null) : null,
               sessionId: row.sessionId,
-              createdAt: parseDbTimestamp(row.createdAt),
+              createdAt: new Date(row.createdAt),
               isRead: row.isRead,
               whatsappConfigId: row.whatsappConfigId ?? null,
               ...(voice
@@ -753,7 +754,7 @@ export default function ChatInbox({
         const updated: ConversationSummary = {
           ...prev[idx],
           lastMessage: row.content,
-          lastMessageAt: parseDbTimestamp(row.createdAt),
+          lastMessageAt: new Date(row.createdAt),
           unreadCount,
           needsMe:
             prev[idx].needsMe || (prev[idx].assignedTo?.id === currentUserId && unreadCount > 0),
@@ -832,7 +833,7 @@ export default function ChatInbox({
                     ? currentUserName
                     : (staffNames[row.authorId] ?? null)
                   : null,
-                createdAt: parseDbTimestamp(row.createdAt),
+                createdAt: new Date(row.createdAt),
               },
             ]
       );
@@ -852,7 +853,7 @@ export default function ChatInbox({
             row.authorId === currentUserId
               ? currentUserName
               : (staffNames[row.authorId] ?? "فريق العيادة"),
-          createdAt: parseDbTimestamp(row.createdAt),
+          createdAt: new Date(row.createdAt),
         };
         setMessages((prev) =>
           prev.map((m) =>
@@ -873,9 +874,20 @@ export default function ChatInbox({
     }
   );
 
-  // EscalationProvider owns the single realtime subscription for escalations and
-  // colleague alerts (a second subscribed channel with the same name crashes the
-  // realtime client) — react to its event counter instead of subscribing again.
+  // Live updates were interrupted: re-read everything they would have patched.
+  useRealtimeResync(() => {
+    refreshConversations();
+    void reloadThread({ messages: true });
+    if (!activeId) return;
+    fetchInternalNotes(activeId)
+      .then((notes) => {
+        if (notes && activeIdRef.current === activeId) setInternalNotes(notes);
+      })
+      .catch((err) => console.error("Failed to refresh notes:", err));
+  });
+
+  // EscalationProvider handles escalations and colleague alerts for the whole
+  // dashboard; react to its event counter instead of listening a second time.
   const isFirstEventTick = useRef(true);
   useEffect(() => {
     if (isFirstEventTick.current) {

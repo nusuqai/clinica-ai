@@ -1,11 +1,12 @@
 "use server";
-import { getPermittedContext, requirePermission } from "@/lib/auth";
+import { getPermittedContext } from "@/lib/auth";
 import { inboxNumberScope } from "@clinica/core/lib/inbox-scope";
 import {
   countNeedsMe,
   getConversations,
   getConversationDetail,
   getMessages,
+  getUnresolvedEscalationConversationIds,
 } from "@clinica/core/server/services/messages";
 import type {
   ConversationFilters,
@@ -64,17 +65,29 @@ export async function fetchMessages(conversationId: string): Promise<MessageItem
   return getMessages(conversationId, ctx.user.id, scope);
 }
 
-/** A conversation's staff-only internal notes (clinic-scoped). */
-export async function fetchInternalNotes(conversationId: string): Promise<InternalNoteItem[]> {
-  const ctx = await requirePermission("messages");
+/** A conversation's staff-only internal notes (clinic-scoped). Null keeps what's
+ *  on screen, as in fetchMessages. */
+export async function fetchInternalNotes(
+  conversationId: string
+): Promise<InternalNoteItem[] | null> {
+  const ctx = await getPermittedContext("messages");
+  if (!ctx) return null;
   const detail = await getConversationDetail(
     conversationId,
     ctx.clinic.id,
     ctx.user.id,
     await inboxNumberScope(ctx)
   );
-  if (!detail) return [];
+  if (!detail) return null;
   return listInternalNotes(conversationId);
+}
+
+/** Conversations with an open escalation, to re-seed the dashboard's alert state
+ *  after live updates were interrupted. Null when access can't be confirmed. */
+export async function fetchOpenEscalationConversationIds(): Promise<string[] | null> {
+  const ctx = await getPermittedContext("messages");
+  if (!ctx) return null;
+  return getUnresolvedEscalationConversationIds(ctx.clinic.id, await inboxNumberScope(ctx));
 }
 
 /** The red counter on the "needs my response" filter. */

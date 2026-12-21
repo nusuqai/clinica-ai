@@ -5,18 +5,22 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   useRealtimeEscalations,
+  useRealtimeResync,
   RealtimeEscalationRow,
   RealtimeStaffAlertRow,
 } from "@/hooks/use-realtime-messages";
 import { playEscalationSound } from "@/lib/notification-sound";
 import { escalationReasonLabel } from "@clinica/core/lib/escalation-reasons";
-import { fetchNeedsMeCount } from "@/server/actions/conversations";
+import {
+  fetchNeedsMeCount,
+  fetchOpenEscalationConversationIds,
+} from "@/server/actions/conversations";
 import { fetchMyOpenReminders } from "@/server/actions/inbox";
 
 interface EscalationAlertsValue {
   hasUnresolved: boolean;
-  /** Increments on every insert/resolve event — subscribe to it to react
-   * to escalation changes without opening a second realtime channel. */
+  /** Increments on every insert/resolve event — react to it
+   * instead of listening for escalations a second time. */
   eventTick: number;
   /** Conversations waiting on the signed-in member ("needs my response"). */
   needsMeCount: number;
@@ -67,13 +71,17 @@ export default function EscalationProvider({
   const [eventTick, setEventTick] = useState(0);
   const [needsMeCount, setNeedsMeCount] = useState(initialNeedsMeCount);
 
-  useEffect(() => {
+  const seed = (conversationIds: string[]) => {
     const counts = countsRef.current;
     counts.clear();
-    for (const id of initialConversationIds) {
+    for (const id of conversationIds) {
       counts.set(id, (counts.get(id) ?? 0) + 1);
     }
     setHasUnresolved(counts.size > 0);
+  };
+
+  useEffect(() => {
+    seed(initialConversationIds);
     // Only re-seed when the server-provided snapshot actually changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialConversationIds.join(",")]);
@@ -128,6 +136,19 @@ export default function EscalationProvider({
     clinicId,
     { userId, onAlert: handleStaffAlert }
   );
+
+  // Live updates were interrupted: re-read the state they keep. Alerts raised
+  // meanwhile show up in the badge and the inbox, without a late toast + sound.
+  useRealtimeResync(() => {
+    refreshNeedsMe();
+    fetchOpenEscalationConversationIds()
+      .then((ids) => {
+        if (!ids) return;
+        seed(ids);
+        setEventTick((t) => t + 1);
+      })
+      .catch((err) => console.error("[inbox] escalations refresh failed:", err));
+  });
 
   // ── Reminder timers ────────────────────────────────────────────────────────
   // Each of the member's open reminders gets a timer; when it fires (only while

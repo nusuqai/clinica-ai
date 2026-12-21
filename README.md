@@ -102,12 +102,25 @@ npm run test:db:up     # once: throwaway Postgres on port 55432, in memory
 npm test               # tenant isolation, permissions, booking, API access guard
 ```
 
+Run `npm run api` alongside `npm run dev`: the live inbox (`/api/realtime`) comes from the API,
+and Next forwards it there (`API_URL`). Without it the site works, but new messages only show
+after a reload.
+
 `npm test` always uses the throwaway database, never the one in your `.env` files.
 
 ## Deploying on Vercel
 
 The app lives in `apps/web`, so the Vercel project's **Root Directory** must be `apps/web`,
 with "Include files outside the root directory" on. Change it when this layout is deployed.
+
+## Live updates
+
+Triggers on `messages`, `escalations`, `staff_alerts`, `internal_notes` and `message_notes` send the
+changed ids with Postgres `NOTIFY`. The API holds one connection that listens (`DIRECT_URL`, which must
+not be a transaction pooler), loads each row, decides who may see it, and streams it over Server-Sent
+Events. Nothing is replayed: after any gap the screens refetch.
+
+To release it: run the migration, deploy the API, then deploy the web app built with `API_URL`.
 
 ## AI Agent
 

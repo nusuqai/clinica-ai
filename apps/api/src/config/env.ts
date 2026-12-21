@@ -7,6 +7,8 @@ const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   DATABASE_URL: z.string().min(1),
+  /** Session connection (not the transaction pooler): realtime LISTENs on it. */
+  DIRECT_URL: z.url(),
   /** clinic-url.ts resolves the tenant from it; same value as the web app. */
   NEXT_PUBLIC_ROOT_DOMAIN: z.string().min(1),
   // Until our own auth replaces Supabase's (phase 4).

@@ -11,7 +11,7 @@ import {
   getStaffChatMessages,
   type WebChatMessage,
 } from "@/server/actions/chat";
-import { useRealtimeMessages } from "@/hooks/use-realtime-messages";
+import { useRealtimeMessages, useRealtimeResync } from "@/hooks/use-realtime-messages";
 import { SenderType } from "@prisma/client";
 import type { ChatMessage, ClientToolCall } from "./types";
 
@@ -245,12 +245,14 @@ export default function ChatBubble({
     });
   }, [guest, conversationId, loadMemberChat]);
 
-  // Signed-in users: Realtime (row-level security lets them see their own
-  // conversation) is used purely as a "something changed" signal to refetch.
+  // Signed-in users: live events (the API sends them only their own
+  // conversation) are used purely as a "something changed" signal to refetch.
   // The team assistant's thread gets no human replies — nothing to listen for.
-  useRealtimeMessages(guest || staff ? null : conversationId, pullStaffReplies);
+  const live = !guest && !staff;
+  useRealtimeMessages(live ? conversationId : null, pullStaffReplies);
+  useRealtimeResync(pullStaffReplies, live && !!conversationId);
 
-  // Guests have no account, so Realtime can't authorize them — poll instead,
+  // Guests have no account, so the API can't authorize a live stream — poll instead,
   // only while the chat is open.
   useEffect(() => {
     if (!guest || !open || !conversationId) return;

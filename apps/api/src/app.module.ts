@@ -6,9 +6,10 @@ import { requestLog } from "./common/request-log.middleware";
 import { HealthController } from "./health/health.controller";
 import { MeController } from "./me/me.controller";
 import { PrismaModule } from "./prisma/prisma.module";
+import { RealtimeModule } from "./realtime/realtime.module";
 
 @Module({
-  imports: [PrismaModule, AuthModule],
+  imports: [PrismaModule, AuthModule, RealtimeModule],
   controllers: [HealthController, MeController],
   providers: [{ provide: APP_FILTER, useClass: ErrorsFilter }],
 })
