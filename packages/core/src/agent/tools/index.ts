@@ -1,0 +1,64 @@
+import "#server-only";
+import { Channel } from "@prisma/client";
+import type { DynamicStructuredTool } from "@langchain/core/tools";
+import type { AgentContext } from "../types";
+import { commonTools } from "./common";
+import { knowledgeTools } from "./knowledge";
+import { serviceTools } from "./services";
+import { patientTools } from "./patient";
+import { patientOperationTools } from "./operations";
+import { escalationTool } from "./escalation";
+import { registerInClinicTool } from "./registration";
+import { claimWebLoginTool } from "./claim";
+import { isSoloClinic } from "../../server/services/clinic-kind";
+import { getStaffTools } from "./staff";
+
+// A solo-doctor clinic has one doctor, so there is nothing to list or search
+// by specialty — withheld so the model never starts a "which doctor / which
+// specialty?" flow (list_doctors offers specialties as filter choices). The
+// doctor's id and profile are in the system prompt instead (agent/prompts.ts).
+const SOLO_HIDDEN_TOOLS = new Set([
+  "list_doctors",
+  "list_specialties",
+]);
+
+/**
+ * Returns EXACTLY the tools the actor's role may use. Out-of-role tools are
+ * never constructed, so the model cannot see or call them.
+ */
+export async function getToolsForRole(ctx: AgentContext): Promise<DynamicStructuredTool[]> {
+  // A clinic member talking to the team assistant (#89): their own tool set.
+  if (ctx.staff) return getStaffTools(ctx);
+  const solo = await isSoloClinic(ctx.clinicId).catch(() => false);
+  const common = commonTools(ctx.clinicId).filter((t) => !solo || !SOLO_HIDDEN_TOOLS.has(t.name));
+  const base = [
+    ...common,
+    ...serviceTools(ctx.clinicId),
+    ...knowledgeTools(ctx.clinicId),
+    escalationTool(ctx),
+  ];
+
+  // Claiming website access (attach email + set-password link) only makes sense
+  // on WhatsApp — a web user is already logged in.
+  const claim = ctx.channel === Channel.WHATSAPP ? [claimWebLoginTool(ctx)] : [];
+
+  // Unknown WhatsApp contact / anonymous web guest → info + human handoff.
+  //
+  // `register_in_clinic` provisions an account from the contact's phone, so it
+  // only works on WhatsApp (where the phone is known). A web guest has no phone
+  // and is instead told — by GUEST_WEB_GUIDE — to create an account / sign in
+  // from the website, so the tool is withheld there to keep the model from
+  // attempting a registration it cannot complete.
+  if (ctx.role === null) {
+    const register = ctx.channel === Channel.WHATSAPP ? [registerInClinicTool(ctx)] : [];
+    return [...base, ...register, ...claim];
+  }
+
+  // Only patients act through the agent. Clinic team members (ADMIN / STAFF)
+  // and doctors work from their dashboards and have no assistant of their own —
+  // if one of them writes in (e.g. from their own phone on WhatsApp) they get
+  // the same info-only tools as an unknown contact, and nothing that acts.
+  if (ctx.role === "PATIENT")
+    return [...base, ...patientTools(ctx), ...patientOperationTools(ctx), ...claim];
+  return base;
+}

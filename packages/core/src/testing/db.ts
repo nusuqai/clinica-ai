@@ -1,0 +1,103 @@
+import { prisma } from "../lib/prisma";
+
+// Test fixtures. Tests run against the throwaway Postgres from
+// docker/test/docker-compose.yml (`npm run test:db:up`), never a real database.
+
+/** Refuses to run unless DATABASE_URL is a local database named `*_test`. */
+export function assertTestDatabase(): void {
+  const url = new URL(process.env.DATABASE_URL ?? "postgresql://unset/unset");
+  const local = ["localhost", "127.0.0.1"].includes(url.hostname);
+  if (!local || !url.pathname.endsWith("_test")) {
+    throw new Error("Tests need DATABASE_URL to be a local *_test database. Use `npm test`.");
+  }
+}
+
+let n = 0;
+/** Unique per call and per process, so test files can share one database. */
+const unique = () => `${process.pid}-${Date.now().toString(36)}-${++n}`;
+
+export async function makeClinic(data: { isActive?: boolean } = {}) {
+  const slug = `t-${unique()}`;
+  const clinic = await prisma.clinic.create({ data: { slug, name: slug, ...data } });
+  const branches = [];
+  for (const name of ["A", "B"]) {
+    branches.push(await prisma.branch.create({ data: { clinicId: clinic.id, name } }));
+  }
+  return { ...clinic, branchA: branches[0], branchB: branches[1] };
+}
+export type TestClinic = Awaited<ReturnType<typeof makeClinic>>;
+
+export function makeProfile(data: { isPlatformAdmin?: boolean } = {}) {
+  return prisma.profile.create({
+    data: { id: crypto.randomUUID(), fullName: `user ${unique()}`, ...data },
+  });
+}
+
+type MemberOptions =
+  | { role: "ADMIN" | "DOCTOR" | "PATIENT" }
+  | { role: "STAFF"; permissions: string[]; branchIds?: string[] };
+
+export async function makeMember(clinicId: string, options: MemberOptions) {
+  const profile = await makeProfile();
+  const staff = options.role === "STAFF" ? options : null;
+  await prisma.clinicMember.create({
+    data: {
+      user: { connect: { id: profile.id } },
+      clinic: { connect: { id: clinicId } },
+      role: options.role,
+      ...(staff && {
+        allBranches: !staff.branchIds,
+        clinicRole: {
+          create: { clinicId, name: `role ${unique()}`, permissions: staff.permissions },
+        },
+        branches: { create: (staff.branchIds ?? []).map((branchId) => ({ branchId })) },
+      }),
+    },
+  });
+  return profile;
+}
+
+/** A doctor with one bookable service and one free slot tomorrow. */
+export async function makeBookableSlot(clinic: TestClinic, branchId = clinic.branchA.id) {
+  const doctor = await prisma.doctor.create({
+    data: {
+      clinicId: clinic.id,
+      fullName: "Dr",
+      branches: { create: { branchId, clinicId: clinic.id } },
+    },
+  });
+  const category = await prisma.category.create({
+    data: { clinicId: clinic.id, name: `cat ${unique()}` },
+  });
+  const service = await prisma.service.create({
+    data: {
+      clinicId: clinic.id,
+      categoryId: category.id,
+      name: `svc ${unique()}`,
+      kind: "CONSULTATION",
+      pricingType: "FIXED",
+      price: 200,
+      durationMin: 30,
+      isActive: true,
+      bookable: true,
+      branches: { create: { branchId } },
+      doctors: { create: { doctorId: doctor.id } },
+    },
+  });
+  const day = new Date(Date.now() + 24 * 60 * 60_000).toISOString().slice(0, 10);
+  const slot = await prisma.slot.create({
+    data: {
+      doctorId: doctor.id,
+      clinicId: clinic.id,
+      branchId,
+      date: new Date(day),
+      startTime: new Date(`${day}T10:00:00Z`),
+      endTime: new Date(`${day}T10:30:00Z`),
+    },
+  });
+  return { doctor, service, slot };
+}
+
+export async function closeDb() {
+  await prisma.$disconnect();
+}

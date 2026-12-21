@@ -14,16 +14,17 @@ AI agent (LangChain/LangGraph) that handles WhatsApp-based patient interactions.
 ## Project structure
 
 ```text
-app/(root)/     Landing page — the marketing site, or a clinic's public page (host-dependent)
-app/(auth)/     Login / register / verify / password flows, shared by every host
-app/(clinic)/   The clinic app: /admin, /doctor, /dashboard
-app/platform/   Platform-admin console (root domain only)
-agent/          AI agent (LangChain/LangGraph) — see agent/README.md
-server/         Server actions and services shared by the app and the agent
-prisma/         Prisma schema and migrations
-supabase/       Supabase config and SQL migrations
-docs/           Design and refactor documentation
-legacy/         Previous implementation, kept for reference
+apps/web/         Next.js app
+  app/(root)/       Landing page — the marketing site, or a clinic's public page (host-dependent)
+  app/(auth)/       Login / register / verify / password flows, shared by every host
+  app/(clinic)/     The clinic app: /admin, /doctor
+  app/platform/     Platform-admin console (root domain only)
+  server/actions/   Server actions
+apps/api/         NestJS API (being introduced; will replace the server side of apps/web)
+packages/core/    Code shared by both: services, AI agent, lib
+packages/db/      Prisma schema and migrations
+docker/           Evolution API, and the throwaway test database
+docs/             Design and refactor documentation
 ```
 
 ## Multi-tenancy
@@ -32,11 +33,11 @@ Every clinic is served from its own subdomain of `NEXT_PUBLIC_ROOT_DOMAIN` —
 `demo.clinica-ai.nusuqai.com` — and the root domain serves the marketing site
 and the platform console. There is **one** set of routes: the Host decides which
 clinic they belong to. The middleware resolves the clinic from the subdomain and
-stamps it on the request (`x-clinic-slug`); `lib/auth.ts` reads it from there, so
+stamps it on the request (`x-clinic-slug`); `apps/web/lib/auth.ts` reads it from there, so
 no page, action or link ever carries a slug and every in-clinic link is plain and
 root-relative (`/admin`, `/dashboard`). Nothing is rewritten or redirected
 between hosts. Only cross-host links are absolute — build those with
-`lib/clinic-url.ts`.
+`packages/core/src/lib/clinic-url.ts`.
 
 In dev, browsers resolve `*.localhost` to 127.0.0.1 with no hosts-file entry, so
 a clinic is reachable at `http://demo.localhost:3000` straight away.
@@ -60,7 +61,7 @@ a clinic is reachable at `http://demo.localhost:3000` straight away.
    npm run prisma:migrate
    ```
 
-   If `prisma:migrate` fails with a shadow database error, see [prisma/README.md](prisma/README.md)
+   If `prisma:migrate` fails with a shadow database error, see [packages/db/prisma/README.md](packages/db/prisma/README.md)
    for the workaround.
 
 4. Run the dev server:
@@ -93,9 +94,24 @@ production build against a specific env locally.
 | `supabase:start` / `supabase:stop` / `supabase:reset` | Manage the local Supabase stack                           |
 | `tunnel`                                              | Expose localhost via ngrok (for WhatsApp webhook testing) |
 
+## API and tests
+
+```bash
+npm run api            # NestJS on http://localhost:4000 (API_PORT), against .env.local
+npm run test:db:up     # once: throwaway Postgres on port 55432, in memory
+npm test               # tenant isolation, permissions, booking, API access guard
+```
+
+`npm test` always uses the throwaway database, never the one in your `.env` files.
+
+## Deploying on Vercel
+
+The app lives in `apps/web`, so the Vercel project's **Root Directory** must be `apps/web`,
+with "Include files outside the root directory" on. Change it when this layout is deployed.
+
 ## AI Agent
 
-The agent lives in [agent/](agent/README.md) and is reached from the Next.js app through
+The agent lives in [packages/core/src/agent/](packages/core/src/agent/README.md) and is reached from the Next.js app through
 `server/services/agentClient.ts`. Inbound WhatsApp messages are handed to it via
 `app/api/whatsapp/webhook/route.ts`, and it reuses the same Prisma-backed server actions
 as the rest of the app.

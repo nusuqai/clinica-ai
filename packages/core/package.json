@@ -1,0 +1,35 @@
+{
+  "name": "@clinica/core",
+  "private": true,
+  "version": "0.1.0",
+  "type": "commonjs",
+  "exports": {
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "imports": {
+    "#server-only": {
+      "browser": "./guards/server-only.browser.js",
+      "default": "./guards/server-only.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b",
+    "test:run": "node --test $(find dist -name '*.test.js')"
+  },
+  "dependencies": {
+    "@langchain/core": "^1.2.1",
+    "@langchain/langgraph": "^1.4.7",
+    "@langchain/openai": "^1.5.3",
+    "@prisma/client": "^6.19.3",
+    "@supabase/supabase-js": "^2.97.0",
+    "exceljs": "^4.4.0",
+    "inngest": "^4.18.1",
+    "resend": "^6.20.0",
+    "zod": "^4.4.3"
+  }
+}

@@ -1,12 +1,24 @@
 # Clinica AI: project rules for Claude Code
 
-## Stack (verify in package.json before assuming)
+## Layout (npm workspaces)
 
-- Next.js 15 (App Router, `app/`), React 19, TypeScript
-- Tailwind CSS **3.4** (`tailwind.config.ts`, tokens in `app/globals.css`), not Tailwind v4
+- `apps/web`: the Next.js app. `@/…` imports resolve here.
+- `apps/api`: the NestJS API. It is replacing the server side of `apps/web` and Supabase step by step; today it only serves `/api/health` and `/api/me`.
+- `packages/core`: services, AI agent and shared `lib`, imported as `@clinica/core/…`. Framework-free: no `next/*`, no React, no Nest. Use relative imports inside it, and `import "#server-only"` for modules that must not reach the browser.
+- `packages/db`: Prisma schema and migrations.
+
+Rules:
+
+- Every API route needs an access decorator (`apps/api/src/auth/access.decorators.ts`). A route without one is refused.
+- Run `npm test` after touching access rules, booking or the API (`npm run test:db:up` once first).
+
+## Stack (verify in each workspace's package.json before assuming)
+
+- Next.js 15 (App Router, `apps/web/app/`), React 19, TypeScript
+- Tailwind CSS **3.4** (`apps/web/tailwind.config.ts`, tokens in `apps/web/app/globals.css`), not Tailwind v4
 - shadcn/ui (`components.json`: style `new-york`, `cssVariables: true`, primitives in `@/components/ui`, icons from `lucide`)
 - Motion: `framer-motion` and `gsap` are already installed. Don't add another animation library.
-- Prisma migrations (`prisma/schema.prisma`) on Supabase Postgres
+- Prisma migrations (`packages/db/prisma/schema.prisma`) on Supabase Postgres
 - UI is **Arabic-first and RTL**. Every component must work in `dir="rtl"`: use logical utilities (`ms-*`/`me-*`/`ps-*`/`pe-*`/`start-*`/`end-*`), mirror directional icons, and check carousels and motion paths.
 
 ## Project skills (`.claude/skills/`)

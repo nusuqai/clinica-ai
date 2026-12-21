@@ -5,8 +5,8 @@ build
 dist
 coverage
 legacy
-agent
-prisma/migrations
+packages/core/src/agent
+packages/db/prisma/migrations
 package-lock.json
 *.tsbuildinfo
 next-env.d.ts

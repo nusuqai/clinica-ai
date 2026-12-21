@@ -21,7 +21,7 @@ out/
 next-env.d.ts
 
 # Prisma
-/prisma/*.db
+/packages/db/prisma/*.db
 
 # Supabase CLI — generated at runtime, machine-specific
 supabase/.branches

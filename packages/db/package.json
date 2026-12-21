@@ -1,0 +1,12 @@
+{
+  "name": "@clinica/db",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Prisma schema and migrations",
+  "dependencies": {
+    "@prisma/client": "^6.19.3"
+  },
+  "devDependencies": {
+    "prisma": "^6.19.3"
+  }
+}
