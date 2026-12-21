@@ -86,6 +86,7 @@ export async function importChatHistory(
   let written = 0;
   let complete = true;
   let conversationId: string | null = null;
+  let hasPhone = false;
 
   for (let page = 1; ; page++) {
     if (!(await shouldContinue())) {
@@ -113,6 +114,24 @@ export async function importChatHistory(
             where: { id: conv.id },
             data: { whatsappName: savedName, whatsappNameSaved: true },
           });
+        }
+        hasPhone = !!conv.whatsappPhone;
+      }
+      // A chat WhatsApp addresses by LID often has no phone on its first
+      // message, but a later one (e.g. received live, with remoteJidAlt) may
+      // carry it. Backfill it from any patient message that has both ids. The
+      // shared LID keeps the lookup on this thread, or merges in the thread that
+      // already has the phone. The clinic's own messages are skipped: their
+      // sender number is the clinic's.
+      if (!hasPhone) {
+        const withPhone = rows.find(
+          (r) => !r.record.fromMe && r.record.envelope.phone && r.record.envelope.userId
+        );
+        if (withPhone) {
+          const { phone, userId } = withPhone.record.envelope;
+          const conv = await resolveConversation(clinicId, { phone, userId, name: "" });
+          conversationId = conv.id;
+          hasPhone = !!conv.whatsappPhone;
         }
       }
       const convId = conversationId;
