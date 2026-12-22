@@ -7,7 +7,13 @@
  *   components/website/designs.generated.tsx  one lazy import per design, so a
  *                                           page only downloads what it shows
  *
+ *   lib/website/inert.json                  options each variant does not use
+ *
+ * and checks every "show only when" rule (a field's `when`).
+ *
  *   npm run website:manifest          after changing a component
+ *   npm run website:manifest -- --suggest   also lists options that look as if
+ *                                     they need a "show only when" rule
  *   npm run website:manifest:check    part of "build": fails when the files are
  *                                     out of date, or when a component or variant
  *                                     that a site may use was removed. Mark it
@@ -225,21 +231,38 @@ function draw(component, design, config, data) {
   return { read, html: html.replace(/«[^»]*»|:r[0-9a-z]+:|\bR[0-9a-zA-Z]{2,}\b/g, "") };
 }
 
-function inertOf(component, variant) {
+/** A variant as it opens, and with every empty picture and text filled in. */
+function startsOf(variant) {
   const { design } = variant;
   const base = { ...design.defaults, ...variant.config };
-  const fields = design.fields.filter((f) => !f.shape);
-  // As it opens, and with every empty picture and text filled in (an option
-  // about a picture matters only once there is one).
+  // An option about a picture matters only once there is one.
   const full = { ...base };
-  for (const f of fields) {
+  for (const f of design.fields) {
     if (f.type === "image" && !full[f.key]) full[f.key] = "/landing/hero-suite.jpg";
     if (f.type === "video" && !full[f.key]) full[f.key] = "/website-samples/lobby.mp4";
     if (f.type === "text" && !full[f.key]?.ar) full[f.key] = { ar: "نص تجربة", en: "Test" };
   }
-  // Each of those with every toggle or choice the other way.
+  return [base, full];
+}
+
+/** The toggles and choices other options can wait on, and their values. */
+const controlsOf = (fields) =>
+  fields
+    .filter((f) => !f.shape && (f.type === "boolean" || f.type === "select"))
+    .map((f) => ({
+      key: f.key,
+      values: f.type === "boolean" ? [true, false] : f.options.map((o) => o.value),
+    }));
+
+/** Whether a field's "show only when" holds for these values (as in lib/website/fields.ts). */
+const holds = (when, values) => [when].flat().every((w) => w.in.includes(values[w.key]));
+
+function inertOf(component, variant) {
+  const { design } = variant;
+  const fields = design.fields.filter((f) => !f.shape);
+  // Each start with every toggle or choice the other way.
   const probes = [];
-  for (const start of [base, full]) {
+  for (const start of startsOf(variant)) {
     probes.push(start);
     for (const f of fields) {
       if (f.type === "boolean") probes.push({ ...start, [f.key]: !start[f.key] });
@@ -288,6 +311,125 @@ for (const component of SITE_COMPONENTS)
     }
   }
 const inertJson = JSON.stringify(inertMap, null, 1) + "\n";
+
+// ─── Options shown only while another is set a certain way ─────────────────────
+//
+// A field's `when` hides it while a toggle or choice is set otherwise. A rule
+// must never hide an option that still changes the page, so each one is tried:
+// with its condition not met, changing the option must draw the same page.
+// With --suggest, the script also lists options that look as if they need one.
+
+/** Each design once, with the component it belongs to and how its variants open. */
+const byDesign = new Map();
+for (const component of SITE_COMPONENTS)
+  for (const variant of component.variants) {
+    const entry = byDesign.get(variant.design.id) ?? {
+      component,
+      design: variant.design,
+      starts: [],
+      inert: null,
+    };
+    const parts = variant.design.fields.filter((f) => f.type === "parts");
+    for (const s of startsOf(variant))
+      entry.starts.push(
+        s,
+        // And with every part shown, since a part's options matter only while it is.
+        ...(parts.length
+          ? [
+              {
+                ...s,
+                ...Object.fromEntries(parts.map((f) => [f.key, f.options.map((o) => o.value)])),
+              },
+            ]
+          : [])
+      );
+    // An option counts as unused only when no variant of the design uses it.
+    const idle = inertMap[`${component.id}/${variant.id}`] ?? [];
+    entry.inert = entry.inert ? entry.inert.filter((k) => idle.includes(k)) : idle;
+    byDesign.set(variant.design.id, entry);
+  }
+
+const pageOf = (entry, config, data) => {
+  console.error = () => {};
+  try {
+    return draw(entry.component, entry.design, config, data).html;
+  } finally {
+    console.error = quiet;
+  }
+};
+
+/** Whether changing a field, with everything else as given, changes the page. */
+function moves(entry, config, field) {
+  const value = other(field, config[field.key]);
+  if (value === undefined) return null;
+  return CLINICS.some(
+    (data) => pageOf(entry, config, data) !== pageOf(entry, { ...config, [field.key]: value }, data)
+  );
+}
+
+const wrongRules = [];
+for (const entry of byDesign.values()) {
+  const { design } = entry;
+  const ruled = design.fields.filter((f) => f.when && !f.shape);
+  if (!ruled.length) continue;
+  const controls = controlsOf(design.fields);
+  const probes = entry.starts.flatMap((s) => [
+    s,
+    ...controls.flatMap((c) => c.values.map((v) => ({ ...s, [c.key]: v }))),
+  ]);
+  for (const f of ruled) {
+    const hidden = probes.find((p) => !holds(f.when, p) && moves(entry, p, f));
+    if (hidden)
+      wrongRules.push(
+        `${design.id}: "${f.key}" is hidden while ${[f.when]
+          .flat()
+          .map((w) => `${w.key} = ${JSON.stringify(hidden[w.key])}`)
+          .join(", ")}, but it still changes the page there.`
+      );
+  }
+}
+if (wrongRules.length) {
+  console.error(`A "show only when" rule hides an option in use:\n  ${wrongRules.join("\n  ")}`);
+  process.exit(1);
+}
+
+/** A page with no words on it: the section had nothing to show. */
+const blank = (html) =>
+  !html
+    .replace(/<(style|script)\b[^>]*>[\s\S]*?<\/\1>/g, "")
+    .replace(/<[^>]+>/g, "")
+    .trim();
+
+if (process.argv.includes("--suggest")) {
+  const found = [];
+  for (const entry of byDesign.values()) {
+    if (INTERACTIVE.has(entry.component.id)) continue;
+    const { design } = entry;
+    const controls = controlsOf(design.fields);
+    for (const f of design.fields) {
+      if (f.shape || entry.inert.includes(f.key)) continue;
+      for (const c of controls) {
+        if (c.key === f.key || [f.when ?? []].flat().some((w) => w.key === c.key)) continue;
+        // The values under which the sample clinic draws something to compare.
+        const drawn = c.values.filter((v) =>
+          entry.starts.some((s) =>
+            CLINICS.some((d) => !blank(pageOf(entry, { ...s, [c.key]: v }, d)))
+          )
+        );
+        // Those under which changing the option shows.
+        const live = drawn.filter((v) =>
+          entry.starts.some((s) => {
+            const p = { ...s, [c.key]: v };
+            return !f.when || holds(f.when, p) ? moves(entry, p, f) !== false : false;
+          })
+        );
+        if (live.length && live.length < drawn.length)
+          found.push(`${design.id}: "${f.key}" when ${c.key} in ${JSON.stringify(live)}`);
+      }
+    }
+  }
+  console.log(found.length ? found.join("\n") : "No option looks as if it needs a rule.");
+}
 
 const lazy = [
   ...readFileSync(registryFile, "utf8").matchAll(/import \{ (\w+) \} from "(\.[^"]+)";/g),

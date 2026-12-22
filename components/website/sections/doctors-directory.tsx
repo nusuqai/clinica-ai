@@ -144,6 +144,7 @@ export const directoryDoctors = defineDesign<Config>({
       label: "عرض صور الأطباء",
       description: "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
       group: "style",
+      when: { key: "showPhotos", in: [true] },
     },
     { type: "boolean", key: "showPhotos", label: "صور الأطباء", group: "content" },
     { type: "boolean", key: "showFilter", label: "اختيار الفرع", group: "content" },

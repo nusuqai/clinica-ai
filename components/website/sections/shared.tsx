@@ -482,6 +482,9 @@ export const PANEL_FIELDS: FieldOf<PanelConfig>[] = [
     key: "panelImage",
     label: "صورة اللوحة",
     group: "content",
-    when: { key: "layout", in: ["deck"] },
+    when: [
+      { key: "layout", in: ["deck"] },
+      { key: "showPanel", in: [true] },
+    ],
   },
 ];

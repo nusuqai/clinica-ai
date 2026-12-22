@@ -22,8 +22,18 @@ interface BaseField {
    * picking the variant is how it changes, so it is not shown a second time.
    */
   shape?: boolean;
-  /** Show the field only while another field has one of these values. */
-  when?: { key: string; in: unknown[] };
+  /**
+   * Show the field only while another field has one of these values; with a
+   * list, only while every one holds. Checked by scripts/website-manifest.mjs:
+   * a rule may never hide an option that still changes the page.
+   */
+  when?: Condition | Condition[];
+}
+
+/** Another field of the same design, and the values it must have. */
+export interface Condition {
+  key: string;
+  in: unknown[];
 }
 
 export interface LinkItem {
@@ -119,5 +129,17 @@ export type FieldValue =
   L10n | boolean | string | number | null | Background | ImageView | object[] | string[];
 export type ConfigValues = Record<string, FieldValue>;
 
-export const isFieldVisible = (field: Field, values: ConfigValues) =>
-  !field.when || field.when.in.includes(values[field.when.key]);
+export const isFieldVisible = (field: Pick<Field, "when">, values: Record<string, unknown>) =>
+  !field.when || [field.when].flat().every((w) => w.in.includes(values[w.key]));
+
+/**
+ * Gives options shared by many designs (sizes, headings, panels) the rules
+ * they need in one design. A rule adds to one the option already has.
+ */
+export const withWhen = <F extends Pick<Field, "key" | "when">>(
+  fields: F[],
+  rules: Record<string, Condition | Condition[]>
+): F[] =>
+  fields.map((f) =>
+    f.key in rules ? { ...f, when: [...[f.when ?? []].flat(), ...[rules[f.key]].flat()] } : f
+  );

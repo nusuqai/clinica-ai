@@ -235,6 +235,7 @@ export const infoBarHeader = defineDesign<Config>({
       max: 64,
       unit: "px",
       advanced: true,
+      when: { key: "showBar", in: [true] },
     },
   ]),
 });

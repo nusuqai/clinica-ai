@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import type { DayOfWeek } from "@prisma/client";
 import { clinicOrigin } from "@/lib/clinic-url";
 import { MANIFEST, resolveSection, type ResolvedSection } from "@/lib/website/design";
+import { isFieldVisible } from "@/lib/website/fields";
 import type { SiteBranch, SitePrice } from "@/lib/website/types";
 import type { HostSite, LivePage } from "./liveSite";
 
@@ -27,8 +28,7 @@ function cut(text: string, max: number): string {
 function firstPicture(sections: ResolvedSection[]): string | null {
   for (const { design, config } of sections)
     for (const field of MANIFEST.designs[design]?.fields ?? []) {
-      const off = field.when && !field.when.in.includes(config[field.when.key] as never);
-      const value = field.type === "image" && !off && config[field.key];
+      const value = field.type === "image" && isFieldVisible(field, config) && config[field.key];
       if (typeof value === "string" && !value.endsWith(".svg")) return value;
     }
   return null;

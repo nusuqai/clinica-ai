@@ -541,7 +541,13 @@ export const authFlow = defineDesign<Config>({
       group: "content",
       multiline: true,
     },
-    { type: "image", key: "image", label: "الصورة", group: "content" },
+    {
+      type: "image",
+      key: "image",
+      label: "الصورة",
+      group: "content",
+      when: { key: "layout", in: ["split", "photo"] },
+    },
     {
       type: "items",
       key: "points",

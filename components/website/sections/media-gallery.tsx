@@ -83,7 +83,7 @@ function Gallery({ config: c }: SectionProps<Config>) {
     // A caption on the photo stays whole however small the frame is set.
     const floor = c.captions === "over" && caption ? 150 : undefined;
     const style = {
-      borderRadius: c.shape === "round" ? 999 : c.radius,
+      borderRadius: round ? 999 : c.radius,
       aspectRatio: mosaic ? undefined : RATIO[c.shape],
     };
     const photo = (
@@ -212,7 +212,11 @@ function Gallery({ config: c }: SectionProps<Config>) {
               : !round && COLUMNS[c.columns]
           )}
           style={
-            { "--w": `calc((100% - ${(+c.columns - 1) * 24}px) / ${c.columns})` } as CSSProperties
+            round
+              ? ({
+                  "--w": `calc((100% - ${(+c.columns - 1) * 24}px) / ${c.columns})`,
+                } as CSSProperties)
+              : undefined
           }
         >
           {items.map((x, i) => (
@@ -402,7 +406,7 @@ export const galleryMedia = defineDesign<Config>({
         { value: "landscape", label: "عرضي" },
         { value: "round", label: "دائري" },
       ],
-      when: { key: "layout", in: ["grid", "slider", "strip", "strips"] },
+      when: { key: "layout", in: ["grid", "slider", "deck", "strip", "strips"] },
     },
     {
       type: "select",
@@ -428,7 +432,7 @@ export const galleryMedia = defineDesign<Config>({
       key: "filter",
       label: "أزرار التصنيف",
       group: "layout",
-      when: { key: "layout", in: ["grid", "mosaic", "slider"] },
+      when: { key: "layout", in: ["grid", "mosaic", "slider", "deck"] },
     },
     { type: "boolean", key: "zoom", label: "تكبير الصورة عند الضغط", group: "layout" },
   ]),

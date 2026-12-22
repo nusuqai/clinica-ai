@@ -2792,7 +2792,13 @@
      "min": 40,
      "max": 64,
      "unit": "px",
-     "advanced": true
+     "advanced": true,
+     "when": {
+      "key": "showBar",
+      "in": [
+       true
+      ]
+     }
     }
    ],
    "anchor": null,
@@ -4112,7 +4118,15 @@
      "min": 0,
      "max": 40,
      "unit": "px",
-     "advanced": true
+     "advanced": true,
+     "when": [
+      {
+       "key": "branchLook",
+       "in": [
+        "cards"
+       ]
+      }
+     ]
     },
     {
      "type": "boolean",
@@ -5102,7 +5116,14 @@
      "min": 8,
      "max": 32,
      "unit": "px",
-     "advanced": true
+     "advanced": true,
+     "when": {
+      "key": "layout",
+      "in": [
+       "stack",
+       "menu"
+      ]
+     }
     },
     {
      "type": "number",
@@ -5112,7 +5133,14 @@
      "min": 0,
      "max": 80,
      "unit": "px",
-     "advanced": true
+     "advanced": true,
+     "when": {
+      "key": "layout",
+      "in": [
+       "stack",
+       "menu"
+      ]
+     }
     },
     {
      "type": "number",
@@ -5122,7 +5150,15 @@
      "min": 0,
      "max": 160,
      "unit": "px",
-     "advanced": true
+     "advanced": true,
+     "when": {
+      "key": "layout",
+      "in": [
+       "stack",
+       "menu",
+       "bar"
+      ]
+     }
     }
    ],
    "anchor": null,
@@ -6483,7 +6519,16 @@
      "max": 200,
      "step": 4,
      "unit": "px",
-     "advanced": true
+     "advanced": true,
+     "when": [
+      {
+       "key": "frame",
+       "in": [
+        "full",
+        "inset"
+       ]
+      }
+     ]
     },
     {
      "type": "number",
@@ -8801,6 +8846,7 @@
       "in": [
        "grid",
        "slider",
+       "deck",
        "strip",
        "strips"
       ]
@@ -8866,7 +8912,8 @@
       "in": [
        "grid",
        "mosaic",
-       "slider"
+       "slider",
+       "deck"
       ]
      }
     },
@@ -9286,12 +9333,20 @@
      "key": "panelImage",
      "label": "صورة اللوحة",
      "group": "content",
-     "when": {
-      "key": "layout",
-      "in": [
-       "deck"
-      ]
-     }
+     "when": [
+      {
+       "key": "layout",
+       "in": [
+        "deck"
+       ]
+      },
+      {
+       "key": "showPanel",
+       "in": [
+        true
+       ]
+      }
+     ]
     },
     {
      "type": "select",
@@ -9690,7 +9745,13 @@
      "description": "ملاءمة الصورة ونقطة التركيز والتكبير، لكل مقاس شاشة.",
      "group": "style",
      "sizing": false,
-     "image": "featureImage"
+     "image": "featureImage",
+     "when": {
+      "key": "featureFirst",
+      "in": [
+       true
+      ]
+     }
     },
     {
      "type": "boolean",
@@ -10554,12 +10615,20 @@
      "key": "panelImage",
      "label": "صورة اللوحة",
      "group": "content",
-     "when": {
-      "key": "layout",
-      "in": [
-       "deck"
-      ]
-     }
+     "when": [
+      {
+       "key": "layout",
+       "in": [
+        "deck"
+       ]
+      },
+      {
+       "key": "showPanel",
+       "in": [
+        true
+       ]
+      }
+     ]
     },
     {
      "type": "select",
@@ -10754,7 +10823,13 @@
      "key": "imageView",
      "label": "عرض صور الأطباء",
      "description": "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
-     "group": "style"
+     "group": "style",
+     "when": {
+      "key": "showPhotos",
+      "in": [
+       true
+      ]
+     }
     },
     {
      "type": "boolean",
@@ -11377,12 +11452,20 @@
      "key": "panelImage",
      "label": "صورة اللوحة",
      "group": "content",
-     "when": {
-      "key": "layout",
-      "in": [
-       "deck"
-      ]
-     }
+     "when": [
+      {
+       "key": "layout",
+       "in": [
+        "deck"
+       ]
+      },
+      {
+       "key": "showPanel",
+       "in": [
+        true
+       ]
+      }
+     ]
     },
     {
      "type": "boolean",
@@ -12863,12 +12946,20 @@
      "key": "panelImage",
      "label": "صورة اللوحة",
      "group": "content",
-     "when": {
-      "key": "layout",
-      "in": [
-       "deck"
-      ]
-     }
+     "when": [
+      {
+       "key": "layout",
+       "in": [
+        "deck"
+       ]
+      },
+      {
+       "key": "showPanel",
+       "in": [
+        true
+       ]
+      }
+     ]
     },
     {
      "type": "number",
@@ -14087,7 +14178,14 @@
      "type": "image",
      "key": "image",
      "label": "الصورة",
-     "group": "content"
+     "group": "content",
+     "when": {
+      "key": "layout",
+      "in": [
+       "split",
+       "photo"
+      ]
+     }
     },
     {
      "type": "items",

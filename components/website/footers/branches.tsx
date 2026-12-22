@@ -1,6 +1,7 @@
 "use client";
 
 import { MapPin } from "lucide-react";
+import { withWhen } from "@/lib/website/fields";
 import { t, type L10n } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
 import { defineDesign, type SectionProps } from "../define";
@@ -120,29 +121,33 @@ export const branchesFooter = defineDesign<Config>({
     showHours: true,
     branchLook: "lines",
   },
-  fields: footerFields<Config>([
-    LOGO_NAME_FIELD,
-    { type: "text", key: "heading", label: "العنوان", group: "content" },
-    { type: "boolean", key: "showHours", label: "مواعيد كل فرع", group: "content" },
-    {
-      type: "select",
-      key: "branchLook",
-      label: "شكل الفروع",
-      group: "layout",
-      options: [
-        { value: "lines", label: "أعمدة بخط علوي" },
-        { value: "cards", label: "بطاقات" },
-      ],
-    },
-    {
-      type: "select",
-      key: "headingLook",
-      label: "لون العنوان",
-      group: "style",
-      options: [
-        { value: "plain", label: "لون واحد" },
-        { value: "gradient", label: "متدرج" },
-      ],
-    },
-  ]),
+  fields: withWhen(
+    footerFields<Config>([
+      LOGO_NAME_FIELD,
+      { type: "text", key: "heading", label: "العنوان", group: "content" },
+      { type: "boolean", key: "showHours", label: "مواعيد كل فرع", group: "content" },
+      {
+        type: "select",
+        key: "branchLook",
+        label: "شكل الفروع",
+        group: "layout",
+        options: [
+          { value: "lines", label: "أعمدة بخط علوي" },
+          { value: "cards", label: "بطاقات" },
+        ],
+      },
+      {
+        type: "select",
+        key: "headingLook",
+        label: "لون العنوان",
+        group: "style",
+        options: [
+          { value: "plain", label: "لون واحد" },
+          { value: "gradient", label: "متدرج" },
+        ],
+      },
+    ]),
+    // Only the cards have corners.
+    { radius: { key: "branchLook", in: ["cards"] } }
+  ),
 });

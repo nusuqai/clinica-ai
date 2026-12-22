@@ -327,6 +327,11 @@ const distance = (key: "gap" | "offsetSide" | "offsetBottom", label: string, max
   max,
   unit: "px",
   advanced: true,
+  // The tab sits flush against the side, halfway down; the bar spans the bottom.
+  when: {
+    key: "layout",
+    in: key === "offsetBottom" ? ["stack", "menu", "bar"] : ["stack", "menu"],
+  },
 });
 
 export const floatingButtons = defineDesign<Config>({

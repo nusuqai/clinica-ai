@@ -129,6 +129,7 @@ export const tilesServices = defineDesign<Config>({
       group: "style",
       sizing: false,
       image: "featureImage",
+      when: { key: "featureFirst", in: [true] },
     },
     {
       type: "boolean",

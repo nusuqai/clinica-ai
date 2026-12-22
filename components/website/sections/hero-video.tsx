@@ -1,5 +1,6 @@
 "use client";
 
+import { withWhen } from "@/lib/website/fields";
 import { t } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
 import { defineDesign, type SectionProps } from "../define";
@@ -135,59 +136,63 @@ export const videoHero = defineDesign<Config>({
       config: { place: "bottom", statsStrip: true, parts: ["heading", "actions"] },
     },
   ],
-  fields: partsFields<Config>([
-    { type: "video", key: "video", label: "الفيديو", group: "content" },
-    {
-      type: "image",
-      key: "poster",
-      label: "الصورة الثابتة",
-      description: "تظهر حتى يحمّل الفيديو، ولمن أوقف الحركة على جهازه.",
-      group: "content",
-    },
-    { type: "boolean", key: "statsStrip", label: "شريط أرقام أسفل الفيديو", group: "layout" },
-    {
-      type: "select",
-      key: "frame",
-      label: "الإطار",
-      group: "layout",
-      options: [
-        { value: "full", label: "بعرض الشاشة" },
-        { value: "inset", label: "بهامش وحواف مستديرة" },
-        { value: "panel", label: "الكلام داخل بطاقة" },
-      ],
-    },
-    {
-      type: "select",
-      key: "place",
-      label: "مكان الكلام",
-      group: "layout",
-      options: [
-        { value: "start", label: "بداية السطر" },
-        { value: "center", label: "المنتصف" },
-        { value: "bottom", label: "الأسفل" },
-      ],
-    },
-    {
-      type: "number",
-      key: "height",
-      label: "ارتفاع الواجهة",
-      group: "layout",
-      min: 420,
-      max: 1000,
-      step: 20,
-      unit: "px",
-    },
-    {
-      type: "number",
-      key: "shade",
-      label: "تغطية الفيديو بلون الخلفية",
-      description: "أقل من ٦٠٪ قد يجعل الكلام صعب القراءة.",
-      group: "style",
-      min: 30,
-      max: 95,
-      step: 5,
-      unit: "%",
-      when: { key: "frame", in: ["full", "inset"] },
-    },
-  ]),
+  fields: withWhen(
+    partsFields<Config>([
+      { type: "video", key: "video", label: "الفيديو", group: "content" },
+      {
+        type: "image",
+        key: "poster",
+        label: "الصورة الثابتة",
+        description: "تظهر حتى يحمّل الفيديو، ولمن أوقف الحركة على جهازه.",
+        group: "content",
+      },
+      { type: "boolean", key: "statsStrip", label: "شريط أرقام أسفل الفيديو", group: "layout" },
+      {
+        type: "select",
+        key: "frame",
+        label: "الإطار",
+        group: "layout",
+        options: [
+          { value: "full", label: "بعرض الشاشة" },
+          { value: "inset", label: "بهامش وحواف مستديرة" },
+          { value: "panel", label: "الكلام داخل بطاقة" },
+        ],
+      },
+      {
+        type: "select",
+        key: "place",
+        label: "مكان الكلام",
+        group: "layout",
+        options: [
+          { value: "start", label: "بداية السطر" },
+          { value: "center", label: "المنتصف" },
+          { value: "bottom", label: "الأسفل" },
+        ],
+      },
+      {
+        type: "number",
+        key: "height",
+        label: "ارتفاع الواجهة",
+        group: "layout",
+        min: 420,
+        max: 1000,
+        step: 20,
+        unit: "px",
+      },
+      {
+        type: "number",
+        key: "shade",
+        label: "تغطية الفيديو بلون الخلفية",
+        description: "أقل من ٦٠٪ قد يجعل الكلام صعب القراءة.",
+        group: "style",
+        min: 30,
+        max: 95,
+        step: 5,
+        unit: "%",
+        when: { key: "frame", in: ["full", "inset"] },
+      },
+    ]),
+    // Inside a card, the card decides the space around the words.
+    { paddingY: { key: "frame", in: ["full", "inset"] } }
+  ),
 });
