@@ -319,7 +319,7 @@ export async function loadSiteData(clinicId: string): Promise<SiteData> {
               [clinic.name, b.name, b.address].filter(Boolean).join(" ")
             )}`),
       hours: hoursRows(b.hours),
-      imageUrl: b.imageUrl,
+      images: b.imageUrls,
     })),
     specialties: groups,
     doctors: doctors.map((d) => {

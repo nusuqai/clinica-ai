@@ -36,6 +36,7 @@ export const SAMPLE_SITE: SiteData = {
       },
       phone: "0100 000 0001",
       mapsUrl: "#",
+      images: ["/landing/hero-suite.jpg", "/landing/summary-bg.jpg"],
       hours: [
         {
           days: { ar: "السبت – الأربعاء", en: "Sat – Wed" },
@@ -54,6 +55,7 @@ export const SAMPLE_SITE: SiteData = {
       },
       phone: "0100 000 0002",
       mapsUrl: "#",
+      images: ["/landing/summary-bg.jpg"],
       hours: [
         {
           days: { ar: "السبت – الخميس", en: "Sat – Thu" },

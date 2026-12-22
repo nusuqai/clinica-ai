@@ -165,11 +165,14 @@ function ContentForm({
       onChange={(next) => update(next as ContentRow)}
     />
   );
+  /** One image, or the first of several. */
+  const coverOf = (value: unknown) =>
+    ((Array.isArray(value) ? value[0] : value) as string | null | undefined) ?? null;
   const leadOf = schema.picture
     ? (row: ContentRow) => (
         <Thumb
           kind="image"
-          url={row[schema.picture!] as string | null}
+          url={coverOf(row[schema.picture!])}
           className="size-9 shrink-0 rounded-md"
         />
       )

@@ -392,6 +392,8 @@ the next phase (section 10). The logic phase was delivered all together.
 | 2026-12-20 | First website built from a real clinic's records, locally. It showed problems the samples hid, now fixed: English names lost their order inside Arabic text, large package quantities overlapped the text, booking offered specialties with no doctor, the chat button covered the phone's bottom bar, tab ids differed between server and browser. New option: hide the clinic's name beside a logo that already carries it |
 | 2026-12-20 | Each branch can have its own photo (`branches.imageUrl`, set in the clinic content screen). The branch cards and the branch picker show it; a branch without one gets the section's shared picture                                                                                                                                                                                                                           |
 
+| 2026-12-22 | A branch can have several photos (`branches.imageUrls`, in order, the first is the cover; the single photo became the first). Set in the clinic content screen, الفروع: add or upload several at once, remove, make one the cover. The branches section shows them taking turns on their own (they stop under the pointer, on focus, and when motion is off), or only the cover with the new option «صور الفرع». New variant «صور كل فرع»: one wide row per branch, the photos lead |
+
 ## 10. Next phase: GitHub issue to add
 
 > **Title:** Website builder: generate a site with AI

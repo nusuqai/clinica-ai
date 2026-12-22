@@ -99,6 +99,9 @@ export interface SiteBranch {
   address: L10n;
   phone: string;
   mapsUrl: string;
+  /** In order; the first is the cover. */
+  images?: string[];
+  /** @deprecated One photo, from before branches had several. */
   imageUrl?: string | null;
   hours: { days: L10n; time: L10n }[];
 }

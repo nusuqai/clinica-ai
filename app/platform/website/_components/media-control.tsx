@@ -1,12 +1,13 @@
 "use client";
 
-import { ImageIcon, Upload, Video, X } from "lucide-react";
+import { ImageIcon, Plus, Star, Upload, Video, X } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -79,11 +80,16 @@ function Library({
   kind,
   value,
   onPick,
+  onAddMany,
 }: {
   kind: "image" | "video";
-  value: string | null;
+  /** What is chosen now: one file, or several. */
+  value: string | string[] | null;
   onPick: (url: string) => void;
+  /** Several can be chosen: every upload and link is added. */
+  onAddMany?: (urls: string[]) => void;
 }) {
+  const picked = (url: string) => (Array.isArray(value) ? value.includes(url) : url === value);
   const { media, add, addLink } = useMediaLibrary();
   const [busy, start] = useTransition();
   const input = useRef<HTMLInputElement>(null);
@@ -98,7 +104,8 @@ function Library({
     start(async () => {
       const { added, problem } = await add(list, kind);
       setProblem(problem);
-      if (added.length === 1 && !problem) onPick(added[0].url);
+      if (onAddMany) onAddMany(added.map((a) => a.url));
+      else if (added.length === 1 && !problem) onPick(added[0].url);
     });
   };
 
@@ -154,11 +161,11 @@ function Library({
               <button
                 type="button"
                 aria-label={m.label}
-                aria-pressed={m.url === value}
+                aria-pressed={picked(m.url)}
                 onClick={() => onPick(m.url)}
                 className={cn(
                   "block w-full overflow-hidden rounded-xl border text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30",
-                  m.url === value ? "border-primary ring-2 ring-primary" : "border-border"
+                  picked(m.url) ? "border-primary ring-2 ring-primary" : "border-border"
                 )}
               >
                 <Thumb kind={kind} url={m.url} className="aspect-square w-full" />
@@ -178,7 +185,10 @@ function Library({
           start(async () => {
             const problem = await addLink(url, kind);
             setProblem(problem);
-            if (!problem) onPick(url);
+            if (problem) return;
+            setAddress("");
+            if (onAddMany) onAddMany([url]);
+            else onPick(url);
           });
         }}
       >
@@ -193,6 +203,100 @@ function Library({
           استخدم الرابط
         </Button>
       </form>
+    </div>
+  );
+}
+
+/**
+ * Several images in order. The first is the cover: it stands alone where only
+ * one photo is shown. Opens the same library, where each click adds or takes
+ * away a photo and every upload is added.
+ */
+export function ImagesControl({
+  label,
+  max,
+  value,
+  onChange,
+}: {
+  label: string;
+  max: number;
+  value: string[];
+  onChange: (value: string[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const full = value.length >= max;
+  const add = (urls: string[]) =>
+    onChange([...value, ...urls.filter((u) => !value.includes(u))].slice(0, max));
+  const toggle = (url: string) => {
+    if (value.includes(url)) onChange(value.filter((u) => u !== url));
+    else if (!full) add([url]);
+  };
+  const toFront = (i: number) => onChange([value[i], ...value.slice(0, i), ...value.slice(i + 1)]);
+
+  return (
+    <div className="space-y-2">
+      {value.length > 0 && (
+        <ul aria-label={label} className="grid grid-cols-3 gap-2">
+          {value.map((url, i) => (
+            <li
+              key={url}
+              className="relative overflow-hidden rounded-lg border border-border bg-muted"
+            >
+              <Thumb kind="image" url={url} className="aspect-[4/3] w-full" />
+              {i === 0 ? (
+                <span className="absolute start-1.5 top-1.5 rounded-md bg-background/90 px-1.5 py-0.5 font-sans text-[11px] font-medium text-foreground">
+                  الغلاف
+                </span>
+              ) : (
+                <Button
+                  variant="secondary"
+                  size="icon-sm"
+                  aria-label={`اجعل الصورة ${i + 1} الغلاف`}
+                  title="اجعلها الغلاف"
+                  onClick={() => toFront(i)}
+                  className="absolute start-1.5 top-1.5 bg-background/90 hover:bg-background"
+                >
+                  <Star />
+                </Button>
+              )}
+              <Button
+                variant="secondary"
+                size="icon-sm"
+                aria-label={`إزالة الصورة ${i + 1}`}
+                onClick={() => onChange(value.filter((u) => u !== url))}
+                className="absolute end-1.5 top-1.5 bg-background/90 hover:bg-background"
+              >
+                <X />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex items-center justify-between gap-3">
+        <Button variant="outline" size="sm" disabled={full} onClick={() => setOpen(true)}>
+          <Plus />
+          {value.length ? "أضف صورًا" : "اختر صورًا أو ارفعها"}
+        </Button>
+        {value.length > 0 && (
+          <span className="font-sans text-xs tabular-nums text-muted-foreground">
+            {value.length} من {max}
+          </span>
+        )}
+      </div>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent dir="rtl" className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{label}</DialogTitle>
+            <DialogDescription>
+              اضغط صورة لتضيفها أو تزيلها. كل ما ترفعه يُضاف. حتى {max} صورة.
+            </DialogDescription>
+          </DialogHeader>
+          <Library kind="image" value={value} onPick={toggle} onAddMany={add} />
+          <DialogFooter>
+            <Button onClick={() => setOpen(false)}>تم</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

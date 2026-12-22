@@ -3,7 +3,7 @@ import { revalidateTag } from "next/cache";
 import { Prisma, type ReviewSource } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { CONTENT, type ContentKind, type ContentRow } from "@/lib/website/content";
-import type { RecordField } from "@/lib/website/records";
+import { IMAGES_MAX, type RecordField } from "@/lib/website/records";
 import { slugify } from "@/lib/website/slug";
 import { err, ok, type Result } from "./_result";
 import { addRedirect, refreshLiveWebsite } from "./website";
@@ -36,7 +36,7 @@ export async function loadContent(clinicId: string): Promise<WebsiteContent> {
     prisma.branch.findMany({
       where: { ...where, isActive: true },
       orderBy: [{ isMain: "desc" }, { createdAt: "asc" }],
-      select: { id: true, name: true, imageUrl: true },
+      select: { id: true, name: true, imageUrls: true },
     }),
     prisma.doctor.findMany({
       where: { ...where, isActive: true },
@@ -154,6 +154,15 @@ function check(field: RecordField, value: unknown, where: string): unknown {
       if (typeof value !== "string" || !/^(https?:\/\/|\/(?!\/))\S+$/i.test(value))
         throw wrong(`صورة «${field.label}» غير صالحة.`);
       return value;
+    case "images": {
+      const list = Array.isArray(value) ? value : [];
+      const max = field.max ?? IMAGES_MAX;
+      if (list.length > max) throw wrong(`«${field.label}» حتى ${max} صورة.`);
+      for (const url of list)
+        if (typeof url !== "string" || !/^(https?:\/\/|\/(?!\/))\S+$/i.test(url))
+          throw wrong(`صورة في «${field.label}» غير صالحة.`);
+      return [...new Set(list as string[])];
+    }
     case "ref":
       return typeof value === "string" && value ? value : null;
     default:

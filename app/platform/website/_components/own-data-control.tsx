@@ -14,6 +14,7 @@ import {
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   CONTACT_FIELDS,
+  IMAGES_MAX,
   RECORDS,
   copyOf,
   emptyRow,
@@ -30,7 +31,7 @@ import {
 } from "@/lib/website/types";
 import { useEditorScope } from "./editor-scope";
 import { FoldingList, Labelled, LocalText, RecordsControl } from "./list-controls";
-import { MediaControl, Thumb } from "./media-control";
+import { ImagesControl, MediaControl, Thumb } from "./media-control";
 import { useStudio } from "./studio-provider";
 
 type Row = Record<string, unknown>;
@@ -158,7 +159,7 @@ function RecordList({
 }) {
   const { locale } = useStudio();
   const schema = RECORDS[listKey];
-  const picture = schema.fields.find((f) => f.kind === "image");
+  const picture = schema.fields.find((f) => f.kind === "image" || f.kind === "images");
   return (
     <FoldingList
       value={value}
@@ -178,7 +179,9 @@ function RecordList({
           ? (row) => (
               <Thumb
                 kind="image"
-                url={row[picture.key] as string | null}
+                url={
+                  ((v) => (Array.isArray(v) ? v[0] : v) ?? null)(row[picture.key]) as string | null
+                }
                 className="size-8 shrink-0 rounded-md"
               />
             )
@@ -299,6 +302,15 @@ function FieldInput({
           kind="image"
           label={label}
           value={value as string | null}
+          onChange={onChange}
+        />
+      );
+    case "images":
+      return (
+        <ImagesControl
+          label={label}
+          max={f.max ?? IMAGES_MAX}
+          value={(value as string[] | null) ?? []}
           onChange={onChange}
         />
       );

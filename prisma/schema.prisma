@@ -395,7 +395,7 @@ model Branch {
   parkingInfo     String?
   nearestLandmark String? // أقرب معلم
   directions      String? // كيفية الوصول
-  imageUrl        String? // public website
+  imageUrls       String[] @default([]) // public website, in order: the first is the cover
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 

@@ -8,6 +8,9 @@ import { CONTACT_KEYS, type DataKey, type L10n, type SiteData, type SocialPlatfo
 export type ListKey = Exclude<DataKey, "contact">;
 
 type Base = { key: string; label: string; hint?: string };
+
+/** The most photos an `images` field takes unless it says otherwise. */
+export const IMAGES_MAX = 12;
 export type RecordField = Base &
   (
     | {
@@ -29,6 +32,8 @@ export type RecordField = Base &
     | { kind: "number"; min: number; max: number; optional?: boolean }
     | { kind: "date" }
     | { kind: "image"; required?: boolean }
+    /** Several images in order; the first is the cover. */
+    | { kind: "images"; max?: number }
     | { kind: "select"; options: { value: string; label: string }[] }
     /** One record, or several, of another list. */
     | { kind: "ref"; from: ListKey; emptyLabel?: string }
@@ -186,6 +191,7 @@ export const RECORDS: Record<ListKey, RecordSchema> = {
       address: blank(),
       phone: "",
       mapsUrl: "",
+      images: [],
       hours: [],
     }),
     fields: [
@@ -198,7 +204,7 @@ export const RECORDS: Record<ListKey, RecordSchema> = {
         label: "رابط الخريطة",
         placeholder: "https://maps.google.com/…",
       },
-      { kind: "image", key: "imageUrl", label: "الصورة" },
+      { kind: "images", key: "images", label: "الصور" },
       {
         kind: "rows",
         key: "hours",

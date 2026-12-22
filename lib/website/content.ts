@@ -98,11 +98,18 @@ export const CONTENT: Record<ContentKind, ContentSchema> = {
   branches: {
     label: "الفروع",
     noun: "فرع",
-    hint: "الاسم والعنوان والهاتف والمواعيد من لوحة العيادة. هنا صورة الفرع فقط.",
+    hint: "الاسم والعنوان والهاتف والمواعيد من لوحة العيادة. هنا صور الفرع فقط.",
     owned: false,
     title: "name",
-    picture: "imageUrl",
-    fields: [{ kind: "image", key: "imageUrl", label: "صورة الفرع" }],
+    picture: "imageUrls",
+    fields: [
+      {
+        kind: "images",
+        key: "imageUrls",
+        label: "صور الفرع",
+        hint: "الأولى هي الغلاف: تظهر وحدها حين يعرض القسم صورة واحدة.",
+      },
+    ],
   },
   doctors: {
     label: "الأطباء",

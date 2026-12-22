@@ -2075,6 +2075,14 @@
        "tone": "muted"
       }
      }
+    },
+    {
+     "id": "showcase",
+     "name": "صور كل فرع",
+     "design": "contact-branches",
+     "config": {
+      "layout": "showcase"
+     }
     }
    ]
   },
@@ -13241,7 +13249,7 @@
   "contact-branches": {
    "id": "contact-branches",
    "name": "الفروع والمواعيد",
-   "description": "عنوان كل فرع وهاتفه ومواعيده وزر للخريطة وواتساب يذكر اسم الفرع. القسم الأساسي في صفحة التواصل.",
+   "description": "عنوان كل فرع وهاتفه ومواعيده وزر للخريطة وواتساب يذكر اسم الفرع، مع صور الفرع تتبدل تلقائيًا أو صورة واحدة. القسم الأساسي في صفحة التواصل.",
    "needs": "branches",
    "uses": [
     "branches"
@@ -13265,6 +13273,7 @@
     "paddingY": 96,
     "radius": 16,
     "layout": "picker",
+    "photos": "all",
     "image": "/landing/hero-suite.jpg",
     "showHours": true
    },
@@ -13330,6 +13339,27 @@
       {
        "value": "cards",
        "label": "بطاقة لكل فرع"
+      },
+      {
+       "value": "showcase",
+       "label": "صور كل فرع"
+      }
+     ]
+    },
+    {
+     "type": "select",
+     "key": "photos",
+     "label": "صور الفرع",
+     "description": "الصور من شاشة محتوى العيادة. الصورة الواحدة هي الغلاف.",
+     "group": "content",
+     "options": [
+      {
+       "value": "all",
+       "label": "كل الصور تتبدل تلقائيًا"
+      },
+      {
+       "value": "one",
+       "label": "صورة واحدة"
       }
      ]
     },
@@ -13337,7 +13367,7 @@
      "type": "image",
      "key": "image",
      "label": "صورة الفرع الذي ليس له صورة",
-     "description": "صورة كل فرع من شاشة محتوى العيادة.",
+     "description": "تظهر مكان صور الفرع حين لا يكون له صور.",
      "group": "content"
     },
     {
