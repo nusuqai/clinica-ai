@@ -352,7 +352,6 @@ export const RECORDS: Record<ListKey, RecordSchema> = {
 export const CONTACT_FIELDS: RecordField[] = [
   { kind: "text", key: "name", label: "اسم العيادة" },
   { kind: "text", key: "tagline", label: "سطر تعريفي", multiline: true },
-  { kind: "image", key: "logoUrl", label: "الشعار" },
   { kind: "plain", key: "phone", label: "الهاتف", placeholder: "01000000000", optional: true },
   {
     kind: "plain",

@@ -23,12 +23,16 @@ import type {
   Palette,
   Scheme,
   Site,
+  SiteBrand,
   SiteSection,
   SiteTheme,
   TypeSettings,
 } from "@/lib/website/types";
 
 export type Device = "desktop" | "tablet" | "phone";
+
+/** The catalogue's sample clinic has no pictures of its own. */
+const NO_BRAND: SiteBrand = { logo: null, logoDark: null, icon: null, shareImage: null };
 
 const UNTOUCHED: Record<string, SiteSection> = Object.fromEntries(
   SITE_COMPONENTS.map((c) => [c.id, { component: c.id }])
@@ -44,6 +48,7 @@ interface Studio {
   setType: (type: TypeSettings) => void;
   setMotion: (motion: MotionLevel) => void;
   setDarkMode: (darkMode: DarkMode) => void;
+  setBrand: (brand: SiteBrand) => void;
   /** Light or dark: what the preview draws and the panels edit. */
   scheme: Scheme;
   setScheme: (scheme: Scheme) => void;
@@ -79,7 +84,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [paletteId, setPaletteId] = useState(PALETTES[0].id);
   const [type, setType] = useState(DEFAULT_TYPE);
   const [motion, setMotion] = useState<MotionLevel>("subtle");
-  const [darkMode, setDarkMode] = useState<DarkMode>({ enabled: false, logoUrl: null });
+  const [darkMode, setDarkMode] = useState<DarkMode>({ enabled: false });
+  const [brand, setBrand] = useState<SiteBrand>(NO_BRAND);
   const [scheme, setScheme] = useState<Scheme>("light");
   const [locale, setLocale] = useState<Locale>("ar");
   const [device, setDevice] = useState<Device>("desktop");
@@ -90,8 +96,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const palettes = useMemo(() => [...customPalettes, ...PALETTES], [customPalettes]);
   const palette = palettes.find((p) => p.id === paletteId) ?? PALETTES[0];
   const theme = useMemo(
-    () => ({ palette, type, motion, darkMode }),
-    [palette, type, motion, darkMode]
+    () => ({ palette, type, motion, darkMode, brand }),
+    [palette, type, motion, darkMode, brand]
   );
   const schemePalette = useMemo(
     () => (scheme === "dark" ? darkPalette(palette) : palette),
@@ -112,7 +118,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const wearTheme = useCallback(
-    ({ palette, type, motion, darkMode }: SiteTheme) => {
+    ({ palette, type, motion, darkMode, brand }: SiteTheme) => {
       const ready = PALETTES.find((p) => p.id === palette.id);
       const unchanged = ready && same(ready, palette);
       // A ready palette that changed since: the site keeps the colours it had.
@@ -121,6 +127,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       setType(type);
       setMotion(motion);
       setDarkMode(darkMode);
+      setBrand(brand);
     },
     [savePalette]
   );
@@ -152,6 +159,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         setType,
         setMotion,
         setDarkMode,
+        setBrand,
         scheme,
         setScheme,
         schemePalette,

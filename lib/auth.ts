@@ -30,9 +30,8 @@ export type ClinicSummary = {
   id: string;
   slug: string;
   name: string;
+  /** Its website's published logo (see Website.logoUrl); null shows its initials. */
   logoUrl: string | null;
-  primaryColor: string | null;
-  accentColor: string | null;
   /** CENTER or SOLO_DOCTOR — drives the landing page, agent and admin UI. */
   kind: ClinicKind;
 };
@@ -60,10 +59,8 @@ const clinicSelect = {
   id: true,
   slug: true,
   name: true,
-  logoUrl: true,
-  primaryColor: true,
-  accentColor: true,
   kind: true,
+  website: { select: { logoUrl: true } },
 } as const;
 
 // ─── Identity ───────────────────────────────────────────────────────────────
@@ -102,10 +99,13 @@ export async function requireUser(): Promise<CurrentUser> {
 export const getHostClinic = cache(async (): Promise<ClinicSummary | null> => {
   const slug = await getTenantSlug();
   if (!slug) return null;
-  return prisma.clinic.findFirst({
+  const clinic = await prisma.clinic.findFirst({
     where: { slug, isActive: true },
     select: clinicSelect,
   });
+  if (!clinic) return null;
+  const { website, ...rest } = clinic;
+  return { ...rest, logoUrl: website?.logoUrl ?? null };
 });
 
 /**

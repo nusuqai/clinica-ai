@@ -97,12 +97,13 @@ export function SiteLogo({
   showName?: boolean;
   className?: string;
 }) {
-  const { locale, scheme, darkMode } = useSite();
+  const { locale, scheme, brand } = useSite();
   const name = t(data.name, locale);
   // The letter people recognise: the clinic's own name, not "مركز" / "عيادة".
   const words = name.split(" ");
   const letter = (words.length > 1 && locale === "ar" ? words[1] : words[0])[0];
-  const darkLogo = darkMode.logoUrl;
+  const { logo } = brand;
+  const darkLogo = brand.logoDark;
   const mark = (src: string | null | undefined, only?: string) =>
     src ? (
       // eslint-disable-next-line @next/next/no-img-element
@@ -129,11 +130,11 @@ export function SiteLogo({
       {scheme === "auto" && darkLogo ? (
         // A published site with both: CSS shows the one for the visitor's mode.
         <>
-          {mark(data.logoUrl, "site-light-only")}
+          {mark(logo, "site-light-only")}
           {mark(darkLogo, "site-dark-only")}
         </>
       ) : (
-        mark(scheme === "dark" && darkLogo ? darkLogo : data.logoUrl)
+        mark(scheme === "dark" && darkLogo ? darkLogo : logo)
       )}
       {showName && (
         <span className="site-heading truncate py-1.5 text-[length:var(--step-1)] text-heading">

@@ -77,7 +77,7 @@ export default function ClinicsTable({
                   <TableCell className="px-4 py-3">
                     <div className="flex items-center gap-3">
                       <ClinicLogo
-                        src={c.logoUrl}
+                        src={c.website?.logoUrl ?? null}
                         name={c.name}
                         className={cn("h-10 w-10", !c.isActive && "opacity-50 grayscale")}
                       />

@@ -157,7 +157,10 @@ export async function publishWebsite(
       },
     });
     await saveRedirects(tx, site.id, site.published && readDesign(site.published.content), design);
-    await tx.website.update({ where: { id: site.id }, data: { publishedId: version.id } });
+    await tx.website.update({
+      where: { id: site.id },
+      data: { publishedId: version.id, logoUrl: design.theme.brand.logo },
+    });
     return ok({ number: version.number });
   });
   if (result.ok) revalidateTag(siteTag(clinicId));

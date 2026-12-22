@@ -175,7 +175,7 @@ export async function ClinicLanding({ clinic }: { clinic: ClinicSummary }) {
     : null;
   const doctorsLabel = isSolo ? "الطبيب" : "الأطباء";
   // The clinic's own colours (saved, or taken from its logo) re-theme this site.
-  const themeCss = await clinicThemeCss(clinic);
+  const themeCss = await clinicThemeCss(clinic.id);
   // Solo clinic: its doctor is preselected in the booking section.
   const soloStudioDoctor: StudioDoctor | null = soloDoctor
     ? {

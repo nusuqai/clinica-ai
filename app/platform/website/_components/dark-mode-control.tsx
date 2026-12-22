@@ -8,11 +8,12 @@ import { MediaControl } from "./media-control";
 import { useStudio } from "./studio-provider";
 
 /**
- * Whether visitors get dark mode, and the logo it shows. Shown while the
- * editor looks at dark mode, so it can be prepared before it is switched on.
+ * Whether visitors get dark mode, and the logo it shows (theme.brand.logoDark,
+ * also on the identity screen). Shown while the editor looks at dark mode, so
+ * it can be prepared before it is switched on.
  */
 export function DarkModeControl({ bar = false }: { bar?: boolean }) {
-  const { theme, setDarkMode } = useStudio();
+  const { theme, setDarkMode, setBrand } = useStudio();
   const id = useId();
   const dark = theme.darkMode;
   return (
@@ -46,8 +47,8 @@ export function DarkModeControl({ bar = false }: { bar?: boolean }) {
         <MediaControl
           kind="image"
           label="شعار للخلفيات الداكنة"
-          value={dark.logoUrl}
-          onChange={(logoUrl) => setDarkMode({ ...dark, logoUrl })}
+          value={theme.brand.logoDark}
+          onChange={(logoDark) => setBrand({ ...theme.brand, logoDark })}
         />
         {!bar && (
           <p className="mt-1 text-xs text-muted-foreground">اتركه فارغًا ليظهر الشعار المعتاد.</p>

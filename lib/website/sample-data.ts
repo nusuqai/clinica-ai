@@ -17,7 +17,6 @@ export const SAMPLE_SITE: SiteData = {
     ar: "ثمانية تخصصات تحت سقف واحد، وفريق يعرفك بالاسم.",
     en: "Eight specialties under one roof, and a team that knows you by name.",
   },
-  logoUrl: null,
   phone: "0100 000 0000",
   whatsapp: "201000000000",
   email: "hello@example.com",

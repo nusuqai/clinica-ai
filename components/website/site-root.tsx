@@ -21,6 +21,7 @@ import { typeVars } from "@/lib/website/typography";
 import type {
   CurrentRecord,
   DarkMode,
+  SiteBrand,
   Locale,
   MotionLevel,
   Palette,
@@ -61,6 +62,8 @@ interface SiteContextValue {
   palettes: Record<Scheme, Palette>;
   /** The site's dark mode settings. */
   darkMode: DarkMode;
+  /** The site's logo and pictures of the clinic. */
+  brand: SiteBrand;
   motion: MotionLevel;
   /** Address of the open page, for marking it in menus. */
   path: string;
@@ -181,6 +184,7 @@ export function SiteRoot({
         scheme: mode,
         palettes,
         darkMode: theme.darkMode,
+        brand: theme.brand,
         motion: theme.motion,
         path,
         live,

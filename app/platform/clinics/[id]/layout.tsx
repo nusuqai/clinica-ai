@@ -43,23 +43,24 @@ async function Header({ clinicId }: { clinicId: string }) {
       id: true,
       name: true,
       slug: true,
-      logoUrl: true,
+      website: { select: { logoUrl: true } },
       isActive: true,
       kind: true,
       aiCredit: { select: { unitBalance: true, lowUnitsThreshold: true, aiEnabled: true } },
     },
   });
   if (!clinic) notFound();
+  const logoUrl = clinic.website?.logoUrl ?? null;
 
   return (
     <>
-      <RememberClinic clinic={{ id: clinic.id, name: clinic.name, logoUrl: clinic.logoUrl }} />
+      <RememberClinic clinic={{ id: clinic.id, name: clinic.name, logoUrl }} />
       <ClinicHeader
         clinic={{
           id: clinic.id,
           name: clinic.name,
           slug: clinic.slug,
-          logoUrl: clinic.logoUrl,
+          logoUrl,
           isActive: clinic.isActive,
           kind: clinic.kind,
           unitBalance: clinic.aiCredit?.unitBalance ?? 0,

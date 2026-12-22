@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { prisma } from "@/lib/prisma";
 import { getTenantSlug } from "@/lib/tenant";
 import { clinicOrigin, rootOrigin } from "@/lib/clinic-url";
+import { getLiveWebsite } from "@/server/services/website";
 
 // Brand fonts (preserved from the original app's Google Fonts link).
 const tajawal = Tajawal({
@@ -37,7 +38,8 @@ const PLATFORM_DESCRIPTION =
 
 /**
  * Host-dependent metadata: a clinic's subdomain carries ITS name, description
- * and logo (tab title, favicon, link previews on WhatsApp/Facebook…) — nothing
+ * and its published website's pictures (tab icon, link previews on
+ * WhatsApp/Facebook…; theme.brand) — nothing
  * of the platform. The root domain keeps the Clinica AI identity.
  */
 export async function generateMetadata(): Promise<Metadata> {
@@ -45,7 +47,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const clinic = slug
     ? await prisma.clinic.findFirst({
         where: { slug, isActive: true },
-        select: { slug: true, name: true, description: true, logoUrl: true },
+        select: { id: true, slug: true, name: true, description: true },
       })
     : null;
 
@@ -70,15 +72,17 @@ export async function generateMetadata(): Promise<Metadata> {
   const description =
     clinic.description?.trim().replace(/\s+/g, " ").slice(0, 300) ||
     `احجز موعدك في ${clinic.name} بسهولة وتابع رعايتك الصحية أونلاين.`;
-  const logo = clinic.logoUrl || undefined;
+  const brand = (await getLiveWebsite(clinic.id))?.design.theme.brand;
+  const icon = brand?.icon ?? brand?.logo ?? undefined;
+  const logo = brand?.shareImage ?? brand?.logo ?? undefined;
 
   return {
     metadataBase: safeUrl(clinicOrigin(clinic.slug)),
     title: { default: clinic.name, template: `%s | ${clinic.name}` },
     description,
     applicationName: clinic.name,
-    // No logo → no icon at all, rather than falling back to the platform's.
-    icons: logo ? { icon: logo, shortcut: logo, apple: logo } : null,
+    // No icon → none at all, rather than falling back to the platform's.
+    icons: icon ? { icon, shortcut: icon, apple: icon } : null,
     openGraph: {
       type: "website",
       locale: "ar_EG",

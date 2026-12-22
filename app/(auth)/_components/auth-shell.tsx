@@ -26,7 +26,7 @@ const PLATFORM_PERKS = [
 
 export async function AuthShell({ children }: { children: React.ReactNode }) {
   const clinic = await getHostClinic();
-  const themeCss = clinic ? await clinicThemeCss(clinic) : null;
+  const themeCss = clinic ? await clinicThemeCss(clinic.id) : null;
   const perks = clinic ? CLINIC_PERKS : PLATFORM_PERKS;
 
   return (

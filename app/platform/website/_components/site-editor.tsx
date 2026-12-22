@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Eye, EyeOff, Lock, Plus, Trash2 } from "lucide-react";
+import { BadgeCheck, Copy, Eye, EyeOff, Lock, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { getSiteComponent } from "@/components/website/registry";
@@ -13,6 +13,7 @@ import { freePath, newPageId, removePage, updatePage } from "@/lib/website/sites
 import { same } from "@/lib/website/same";
 import type { Site, SitePage, SiteSection } from "@/lib/website/types";
 import { AddSectionDialog } from "./add-section-dialog";
+import { BrandSettings } from "./brand-settings";
 import { ConfigPanel } from "./config-panel";
 import { DarkModeControl } from "./dark-mode-control";
 import { EditorScopeProvider } from "./editor-scope";
@@ -25,7 +26,7 @@ import { useStudio } from "./studio-provider";
 
 /** What the options panel is about. A number is a section of the open page. */
 const AFTER_PAGE = ["footer", "floating", "chat"] as const;
-type Selection = "page" | "header" | (typeof AFTER_PAGE)[number] | number;
+type Selection = "page" | "brand" | "header" | (typeof AFTER_PAGE)[number] | number;
 
 /** Puts back a whole earlier version of the site, colours and fonts included. */
 export type RestoreSite = (version: Site) => void;
@@ -79,7 +80,7 @@ export function SiteEditor({
   };
   const select = (next: Selection) => {
     setSelection(next);
-    if (next === "header") setShow({});
+    if (next === "header" || next === "brand") setShow({});
     else if (next === "footer") setShow({ section: page.sections.length + 1 });
     else if (typeof next === "number") setShow({ section: next + 1 });
   };
@@ -144,7 +145,7 @@ export function SiteEditor({
   const scope = useMemo(() => ({ data: site.data, pages: site.pages }), [site.data, site.pages]);
 
   const current =
-    selected === "page"
+    selected === "page" || selected === "brand"
       ? null
       : typeof selected === "number"
         ? page.sections[selected]
@@ -172,6 +173,34 @@ export function SiteEditor({
           <div className="space-y-1.5 border-b border-border p-3">{head}</div>
 
           <div className="p-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+            <button
+              type="button"
+              aria-current={selected === "brand" || undefined}
+              onClick={() => select("brand")}
+              className={cn(
+                "mb-4 flex min-h-12 w-full items-center gap-3 rounded-lg border px-2.5 text-start font-sans text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30",
+                selected === "brand"
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border text-foreground hover:bg-muted"
+              )}
+            >
+              {theme.brand.logo ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={theme.brand.logo}
+                  alt=""
+                  className="size-8 shrink-0 rounded-md bg-background object-contain p-0.5"
+                />
+              ) : (
+                <BadgeCheck aria-hidden className="size-5 shrink-0 opacity-70" />
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">هوية الموقع</span>
+                <span className="block truncate text-xs opacity-75">
+                  الشعار وأيقونة المتصفح وصورة المشاركة
+                </span>
+              </span>
+            </button>
             <div className="flex items-center justify-between ps-1">
               <h2 className="font-sans text-xs text-muted-foreground">صفحات الموقع</h2>
               <Button variant="ghost" size="sm" onClick={() => addPage()}>
@@ -330,6 +359,13 @@ export function SiteEditor({
               ) : undefined
             }
           />
+        ) : selected === "brand" ? (
+          <aside
+            aria-label="هوية الموقع"
+            className="border-t border-border bg-card lg:min-h-0 lg:overflow-y-auto lg:border-s lg:border-t-0"
+          >
+            <BrandSettings site={site} />
+          </aside>
         ) : (
           <aside
             aria-label="إعدادات الصفحة"

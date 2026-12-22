@@ -11,10 +11,10 @@ export default async function ClinicSitesPage() {
       id: true,
       name: true,
       slug: true,
-      logoUrl: true,
       isActive: true,
       website: {
         select: {
+          logoUrl: true,
           draftUpdatedAt: true,
           published: { select: { number: true, publishedAt: true } },
         },
@@ -25,6 +25,7 @@ export default async function ClinicSitesPage() {
     <ClinicSitesList
       clinics={clinics.map(({ website, ...clinic }) => ({
         ...clinic,
+        logoUrl: website?.logoUrl ?? null,
         url: clinicUrl(clinic.slug),
         site: website && {
           version: website.published?.number ?? null,

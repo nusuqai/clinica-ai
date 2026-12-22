@@ -11,16 +11,11 @@ import { createClinicSchema, type CreateClinicValues } from "@/lib/validations/p
 import Modal from "@/components/admin/modal";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
-import { LogoUploadField } from "./logo-upload-field";
 import { KindPicker } from "./kind-picker";
-import { BrandColorFields } from "./brand-color-fields";
 
 export const EMPTY_CLINIC: CreateClinicValues = {
   name: "",
   slug: "",
-  logoUrl: "",
-  primaryColor: "",
-  accentColor: "",
   adminName: "",
   adminEmail: "",
   adminPhone: "",
@@ -112,21 +107,6 @@ export function CreateClinicDialog({
             />
           </div>
           <KindPicker value={form.watch("kind")} onChange={(k) => form.setValue("kind", k)} />
-          <LogoUploadField
-            value={form.watch("logoUrl")}
-            onChange={(url) => form.setValue("logoUrl", url, { shouldDirty: true })}
-            onColors={(c) => {
-              form.setValue("primaryColor", c.primary, { shouldDirty: true, shouldValidate: true });
-              form.setValue("accentColor", c.accent, { shouldDirty: true, shouldValidate: true });
-            }}
-            name={form.watch("name")}
-            disabled={pending}
-          />
-          <BrandColorFields
-            control={control}
-            primary={form.watch("primaryColor")}
-            accent={form.watch("accentColor")}
-          />
         </section>
 
         <section className="space-y-3 border-t border-border pt-5">

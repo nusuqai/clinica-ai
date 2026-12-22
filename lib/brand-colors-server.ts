@@ -1,61 +1,19 @@
-import { unstable_cache } from "next/cache";
-import sharp from "sharp";
-import { brandColorsFromPixels, brandCssVars, type BrandColors } from "./brand-colors";
-
-// Server-side fallback for the clinic site's theme: when a clinic has a logo
-// but no saved colours (e.g. the logo was set before colour extraction existed,
-// or the admin never saved the picked colours), take them from the logo here.
-// Saved colours always win — this only fills the gap.
-
-const MAX_BYTES = 2 * 1024 * 1024;
-
-async function extract(logoUrl: string): Promise<BrandColors | null> {
-  try {
-    const res = await fetch(logoUrl, { signal: AbortSignal.timeout(5000), cache: "no-store" });
-    if (!res.ok) return null;
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.byteLength === 0 || buf.byteLength > MAX_BYTES) return null;
-    const { data } = await sharp(buf)
-      .resize(96, 96, { fit: "inside" })
-      .ensureAlpha()
-      .raw()
-      .toBuffer({ resolveWithObject: true });
-    return brandColorsFromPixels(data);
-  } catch {
-    // Unreadable or unsupported image (e.g. .ico): keep the default theme.
-    return null;
-  }
-}
+import "server-only";
+import { getLiveWebsite } from "@/server/services/website";
+import { brandCssVars } from "./brand-colors";
 
 /**
- * Theme colours picked from a logo URL, cached per URL — a new logo is a new
- * URL (uploads get a fresh file name), so the cache never goes stale.
+ * The `<style>` text that re-themes a clinic's own pages (sign-in, patient
+ * pages, the standard landing page) in its published website's colours, or
+ * null (platform defaults) while it has none. Values are "r g b" numbers built
+ * from parsed hex. Set on <html> while such a page is shown (any page with the
+ * `.landing-fonts` wrapper), so portaled dialogs follow too.
  */
-export function logoBrandColors(logoUrl: string): Promise<BrandColors | null> {
-  return unstable_cache(() => extract(logoUrl), ["logo-brand-colors", logoUrl], {
-    revalidate: false,
-  })();
-}
-
-/**
- * The `<style>` text that re-themes a clinic's public pages (landing, sign-in,
- * patient pages): its saved colours, else colours from its logo, else null
- * (platform defaults). Values are "r g b" numbers built from parsed hex —
- * never raw admin input. Set on <html> while such a page is shown (any page
- * with the `.landing-fonts` wrapper), so portaled dialogs follow too.
- */
-export async function clinicThemeCss(clinic: {
-  primaryColor: string | null;
-  accentColor: string | null;
-  logoUrl: string | null;
-}): Promise<string | null> {
-  const fromLogo =
-    !clinic.primaryColor && !clinic.accentColor && clinic.logoUrl
-      ? await logoBrandColors(clinic.logoUrl)
-      : null;
-  const vars = fromLogo
-    ? brandCssVars(fromLogo.primary, fromLogo.accent)
-    : brandCssVars(clinic.primaryColor, clinic.accentColor);
+export async function clinicThemeCss(clinicId: string): Promise<string | null> {
+  const live = await getLiveWebsite(clinicId);
+  if (!live) return null;
+  const { primary, accent } = live.design.theme.palette;
+  const vars = brandCssVars(primary, accent);
   return vars
     ? `html:has(.landing-fonts){--brand-primary:${vars.primary};--brand-accent:${vars.accent};}`
     : null;

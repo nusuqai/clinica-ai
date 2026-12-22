@@ -104,7 +104,8 @@ export function pageMetadata(live: LivePage): Metadata {
         ? cut(`${clinic} | ${all.tagline.ar}`, 70)
         : clinic;
   const text = cut(description, 160);
-  const picture = image ?? firstPicture(live.sections) ?? homePicture(live) ?? all.logoUrl;
+  const { logo, shareImage } = site.design.theme.brand;
+  const picture = image ?? shareImage ?? firstPicture(live.sections) ?? homePicture(live) ?? logo;
   const url = absolute(site, path);
   return {
     title: { absolute: full },
@@ -121,7 +122,7 @@ export function pageMetadata(live: LivePage): Metadata {
       ...(picture && { images: [{ url: picture, alt: title || clinic }] }),
     },
     twitter: {
-      card: picture && picture !== all.logoUrl ? "summary_large_image" : "summary",
+      card: picture && picture !== logo ? "summary_large_image" : "summary",
       title: full,
       description: text,
       ...(picture && { images: [picture] }),
@@ -209,8 +210,10 @@ export function structuredData(live: LivePage): Json[] {
       name: all.name.ar,
       description: all.tagline.ar,
       url: home,
-      logo: full(all.logoUrl),
-      image: full(all.logoUrl ?? homePicture(live)),
+      logo: full(site.design.theme.brand.logo),
+      image: full(
+        site.design.theme.brand.shareImage ?? homePicture(live) ?? site.design.theme.brand.logo
+      ),
       telephone: all.phone,
       email: all.email,
       sameAs: all.socials.map((s) => s.url),

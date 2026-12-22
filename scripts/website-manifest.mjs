@@ -119,7 +119,8 @@ const THEME = {
   palette: PALETTES[0],
   type: DEFAULT_TYPE,
   motion: "none",
-  darkMode: { enabled: false, logoUrl: null },
+  darkMode: { enabled: false },
+  brand: { logo: null, logoDark: null, icon: null, shareImage: null },
 };
 /** The same clinic without a single photo, where stand-in pictures appear. */
 const strip = (value) =>

@@ -58,9 +58,6 @@ export default function RequestActions({ request }: { request: RequestSummary })
         initial={{
           name: request.requestedClinicName,
           slug: (request.requestedSlug ?? "").toLowerCase(),
-          logoUrl: "",
-          primaryColor: "",
-          accentColor: "",
           adminName: request.requesterName,
           adminEmail: request.requesterEmail,
           adminPhone: request.requesterPhone ?? "",

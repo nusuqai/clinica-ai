@@ -210,7 +210,6 @@ export async function loadSiteData(clinicId: string): Promise<SiteData> {
         description: true,
         tagline: true,
         email: true,
-        logoUrl: true,
         phones: { orderBy: { isPrimary: "desc" } },
         socials: true,
       },
@@ -296,7 +295,6 @@ export async function loadSiteData(clinicId: string): Promise<SiteData> {
   return {
     name: l(clinic.name),
     tagline: l(clinic.tagline || clinic.description?.split("\n")[0].slice(0, 160)),
-    logoUrl: clinic.logoUrl,
     phone: callable(clinic.phones) ?? callable(branches.flatMap((b) => b.phones)),
     whatsapp: whatsapp ? phoneFromChat(whatsapp.number) : null,
     email: clinic.email,

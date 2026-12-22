@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -10,13 +11,11 @@ import { toFormData } from "@/lib/form-data";
 import { updateClinicSchema, type UpdateClinicValues } from "@/lib/validations/platform";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
-import { LogoUploadField } from "@/app/platform/_components/clinic/logo-upload-field";
 import { KindPicker, type ClinicKindValue } from "@/app/platform/_components/clinic/kind-picker";
-import { BrandColorFields } from "@/app/platform/_components/clinic/brand-color-fields";
 
 /**
- * The clinic's basics: name, description, logo and site colours (picked from the
- * logo on upload, still editable) — and its kind, saved on its own.
+ * The clinic's basics: name and description, and its kind, saved on its own.
+ * Its logo, tab icon and colours belong to its website (theme.brand, palette).
  */
 export default function InfoForm({
   clinic,
@@ -25,9 +24,6 @@ export default function InfoForm({
     id: string;
     name: string;
     description: string | null;
-    logoUrl: string | null;
-    primaryColor: string | null;
-    accentColor: string | null;
     kind: ClinicKindValue;
   };
 }) {
@@ -42,9 +38,6 @@ export default function InfoForm({
     defaultValues: {
       name: clinic.name,
       description: clinic.description ?? "",
-      logoUrl: clinic.logoUrl ?? "",
-      primaryColor: clinic.primaryColor ?? "",
-      accentColor: clinic.accentColor ?? "",
     },
     mode: "onTouched",
   });
@@ -87,22 +80,16 @@ export default function InfoForm({
           hint="يظهر في موقع العيادة ويقرؤه المساعد الذكي."
           rows={4}
         />
-        <LogoUploadField
-          value={form.watch("logoUrl")}
-          onChange={(url) => form.setValue("logoUrl", url, { shouldDirty: true })}
-          onColors={(c) => {
-            form.setValue("primaryColor", c.primary, { shouldDirty: true, shouldValidate: true });
-            form.setValue("accentColor", c.accent, { shouldDirty: true, shouldValidate: true });
-          }}
-          clinicId={clinic.id}
-          name={clinic.name}
-          disabled={pending}
-        />
-        <BrandColorFields
-          control={form.control}
-          primary={form.watch("primaryColor")}
-          accent={form.watch("accentColor")}
-        />
+        <p className="font-sans text-xs leading-relaxed text-muted-foreground">
+          الشعار وأيقونة المتصفح والألوان تُضبط من{" "}
+          <Link
+            href={`/platform/website/clinics/${clinic.id}`}
+            className="font-medium text-foreground underline underline-offset-4"
+          >
+            موقع العيادة
+          </Link>
+          ، وتظهر هنا وفي لوحة التحكم بعد النشر.
+        </p>
         <div className="flex items-center gap-3">
           <Button type="submit" loading={pending} disabled={!form.formState.isDirty}>
             حفظ التغييرات

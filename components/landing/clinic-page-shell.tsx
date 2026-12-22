@@ -7,17 +7,12 @@ import { LANDING_CONTAINER } from "./landing-ui";
 import { THEME_INIT_SCRIPT, ThemeToggle } from "./theme-toggle";
 
 // Frame for the patient's standalone pages (profile, one appointment): the
-// clinic site's fonts, colours (saved or from the logo) and light / dark mode,
+// clinic site's fonts, colours (its website's palette) and light / dark mode,
 // with a slim brand bar — logo, theme switch and the way back home. Patients
 // have no dashboard shell; these pages belong to the clinic's public side.
 
 interface ClinicPageShellProps {
-  clinic: {
-    name: string;
-    logoUrl: string | null;
-    primaryColor: string | null;
-    accentColor: string | null;
-  };
+  clinic: { id: string; name: string; logoUrl: string | null };
   /** Back link in the bar (defaults to the clinic home page). */
   backHref?: string;
   backLabel?: string;
@@ -30,7 +25,7 @@ export async function ClinicPageShell({
   backLabel = "الرئيسية",
   children,
 }: ClinicPageShellProps) {
-  const themeCss = await clinicThemeCss(clinic);
+  const themeCss = await clinicThemeCss(clinic.id);
   return (
     <div
       className={`landing-fonts ${landingDisplay.variable} ${landingBody.variable} flex min-h-screen flex-col bg-background text-text`}

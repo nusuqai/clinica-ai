@@ -57,8 +57,21 @@ export type Scheme = "light" | "dark";
 /** Whether visitors can see the site in dark mode. */
 export interface DarkMode {
   enabled: boolean;
-  /** A logo for dark backgrounds; null uses the clinic's usual one. */
-  logoUrl: string | null;
+}
+
+/**
+ * The website's own pictures of the clinic. Nothing else has a logo: the
+ * dashboard and the clinic's other pages show the published one.
+ */
+export interface SiteBrand {
+  /** In the header and footer, and wherever the clinic is named. */
+  logo: string | null;
+  /** On dark backgrounds; null uses the logo. */
+  logoDark: string | null;
+  /** The browser tab icon, square; null uses the logo. */
+  icon: string | null;
+  /** Shown when a page is shared (WhatsApp, Facebook…), 1200×630; null picks the page's first picture. */
+  shareImage: string | null;
 }
 
 /** Named backgrounds. Each one re-colours everything placed on it. */
@@ -108,6 +121,7 @@ export interface SiteTheme {
   type: TypeSettings;
   motion: MotionLevel;
   darkMode: DarkMode;
+  brand: SiteBrand;
 }
 
 // ─── Clinic content ────────────────────────────────────────────────────────────
@@ -255,7 +269,6 @@ export interface SiteResult {
 export interface SiteData {
   name: L10n;
   tagline: L10n;
-  logoUrl: string | null;
   phone: string | null;
   whatsapp: string | null;
   email: string | null;
@@ -276,16 +289,8 @@ export interface SiteData {
 export type CurrentRecord =
   { kind: "service"; service: SiteService } | { kind: "doctor"; doctor: SiteDoctor };
 
-/** Name, logo, numbers and social pages: what a header or footer shows. */
-export const CONTACT_KEYS = [
-  "name",
-  "tagline",
-  "logoUrl",
-  "phone",
-  "whatsapp",
-  "email",
-  "socials",
-] as const;
+/** Name, numbers and social pages: what a header or footer shows. */
+export const CONTACT_KEYS = ["name", "tagline", "phone", "whatsapp", "email", "socials"] as const;
 export type ContactKey = (typeof CONTACT_KEYS)[number];
 
 /** A part of the clinic's data that a section can replace with its own. */

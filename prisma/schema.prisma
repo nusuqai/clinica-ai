@@ -255,12 +255,9 @@ model Clinic {
   slug                      String                        @unique
   name                      String
   description               String?
-  logoUrl                   String?
   // Website: the line under the name, and the public address for mail.
   tagline                   String?
   email                     String?
-  primaryColor              String?
-  accentColor               String?
   isActive                  Boolean                       @default(true)
   createdAt                 DateTime                      @default(now())
   updatedAt                 DateTime                      @updatedAt
@@ -3050,6 +3047,10 @@ model Website {
   publishedId    String?  @unique @db.Uuid
   /// Opens the draft without signing in. Changing it ends every link sent before.
   previewKey     String   @default(uuid())
+  /// The logo of the last published version (theme.brand.logo), copied at every
+  /// publish for the dashboard and lists, which do not read the version. It
+  /// stays when the website is taken down.
+  logoUrl        String?
   createdAt      DateTime @default(now())
 
   clinic    Clinic            @relation(fields: [clinicId], references: [id], onDelete: Cascade)

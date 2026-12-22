@@ -14,7 +14,6 @@ import { setClinicKind } from "@/server/services/clinic-kind";
 import { saveClinicAiProfile } from "@/server/services/clinicAiProfile";
 import { clinicAiProfileSchema, createClinicAdminSchema } from "@/lib/validations/platform";
 import { registerClinicDomain } from "@/lib/vercel/domains";
-import { createClinicLogoUploadUrl, CLINIC_LOGO_MAX_BYTES } from "@/lib/supabase/storage";
 import { sendClinicApprovedInvite, sendClinicCreatedInvite } from "@/lib/email/send-auth-email";
 import { sendRequestReceived, sendClinicRejected } from "@/lib/email/send-transactional";
 
@@ -52,7 +51,7 @@ export async function clinicsPageAction(
           id: true,
           name: true,
           slug: true,
-          logoUrl: true,
+          website: { select: { logoUrl: true } },
           isActive: true,
           kind: true,
           createdAt: true,
@@ -321,9 +320,6 @@ export async function createClinic(formData: FormData) {
         data: {
           name,
           slug,
-          logoUrl: (formData.get("logoUrl") as string)?.trim() || null,
-          primaryColor: (formData.get("primaryColor") as string)?.trim() || null,
-          accentColor: (formData.get("accentColor") as string)?.trim() || null,
           kind:
             formData.get("kind") === ClinicKind.SOLO_DOCTOR
               ? ClinicKind.SOLO_DOCTOR
@@ -389,29 +385,6 @@ export async function createClinic(formData: FormData) {
   }
 }
 
-/**
- * A signed upload slot for a clinic logo (platform admin only). The browser
- * uploads the file directly to Storage, then puts the returned `publicUrl` in
- * the clinic form's logo field — saved with the rest of the form.
- */
-export async function clinicLogoUploadAction(args: {
-  clinicId?: string | null;
-  mimeType: string;
-  size: number;
-}) {
-  await requirePlatform();
-  if (args.size > CLINIC_LOGO_MAX_BYTES) {
-    return { error: "حجم الشعار كبير، الحد الأقصى 2 ميجابايت." };
-  }
-  try {
-    const scope = args.clinicId && /^[0-9a-f-]{36}$/i.test(args.clinicId) ? args.clinicId : "new";
-    const data = await createClinicLogoUploadUrl({ scope, mimeType: args.mimeType });
-    return { data };
-  } catch (e) {
-    return { error: e instanceof Error ? e.message : "تعذّر رفع الشعار" };
-  }
-}
-
 export async function updateClinic(clinicId: string, formData: FormData) {
   await requirePlatform();
   try {
@@ -420,15 +393,6 @@ export async function updateClinic(clinicId: string, formData: FormData) {
       data: {
         ...(formData.has("name") && {
           name: (formData.get("name") as string).trim(),
-        }),
-        ...(formData.has("logoUrl") && {
-          logoUrl: (formData.get("logoUrl") as string).trim() || null,
-        }),
-        ...(formData.has("primaryColor") && {
-          primaryColor: (formData.get("primaryColor") as string).trim() || null,
-        }),
-        ...(formData.has("accentColor") && {
-          accentColor: (formData.get("accentColor") as string).trim() || null,
         }),
         ...(formData.has("description") && {
           description: (formData.get("description") as string).trim() || null,
