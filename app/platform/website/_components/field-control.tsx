@@ -3,6 +3,7 @@
 import { Plus, RotateCcw } from "lucide-react";
 import { useId, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -40,6 +41,7 @@ import {
 import { MediaControl } from "./media-control";
 import { NumberControl } from "./number-control";
 import { RowActions } from "./row-actions";
+import { DragHandle, SortableItem, SortableList, moved } from "./sortable";
 import { BlocksControl, PointsControl, QuizControl } from "./special-controls";
 import { useStudio } from "./studio-provider";
 
@@ -286,31 +288,49 @@ function LinksControl({
   return (
     <div>
       <ul className="divide-y divide-border rounded-xl border border-border">
-        {value.map((link, i) => {
-          const name = link.label[locale] || `رابط ${i + 1}`;
-          return (
-            <li key={i} className="space-y-1.5 p-2">
-              <div className="flex items-center gap-1">
-                <Input
-                  aria-label={`اسم الرابط ${i + 1}`}
-                  dir={locale === "ar" ? "rtl" : "ltr"}
-                  value={link.label[locale]}
-                  onChange={(e) =>
-                    update(i, { ...link, label: { ...link.label, [locale]: e.target.value } })
-                  }
-                  className="h-9"
-                />
-                <RowActions list={value} index={i} name={name} onChange={onChange} />
-              </div>
-              <LinkControl
-                label={`وجهة الرابط ${i + 1}`}
-                value={link.href}
-                kinds={["section", "page", "external"]}
-                onChange={(href) => update(i, { ...link, href })}
-              />
-            </li>
-          );
-        })}
+        <SortableList
+          count={value.length}
+          nameOf={(i) => value[i].label[locale] || `رابط ${i + 1}`}
+          onMove={(from, to) => onChange(moved(value, from, to))}
+        >
+          {value.map((link, i) => {
+            const name = link.label[locale] || `رابط ${i + 1}`;
+            return (
+              <SortableItem key={i} index={i}>
+                {(drag) => (
+                  <li
+                    ref={drag.ref}
+                    style={drag.style}
+                    className={cn(
+                      "space-y-1.5 p-2",
+                      drag.dragging && "rounded-lg bg-card shadow-md"
+                    )}
+                  >
+                    <div className="flex items-center gap-1">
+                      <DragHandle handle={drag.handle} label={name} />
+                      <Input
+                        aria-label={`اسم الرابط ${i + 1}`}
+                        dir={locale === "ar" ? "rtl" : "ltr"}
+                        value={link.label[locale]}
+                        onChange={(e) =>
+                          update(i, { ...link, label: { ...link.label, [locale]: e.target.value } })
+                        }
+                        className="h-9"
+                      />
+                      <RowActions list={value} index={i} name={name} onChange={onChange} />
+                    </div>
+                    <LinkControl
+                      label={`وجهة الرابط ${i + 1}`}
+                      value={link.href}
+                      kinds={["section", "page", "external"]}
+                      onChange={(href) => update(i, { ...link, href })}
+                    />
+                  </li>
+                )}
+              </SortableItem>
+            );
+          })}
+        </SortableList>
         {!value.length && (
           <li className="p-4 text-center font-sans text-sm text-muted-foreground">
             لا توجد روابط. أضف أول رابط.

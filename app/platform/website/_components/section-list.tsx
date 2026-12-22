@@ -1,29 +1,13 @@
 "use client";
 
-import {
-  DndContext,
-  PointerSensor,
-  closestCenter,
-  useDraggable,
-  useDroppable,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
-import {
-  ArrowDown,
-  ArrowUp,
-  Eye,
-  EyeOff,
-  GripVertical,
-  MonitorSmartphone,
-  Moon,
-} from "lucide-react";
+import { Eye, EyeOff, MonitorSmartphone, Moon } from "lucide-react";
 import { SCREEN_NAMES, variesByScreen } from "@/lib/website/screens";
 import { fullConfig, isEmptySection, variantOf } from "@/components/website/define";
 import { getSiteComponent } from "@/components/website/registry";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { t, type L10n, type SiteData, type SiteSection } from "@/lib/website/types";
+import { DragHandle, SortableItem, SortableList, type Drag } from "./sortable";
 
 /** What differs between screen sizes, in a few words. */
 function screenNote(section: SiteSection) {
@@ -49,7 +33,7 @@ export function sectionTitle(section: SiteSection) {
   };
 }
 
-/** The open page's sections in order. Drag, or use the arrows. */
+/** The open page's sections in order; drag one to move it. */
 export function SectionList({
   sections,
   data,
@@ -65,91 +49,70 @@ export function SectionList({
   onMove: (from: number, to: number) => void;
   onToggle: (index: number) => void;
 }) {
-  // A few pixels before a drag starts, so a click still selects.
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   return (
-    <DndContext
-      id="site-sections"
-      sensors={sensors}
-      collisionDetection={closestCenter}
-      onDragEnd={({ active, over }) =>
-        over && over.id !== active.id && onMove(Number(active.id), Number(over.id))
-      }
-    >
-      <ol className="space-y-0.5">
+    <ol className="space-y-0.5">
+      <SortableList
+        count={sections.length}
+        nameOf={(i) => sectionTitle(sections[i]).name}
+        onMove={onMove}
+      >
         {sections.map((section, i) => (
-          <Row
-            key={i}
-            index={i}
-            last={i === sections.length - 1}
-            section={section}
-            data={data}
-            selected={i === selected}
-            onSelect={() => onSelect(i)}
-            onMove={(to) => onMove(i, to)}
-            onToggle={() => onToggle(i)}
-          />
+          <SortableItem key={i} index={i}>
+            {(drag) => (
+              <Row
+                drag={drag}
+                section={section}
+                data={data}
+                selected={i === selected}
+                onSelect={() => onSelect(i)}
+                onToggle={() => onToggle(i)}
+              />
+            )}
+          </SortableItem>
         ))}
-      </ol>
-    </DndContext>
+      </SortableList>
+    </ol>
   );
 }
 
 function Row({
-  index,
-  last,
+  drag,
   section,
   data,
   selected,
   onSelect,
-  onMove,
   onToggle,
 }: {
-  index: number;
-  last: boolean;
+  drag: Drag;
   section: SiteSection;
   data: SiteData;
   selected: boolean;
   onSelect: () => void;
-  onMove: (to: number) => void;
   onToggle: () => void;
 }) {
-  const drag = useDraggable({ id: String(index) });
-  const drop = useDroppable({ id: String(index) });
   const { name, heading } = sectionTitle(section);
   const component = getSiteComponent(section.component);
   const empty = !!component && isEmptySection(component, section, data);
 
   return (
-    <li
-      ref={drop.setNodeRef}
-      className={cn(
-        "rounded-lg",
-        drop.isOver && !drag.isDragging && "shadow-[0_0_0_2px_hsl(var(--primary))]"
-      )}
-    >
+    <li ref={drag.ref} style={drag.style} className="rounded-lg">
       <div
-        ref={drag.setNodeRef}
         className={cn(
           "flex items-center rounded-lg",
           selected
             ? "bg-primary text-primary-foreground"
             : "bg-card text-foreground hover:bg-muted",
-          drag.isDragging && "relative z-10 shadow-md"
+          drag.dragging && "shadow-md"
         )}
-        style={
-          drag.transform
-            ? { transform: `translateY(${Math.round(drag.transform.y)}px)` }
-            : undefined
-        }
       >
-        <span
-          {...drag.listeners}
-          aria-hidden
-          className="flex h-11 w-6 shrink-0 cursor-grab touch-none items-center justify-center opacity-50"
-        >
-          <GripVertical className="size-4" />
-        </span>
+        <DragHandle
+          handle={drag.handle}
+          label={name}
+          className={cn(
+            "h-11",
+            selected && "text-current opacity-70 hover:bg-transparent hover:text-current"
+          )}
+        />
         <button
           type="button"
           aria-current={selected || undefined}
@@ -184,24 +147,6 @@ function Row({
             {section.hidden ? "مخفي" : empty ? "لا توجد بيانات لعرضه" : heading}
           </span>
         </button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          disabled={index === 0}
-          aria-label={`تقديم ${name}`}
-          onClick={() => onMove(index - 1)}
-        >
-          <ArrowUp />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          disabled={last}
-          aria-label={`تأخير ${name}`}
-          onClick={() => onMove(index + 1)}
-        >
-          <ArrowDown />
-        </Button>
         <Button
           variant="ghost"
           size="icon-sm"

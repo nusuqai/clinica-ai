@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ChevronDown, Eye, EyeOff, Plus } from "lucide-react";
+import { ChevronDown, Eye, EyeOff, Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { BUTTON_LOOKS } from "@/components/website/parts";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,7 @@ import { useEditorScope } from "./editor-scope";
 import { LinkControl } from "./link-control";
 import { MediaControl, Thumb } from "./media-control";
 import { RowActions } from "./row-actions";
+import { DragHandle, SortableItem, SortableList, moved } from "./sortable";
 import { useStudio } from "./studio-provider";
 
 /** Text in the language the preview is showing. */
@@ -82,46 +83,67 @@ export function FoldingList<T>({
   return (
     <div>
       <ul className="divide-y divide-border rounded-xl border border-border">
-        {value.map((item, i) => {
-          const title = titleOf(item, i) || `${noun} ${i + 1}`;
-          const on = open === i;
-          return (
-            <li key={i} className="p-1.5">
-              <div className="flex items-center">
-                <button
-                  type="button"
-                  aria-expanded={on}
-                  aria-label={`تعديل ${noun} ${i + 1}: ${title}`}
-                  onClick={() => setOpen(on ? null : i)}
-                  className="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 text-start font-sans text-sm text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
-                >
-                  <ChevronDown
-                    className={cn(
-                      "size-4 shrink-0 text-muted-foreground transition-transform",
-                      on && "rotate-180"
+        <SortableList
+          count={value.length}
+          nameOf={(i) => titleOf(value[i], i) || `${noun} ${i + 1}`}
+          onMove={(from, to) => {
+            // The open row stays open where it lands.
+            setOpen(open === from ? to : null);
+            onChange(moved(value, from, to));
+          }}
+        >
+          {value.map((item, i) => {
+            const title = titleOf(item, i) || `${noun} ${i + 1}`;
+            const on = open === i;
+            return (
+              <SortableItem key={i} index={i}>
+                {(drag) => (
+                  <li
+                    ref={drag.ref}
+                    style={drag.style}
+                    className={cn("p-1.5", drag.dragging && "rounded-lg bg-card shadow-md")}
+                  >
+                    <div className="flex items-center">
+                      <DragHandle handle={drag.handle} label={title} />
+                      <button
+                        type="button"
+                        aria-expanded={on}
+                        aria-label={`تعديل ${noun} ${i + 1}: ${title}`}
+                        onClick={() => setOpen(on ? null : i)}
+                        className="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 text-start font-sans text-sm text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+                      >
+                        <ChevronDown
+                          className={cn(
+                            "size-4 shrink-0 text-muted-foreground transition-transform",
+                            on && "rotate-180"
+                          )}
+                        />
+                        {leadOf?.(item)}
+                        <span className="truncate">{title}</span>
+                      </button>
+                      <RowActions
+                        list={value}
+                        index={i}
+                        name={`${noun} ${i + 1}`}
+                        onChange={(next) => {
+                          setOpen(null);
+                          onChange(next);
+                        }}
+                      />
+                    </div>
+                    {on && (
+                      <div className="space-y-2 px-1.5 pb-2 pt-1">
+                        {children(item, i, (next) =>
+                          onChange(value.map((x, n) => (n === i ? next : x)))
+                        )}
+                      </div>
                     )}
-                  />
-                  {leadOf?.(item)}
-                  <span className="truncate">{title}</span>
-                </button>
-                <RowActions
-                  list={value}
-                  index={i}
-                  name={`${noun} ${i + 1}`}
-                  onChange={(next) => {
-                    setOpen(null);
-                    onChange(next);
-                  }}
-                />
-              </div>
-              {on && (
-                <div className="space-y-2 px-1.5 pb-2 pt-1">
-                  {children(item, i, (next) => onChange(value.map((x, n) => (n === i ? next : x))))}
-                </div>
-              )}
-            </li>
-          );
-        })}
+                  </li>
+                )}
+              </SortableItem>
+            );
+          })}
+        </SortableList>
         {!value.length && (
           <li className="p-4 text-center font-sans text-sm text-muted-foreground">{empty}</li>
         )}
@@ -311,46 +333,42 @@ export function PartsControl({
 }) {
   const label = (v: string) => options.find((o) => o.value === v)?.label ?? v;
   const hidden = options.filter((o) => !value.includes(o.value));
-  const move = (i: number, by: number) => {
-    const next = [...value];
-    [next[i], next[i + by]] = [next[i + by], next[i]];
-    onChange(next);
-  };
   return (
     <ul className="divide-y divide-border rounded-xl border border-border">
-      {value.map((v, i) => (
-        <li key={v} className="flex items-center p-1 ps-3">
-          <span className="flex-1 font-sans text-sm text-foreground">{label(v)}</span>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            disabled={i === 0}
-            aria-label={`تقديم ${label(v)}`}
-            onClick={() => move(i, -1)}
-          >
-            <ArrowUp />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            disabled={i === value.length - 1}
-            aria-label={`تأخير ${label(v)}`}
-            onClick={() => move(i, 1)}
-          >
-            <ArrowDown />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={`إخفاء ${label(v)}`}
-            onClick={() => onChange(value.filter((x) => x !== v))}
-          >
-            <Eye />
-          </Button>
-        </li>
-      ))}
+      <SortableList
+        count={value.length}
+        nameOf={(i) => label(value[i])}
+        onMove={(from, to) => onChange(moved(value, from, to))}
+      >
+        {value.map((v, i) => (
+          <SortableItem key={v} index={i}>
+            {(drag) => (
+              <li
+                ref={drag.ref}
+                style={drag.style}
+                className={cn(
+                  "flex items-center p-1",
+                  drag.dragging && "rounded-lg bg-card shadow-md"
+                )}
+              >
+                <DragHandle handle={drag.handle} label={label(v)} />
+                <span className="flex-1 ps-1 font-sans text-sm text-foreground">{label(v)}</span>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`إخفاء ${label(v)}`}
+                  onClick={() => onChange(value.filter((x) => x !== v))}
+                >
+                  <Eye />
+                </Button>
+              </li>
+            )}
+          </SortableItem>
+        ))}
+      </SortableList>
+      {/* Hidden parts have no place yet; their names line up with the ones above. */}
       {hidden.map((o) => (
-        <li key={o.value} className="flex items-center bg-muted/50 p-1 ps-3">
+        <li key={o.value} className="flex items-center bg-muted/50 p-1 ps-8">
           <span className="flex-1 font-sans text-sm text-muted-foreground">{o.label}</span>
           <Button
             variant="ghost"

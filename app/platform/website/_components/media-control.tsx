@@ -1,7 +1,7 @@
 "use client";
 
 import { ImageIcon, Plus, Star, Upload, Video, X } from "lucide-react";
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition, type PointerEventHandler } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,6 +14,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { videoEmbed } from "@/lib/website/video";
+import { DragHandle, SortableItem, SortableList, moved } from "./sortable";
 import { useMediaLibrary } from "./media-library";
 
 /** An image or video: what is chosen now, and a way to the website's library. */
@@ -208,8 +209,8 @@ function Library({
 }
 
 /**
- * Several images in order. The first is the cover: it stands alone where only
- * one photo is shown. Opens the same library, where each click adds or takes
+ * Several images in order, dragged into place. The first is the cover: it
+ * stands alone where only one photo is shown. Opens the same library, where each click adds or takes
  * away a photo and every upload is added.
  */
 export function ImagesControl({
@@ -237,39 +238,64 @@ export function ImagesControl({
     <div className="space-y-2">
       {value.length > 0 && (
         <ul aria-label={label} className="grid grid-cols-3 gap-2">
-          {value.map((url, i) => (
-            <li
-              key={url}
-              className="relative overflow-hidden rounded-lg border border-border bg-muted"
-            >
-              <Thumb kind="image" url={url} className="aspect-[4/3] w-full" />
-              {i === 0 ? (
-                <span className="absolute start-1.5 top-1.5 rounded-md bg-background/90 px-1.5 py-0.5 font-sans text-[11px] font-medium text-foreground">
-                  الغلاف
-                </span>
-              ) : (
-                <Button
-                  variant="secondary"
-                  size="icon-sm"
-                  aria-label={`اجعل الصورة ${i + 1} الغلاف`}
-                  title="اجعلها الغلاف"
-                  onClick={() => toFront(i)}
-                  className="absolute start-1.5 top-1.5 bg-background/90 hover:bg-background"
-                >
-                  <Star />
-                </Button>
-              )}
-              <Button
-                variant="secondary"
-                size="icon-sm"
-                aria-label={`إزالة الصورة ${i + 1}`}
-                onClick={() => onChange(value.filter((u) => u !== url))}
-                className="absolute end-1.5 top-1.5 bg-background/90 hover:bg-background"
-              >
-                <X />
-              </Button>
-            </li>
-          ))}
+          <SortableList
+            grid
+            count={value.length}
+            nameOf={(i) => `الصورة ${i + 1}`}
+            onMove={(from, to) => onChange(moved(value, from, to))}
+          >
+            {value.map((url, i) => (
+              <SortableItem key={url} index={i} grid>
+                {(drag) => (
+                  <li
+                    ref={drag.ref}
+                    // The whole photo drags with a mouse. On touch screens the grip does,
+                    // so a swipe over the photos still scrolls the panel; it also takes the keyboard.
+                    onPointerDown={
+                      drag.handle.listeners?.onPointerDown as PointerEventHandler | undefined
+                    }
+                    style={drag.style}
+                    className={cn(
+                      "relative cursor-grab overflow-hidden rounded-lg border border-border bg-muted",
+                      drag.dragging && "cursor-grabbing shadow-md"
+                    )}
+                  >
+                    <Thumb kind="image" url={url} className="aspect-[4/3] w-full" />
+                    {i === 0 ? (
+                      <span className="absolute start-1.5 top-1.5 rounded-md bg-background/90 px-1.5 py-0.5 font-sans text-[11px] font-medium text-foreground">
+                        الغلاف
+                      </span>
+                    ) : (
+                      <Button
+                        variant="secondary"
+                        size="icon-sm"
+                        aria-label={`اجعل الصورة ${i + 1} الغلاف`}
+                        title="اجعلها الغلاف"
+                        onClick={() => toFront(i)}
+                        className="absolute start-1.5 top-1.5 bg-background/90 hover:bg-background"
+                      >
+                        <Star />
+                      </Button>
+                    )}
+                    <Button
+                      variant="secondary"
+                      size="icon-sm"
+                      aria-label={`إزالة الصورة ${i + 1}`}
+                      onClick={() => onChange(value.filter((u) => u !== url))}
+                      className="absolute end-1.5 top-1.5 bg-background/90 hover:bg-background"
+                    >
+                      <X />
+                    </Button>
+                    <DragHandle
+                      handle={drag.handle}
+                      label={`الصورة ${i + 1}`}
+                      className="absolute bottom-1.5 start-1.5 h-8 w-8 bg-background/90 text-foreground hover:bg-background"
+                    />
+                  </li>
+                )}
+              </SortableItem>
+            ))}
+          </SortableList>
         </ul>
       )}
       <div className="flex items-center justify-between gap-3">

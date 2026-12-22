@@ -24,6 +24,7 @@ Sidebars, toolbars, canvas controls, section list and reordering, property inspe
 - Always use the `interface-design` skill.
 - Build from shadcn/ui primitives in `@/components/ui`. Don't hand-roll dropdowns, dialogs, popovers or tabs.
 - Aim for a clean SaaS workspace hierarchy: one focal point (the canvas), quiet chrome, and one depth strategy.
+- **Lists are ordered by dragging.** Any list whose order matters uses `SortableList` / `SortableItem` / `DragHandle` from `app/platform/website/_components/sortable.tsx`, never up/down buttons.
 
 ### 2. Website themes & tokens → `ui-ux-pro-max`
 
