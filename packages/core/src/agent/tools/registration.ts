@@ -87,7 +87,7 @@ export function registerInClinicTool(ctx: AgentContext): DynamicStructuredTool {
             error: "الرقم غير صحيح. اطلب منه كتابة رقم الموبايل كاملاً (مثل 01012345678).",
           };
         }
-        const taken = await prisma.profile.findUnique({ where: { phone }, select: { id: true } });
+        const taken = await prisma.profile.findUnique({ where: { clinicId_phone: { clinicId: ctx.clinicId, phone } }, select: { id: true } });
         if (taken) {
           return {
             error:

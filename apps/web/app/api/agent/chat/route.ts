@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
-import { getHostClinic } from "@/lib/auth";
+import { getCurrentUser, getHostClinic } from "@/lib/auth";
 import { webAgentReply, guestWebAgentReply } from "@clinica/core/server/services/channels/web";
 
 export const runtime = "nodejs";
@@ -14,10 +13,7 @@ export const dynamic = "force-dynamic";
  * clinic to chat with.
  */
 export async function POST(request: NextRequest) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
 
   let body: { message?: string; conversationId?: string };
   try {

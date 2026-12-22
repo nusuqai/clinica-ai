@@ -5,12 +5,11 @@ import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Mail, ArrowLeft, CheckCircle2 } from "lucide-react";
-import { forgotPassword } from "@/server/actions/auth";
+import { authRequest } from "@/lib/auth-client";
 import {
   forgotPasswordSchema,
   type ForgotPasswordValues,
 } from "@clinica/core/lib/validations/auth";
-import { toFormData } from "@clinica/core/lib/form-data";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Alert } from "@/components/ui/alert";
@@ -29,8 +28,8 @@ export default function ForgotPasswordPage() {
   const handleSubmit = form.handleSubmit((values) => {
     setError(null);
     startTransition(async () => {
-      const result = await forgotPassword(toFormData(values));
-      if (result?.error) setError(result.error);
+      const { error } = await authRequest("forgot-password", values);
+      if (error) setError(error);
       else setSent(true);
     });
   });

@@ -8,13 +8,7 @@ import {
   type ExecutionContext,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import type { Response } from "express";
-import {
-  canAny,
-  findActiveClinic,
-  loadCurrentUser,
-  resolveClinicContext,
-} from "@clinica/core/lib/auth-context";
+import { canAny, findActiveClinic, resolveClinicContext } from "@clinica/core/lib/auth-context";
 import { ACCESS_RULE, type AccessRule } from "./access.decorators";
 import { isCrossOriginWrite, tenantSlug, type ApiRequest } from "./request";
 import { SessionService } from "./session.service";
@@ -42,14 +36,12 @@ export class AccessGuard implements CanActivate {
         `${context.getClass().name}.${context.getHandler().name} declares no access rule`
       );
     }
+    const req = context.switchToHttp().getRequest<ApiRequest>();
+    // Public routes too: signing in is one, and must not be done from another site.
+    if (isCrossOriginWrite(req)) throw new ForbiddenException("غير مصرح");
     if (rule.kind === "public") return true;
 
-    const http = context.switchToHttp();
-    const req = http.getRequest<ApiRequest>();
-    if (isCrossOriginWrite(req)) throw new ForbiddenException("غير مصرح");
-
-    const session = await this.sessions.verify(req, http.getResponse<Response>());
-    const user = session && (await loadCurrentUser(session.id, session.email));
+    const user = await this.sessions.verify(req);
     if (!user) throw new UnauthorizedException("يجب تسجيل الدخول أولاً");
     req.access = { user, clinic: null, ctx: null };
 

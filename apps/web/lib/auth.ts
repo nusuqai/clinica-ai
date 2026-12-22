@@ -1,35 +1,29 @@
 import "server-only";
 import { cache } from "react";
+import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
-import { clinicUrl } from "@clinica/core/lib/clinic-url";
+import { SESSION_COOKIE } from "@clinica/core/lib/auth/cookies";
+import { findAuthLink } from "@clinica/core/lib/auth/links";
 import {
   canAny,
   findActiveClinic,
-  firstMembership,
-  loadCurrentUser,
   resolveClinicContext,
   roleHome,
   type ClinicContext,
   type ClinicSummary,
   type CurrentUser,
 } from "@clinica/core/lib/auth-context";
+import { resolveSession } from "@clinica/core/server/services/auth";
 import type { Permission } from "@clinica/core/lib/permissions";
 import { getTenantSlug } from "@/lib/tenant";
-import type { Role } from "@prisma/client";
+import type { AuthTokenKind, Role } from "@prisma/client";
 
-export {
-  can,
-  canAny,
-  firstMembership,
-  firstPermittedHref,
-  roleHome,
-} from "@clinica/core/lib/auth-context";
+export { can, canAny, firstPermittedHref, roleHome } from "@clinica/core/lib/auth-context";
 export type { ClinicContext, ClinicSummary, CurrentUser } from "@clinica/core/lib/auth-context";
 
 // The Next.js side of auth/tenancy: session cookies, host and redirects. The rules
-// themselves are framework-free in @clinica/core/lib/auth-context. Identity lives on Profile; the per-clinic
-// role lives on ClinicMember.
+// themselves are framework-free in @clinica/core/lib/auth-context. An account belongs
+// to one clinic (User.clinicId); its role there lives on ClinicMember.
 //
 // The clinic is ALWAYS resolved from the request's host (see lib/tenant.ts) —
 // never from a URL segment or a cookie — so pages, layouts and server actions
@@ -40,19 +34,35 @@ export type { ClinicContext, ClinicSummary, CurrentUser } from "@clinica/core/li
 // `cache` dedupes per request: a layout and its page both asking who the user is
 // (or which clinic this is) costs one round trip, not two.
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
-
-  return loadCurrentUser(user.id, user.email ?? "");
+  const [jar, slug] = await Promise.all([cookies(), getTenantSlug()]);
+  return resolveSession(jar.get(SESSION_COOKIE)?.value, slug);
 });
 
 export async function requireUser(): Promise<CurrentUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   return user;
+}
+
+/**
+ * Where a signed-in visitor of this host belongs, or null to show them the login
+ * form: signed out, or no longer a member here (signing in again sorts that out).
+ */
+export async function signedInHome(): Promise<string | null> {
+  if (await getTenantSlug()) {
+    const ctx = await getClinicContext();
+    return ctx && roleHome(ctx.role);
+  }
+  return (await getCurrentUser()) ? "/platform" : null;
+}
+
+/** For the pages behind emailed links: the link's token, if it is still good. */
+export async function requireAuthLink(
+  token: string | string[] | undefined,
+  kind: AuthTokenKind
+): Promise<string> {
+  if (typeof token !== "string" || !(await findAuthLink(token, kind))) redirect("/auth/error");
+  return token;
 }
 
 // ─── Clinic (tenant) access ───────────────────────────────────────────────────
@@ -135,33 +145,4 @@ export async function requirePlatformAdmin(): Promise<CurrentUser> {
   const user = await requireUser();
   if (!user.profile.isPlatformAdmin) redirect("/login");
   return user;
-}
-
-// ─── Redirect helpers ─────────────────────────────────────────────────────────
-
-/**
- * Where a signed-in user continues to from the ROOT domain: the platform
- * console for platform admins, otherwise their clinic's subdomain (multi-clinic
- * users get their first clinic for now — a picker can come later). Absolute,
- * because it crosses hosts.
- */
-export async function continueHrefFor(user: CurrentUser): Promise<string> {
-  if (user.profile.isPlatformAdmin) return "/platform";
-  const membership = await firstMembership(user.id);
-  return membership ? clinicUrl(membership.slug, roleHome(membership.role)) : "/login";
-}
-
-/**
- * Sends a user from the root domain into their clinic. Called right after a
- * platform-side login, so it has to cross hosts — hence an absolute URL.
- */
-export async function redirectToUserClinic(
-  userId: string,
-  isPlatformAdmin: boolean
-): Promise<never> {
-  if (isPlatformAdmin) redirect("/platform");
-
-  const membership = await firstMembership(userId);
-  if (!membership) redirect("/login");
-  redirect(clinicUrl(membership.slug, roleHome(membership.role)));
 }

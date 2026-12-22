@@ -5,13 +5,12 @@ import Link from "next/link";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, ShieldCheck, RotateCw } from "lucide-react";
-import { verifyClinicSignup, resendClinicSignupOtp } from "@/server/actions/auth";
+import { authRequest } from "@/lib/auth-client";
 import {
   OTP_LENGTH,
   verifyOtpSchema,
   type VerifyOtpValues,
 } from "@clinica/core/lib/validations/auth";
-import { toFormData } from "@clinica/core/lib/form-data";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Alert } from "@/components/ui/alert";
@@ -49,8 +48,8 @@ export function VerifyOtpForm({ clinicName, email, initialResendIn }: Props) {
   const handleSubmit = form.handleSubmit((values) => {
     setError(null);
     startTransition(async () => {
-      const result = await verifyClinicSignup(toFormData(values));
-      if (result?.error) setError(result.error);
+      const { error } = await authRequest("register/verify", values);
+      if (error) setError(error);
     });
   });
 
@@ -59,17 +58,11 @@ export function VerifyOtpForm({ clinicName, email, initialResendIn }: Props) {
     setError(null);
     setInfo(null);
     setResending(true);
-    const fd = new FormData();
-    fd.set("email", email);
-    const result = await resendClinicSignupOtp(fd);
+    const { error, retryAfter } = await authRequest("register/resend");
     setResending(false);
-    if (result?.success) {
-      setInfo("تم إرسال رمز جديد إلى بريدك.");
-      setResendIn(result.retryAfter ?? 60);
-    } else if (result?.error) {
-      setError(result.error);
-      if (result.retryAfter) setResendIn(result.retryAfter);
-    }
+    if (error) setError(error);
+    else setInfo("تم إرسال رمز جديد إلى بريدك.");
+    if (retryAfter) setResendIn(retryAfter);
   }
 
   return (

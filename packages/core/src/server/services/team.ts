@@ -1,15 +1,16 @@
 import "#server-only";
 import { Prisma, Role } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
-import { createAdminClient } from "../../lib/supabase/admin";
-import {
-  authAccountsByIds,
-  authEmailsByIds,
-  findAuthUserIdByEmail,
-} from "../../lib/supabase/auth-users";
+import { hashPassword } from "../../lib/auth/password";
 import { sendTeamInvite } from "../../lib/email/send-auth-email";
 import { sanitizePermissions, type Permission } from "../../lib/permissions";
-import { isSyntheticEmail } from "./patients";
+import {
+  AccountTakenError,
+  accountsByIds,
+  createAccount,
+  emailsByIds,
+  findAccountByEmail,
+} from "./accounts";
 import { ok, err, type Result } from "./_result";
 
 // The clinic's team: its ADMINs and its STAFF (members holding a custom
@@ -192,7 +193,7 @@ export async function listTeamMembers(clinicId: string): Promise<TeamMember[]> {
       user: { select: { id: true, fullName: true, phone: true } },
     },
   });
-  const accounts = await authAccountsByIds(members.map((m) => m.user.id));
+  const accounts = await accountsByIds(members.map((m) => m.user.id));
 
   return members.map((m) => ({
     id: m.user.id,
@@ -282,9 +283,9 @@ export async function setTeamMemberBranches(args: {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
- * Adds someone to the clinic's team. A new email gets an account (random
- * password, pre-confirmed) and a set-password link; an existing account is
- * attached as-is and told to sign in. Refuses to convert a DOCTOR (they keep
+ * Adds someone to the clinic's team. A new email gets an account and a
+ * set-password link; an existing account of THIS clinic (a patient, say) is
+ * promoted and told to sign in. Refuses to convert a DOCTOR (they keep
  * their own dashboard) or to re-invite someone already on the team.
  */
 export async function inviteTeamMember(args: {
@@ -310,35 +311,15 @@ export async function inviteTeamMember(args: {
   if (!branches.ok) return branches;
 
   try {
-    let userId = await findAuthUserIdByEmail(email);
-    let isNewAccount = false;
+    const account = await findAccountByEmail(args.clinic.id, email);
+    if (!account && fullName.length < 2) return err("الاسم مطلوب");
 
-    if (!userId) {
-      if (fullName.length < 2) return err("الاسم مطلوب");
-      const { data, error } = await createAdminClient().auth.admin.createUser({
-        email,
-        password: globalThis.crypto.randomUUID(),
-        email_confirm: true,
-        user_metadata: { full_name: fullName },
-      });
-      if (error || !data.user) return err(error?.message ?? "تعذّر إنشاء الحساب");
-      userId = data.user.id;
-      isNewAccount = true;
-    }
-
-    // The auth trigger normally creates the Profile; upsert covers trigger lag
-    // and never overwrites an existing person's name.
-    const profile = await prisma.profile.upsert({
-      where: { id: userId },
-      update: {},
-      create: { id: userId, fullName: fullName || email },
-      select: { fullName: true },
-    });
-
-    const existing = await prisma.clinicMember.findUnique({
-      where: { userId_clinicId: { userId, clinicId: args.clinic.id } },
-      select: { role: true },
-    });
+    const existing = account
+      ? await prisma.clinicMember.findUnique({
+          where: { userId_clinicId: { userId: account.id, clinicId: args.clinic.id } },
+          select: { role: true },
+        })
+      : null;
     if (existing?.role === Role.ADMIN || existing?.role === Role.STAFF) {
       return err("هذا الحساب عضو في فريق العيادة بالفعل");
     }
@@ -346,10 +327,11 @@ export async function inviteTeamMember(args: {
       return err("هذا الحساب مسجّل كطبيب في العيادة ولا يمكن إضافته كموظف");
     }
 
-    const memberWhere = { userId_clinicId: { userId, clinicId: args.clinic.id } };
-    await prisma.$transaction(async (tx) => {
+    const profile = await prisma.$transaction(async (tx) => {
+      const userId =
+        account?.id ?? (await createAccount(tx, { clinicId: args.clinic.id, fullName, email }));
       const member = await tx.clinicMember.upsert({
-        where: memberWhere,
+        where: { userId_clinicId: { userId, clinicId: args.clinic.id } },
         update: { role: target.data.role, clinicRoleId: target.data.clinicRoleId },
         create: {
           userId,
@@ -357,9 +339,10 @@ export async function inviteTeamMember(args: {
           role: target.data.role,
           clinicRoleId: target.data.clinicRoleId,
         },
-        select: { id: true },
+        select: { id: true, user: { select: { id: true, fullName: true } } },
       });
       await writeBranchSelection(tx, member.id, branches.data);
+      return member.user;
     });
 
     // Best-effort: the membership stands even if the email fails — the admin is
@@ -367,11 +350,12 @@ export async function inviteTeamMember(args: {
     let emailSent = false;
     try {
       const sent = await sendTeamInvite({
+        userId: profile.id,
         email,
         name: profile.fullName || fullName || null,
         clinicName: args.clinic.name,
         roleName: target.data.label,
-        isNewAccount,
+        isNewAccount: !account?.passwordHash,
         clinicSlug: args.clinic.slug,
       });
       emailSent = sent.ok;
@@ -391,7 +375,7 @@ export async function inviteTeamMember(args: {
  * sent. Platform console only — it is how a demo or hand-delivered account is
  * made, so the email need not be a real inbox.
  *
- * Always a brand-new account. An email that already has one is refused rather
+ * Always a brand-new account. An email that already has one here is refused rather
  * than attached: setting a password on someone's existing account would be a
  * takeover, and attaching it would silently ignore the password just typed.
  */
@@ -412,40 +396,18 @@ export async function createAdminWithPassword(args: {
   });
   if (!clinic) return err("العيادة غير موجودة");
 
-  const taken = "هذا البريد الإلكتروني مسجّل بحساب آخر، استخدم بريداً مختلفاً";
-  if (await findAuthUserIdByEmail(email)) return err(taken);
-
-  const admin = createAdminClient();
-  const { data, error } = await admin.auth.admin.createUser({
-    email,
-    password: args.password,
-    email_confirm: true,
-    user_metadata: { full_name: fullName },
-  });
-  if (error || !data.user) {
-    // Lost a race with another create for the same email.
-    if (error?.code === "email_exists" || /already (been )?registered/i.test(error?.message ?? ""))
-      return err(taken);
-    if (error?.code === "weak_password") return err("كلمة المرور ضعيفة، اختر كلمة أقوى");
-    return err(error?.message ?? "تعذّر إنشاء الحساب");
-  }
-  const userId = data.user.id;
-
   try {
-    // The auth trigger normally creates the Profile; upsert covers trigger lag.
-    await prisma.profile.upsert({
-      where: { id: userId },
-      update: {},
-      create: { id: userId, fullName },
-    });
-    await prisma.clinicMember.create({
-      data: { userId, clinicId: clinic.id, role: Role.ADMIN },
+    const userId = await createAccount(prisma, {
+      clinicId: clinic.id,
+      fullName,
+      email,
+      passwordHash: await hashPassword(args.password),
+      role: Role.ADMIN,
     });
     return ok({ userId });
   } catch (e) {
-    // Don't leave a login behind that belongs to no clinic.
+    if (e instanceof AccountTakenError) return err(e.message);
     console.error("Failed to create clinic admin:", e);
-    await admin.auth.admin.deleteUser(userId).catch(() => {});
     return err("تعذّرت إضافة المدير");
   }
 }
@@ -472,12 +434,13 @@ export async function resendTeamInvite(args: {
     return err("العضو غير موجود في فريق العيادة");
   }
 
-  const account = (await authAccountsByIds([args.userId])).get(args.userId);
+  const account = (await accountsByIds([args.userId])).get(args.userId);
   if (!account?.email) return err("لا يوجد بريد إلكتروني لهذا العضو");
   if (account.hasSignedIn) return err("هذا العضو سجّل الدخول بالفعل ولا يحتاج إلى دعوة");
 
   try {
     const sent = await sendTeamInvite({
+      userId: args.userId,
       email: account.email,
       name: member.user.fullName || null,
       clinicName: args.clinic.name,
@@ -592,7 +555,7 @@ export async function removeTeamMember(args: {
 export interface PatientListItem {
   id: string;
   fullName: string;
-  /** Empty while the login email is still a WhatsApp placeholder. */
+  /** Empty until they have a login. */
   email: string;
   phone: string | null;
   appointmentCount: number;
@@ -611,7 +574,7 @@ export async function listPatients(clinicId: string): Promise<PatientListItem[]>
   });
   const ids = members.map((m) => m.user.id);
   const [emails, counts] = await Promise.all([
-    authEmailsByIds(ids),
+    emailsByIds(ids),
     prisma.appointment.groupBy({
       by: ["patientId"],
       where: { clinicId, patientId: { in: ids } },
@@ -620,15 +583,12 @@ export async function listPatients(clinicId: string): Promise<PatientListItem[]>
   ]);
   const countByPatient = new Map(counts.map((c) => [c.patientId, c._count._all]));
 
-  return members.map((m) => {
-    const email = emails.get(m.user.id) ?? "";
-    return {
-      id: m.user.id,
-      fullName: m.user.fullName,
-      email: isSyntheticEmail(email) ? "" : email,
-      phone: m.user.phone,
-      appointmentCount: countByPatient.get(m.user.id) ?? 0,
-      joinedAt: m.createdAt,
-    };
-  });
+  return members.map((m) => ({
+    id: m.user.id,
+    fullName: m.user.fullName,
+    email: emails.get(m.user.id) ?? "",
+    phone: m.user.phone,
+    appointmentCount: countByPatient.get(m.user.id) ?? 0,
+    joinedAt: m.createdAt,
+  }));
 }

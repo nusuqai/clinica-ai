@@ -263,7 +263,7 @@ async function loadConversation(conversationId: string): Promise<ConvInfo | null
  * Matches (or eagerly provisions) the Profile behind a WhatsApp contact and
  * links it to the conversation. Shared by the text and voice handlers.
  *
- * Profiles are keyed by phone; a hidden-phone (username) contact can't be
+ * Profiles are keyed by phone within the clinic; a hidden-phone (username) contact can't be
  * matched that way, so it runs info-only until it registers in-chat. Eager
  * onboarding provisions a brand-new visible number as a PATIENT the moment it
  * writes in (when WhatsApp gave a usable name), so the PATIENT tools are bound
@@ -288,7 +288,7 @@ async function resolveProfileAndLink(
   const { phone, userId } = contact;
   let profile = phone
     ? await prisma.profile.findUnique({
-        where: { phone },
+        where: { clinicId_phone: { clinicId, phone } },
         select: { id: true, fullName: true },
       })
     : null;

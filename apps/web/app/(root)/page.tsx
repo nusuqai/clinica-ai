@@ -1,4 +1,4 @@
-import { continueHrefFor, getCurrentUser, getHostClinicOrNotFound } from "@/lib/auth";
+import { getCurrentUser, getHostClinicOrNotFound } from "@/lib/auth";
 import { prisma } from "@clinica/core/lib/prisma";
 import { ClinicLanding } from "@/components/landing/clinic-landing";
 import { MarketingNav } from "@/components/marketing/marketing-nav";
@@ -13,15 +13,14 @@ import { SaasFaq } from "@/components/marketing/saas-faq";
 
 // `/` is host-dependent: a clinic's subdomain serves that clinic's public
 // landing page, and the root domain serves the master SaaS landing page below,
-// which markets the platform to clinics and routes a signed-in visitor onward
-// into their own clinic.
+// which markets the platform to clinics. Only platform admins sign in there.
 export default async function LandingPage() {
   const clinic = await getHostClinicOrNotFound();
   if (clinic) return <ClinicLanding clinic={clinic} />;
 
   const user = await getCurrentUser();
   const isAuthenticated = !!user;
-  const continueHref = user ? await continueHrefFor(user) : "/login";
+  const continueHref = user ? "/platform" : "/login";
 
   const clinicCount = await prisma.clinic.count({ where: { isActive: true } });
 

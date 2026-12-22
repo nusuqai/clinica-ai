@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { LucideIcon, ChevronRight, ChevronDown, LogOut, Bell, Coins } from "lucide-react";
-import { signOut } from "@/server/actions/auth";
+import { signOut } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";

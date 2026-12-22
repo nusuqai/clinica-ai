@@ -12,7 +12,14 @@ const nextConfig: NextConfig = {
   // Paths the API has taken over. The browser stays on the clinic's own host, so
   // the session cookie goes along and there is no CORS.
   async rewrites() {
-    return [{ source: "/api/realtime", destination: `${apiUrl}/api/realtime` }];
+    return ["/api/realtime", "/api/auth/:path*"].map((source) => ({
+      source,
+      destination: apiUrl + source,
+    }));
+  },
+  // Links emailed before accounts moved here no longer work: say so.
+  async redirects() {
+    return [{ source: "/auth/confirm", destination: "/auth/error", permanent: false }];
   },
   // Trace server files from the monorepo root: core and node_modules live there.
   outputFileTracingRoot: path.join(import.meta.dirname, "../.."),

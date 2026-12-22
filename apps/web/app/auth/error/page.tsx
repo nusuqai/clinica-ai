@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
-// Shown when an emailed auth link is invalid or expired (verifyOtp failed in
-// /auth/confirm). Kept outside the (auth) layout so it renders standalone.
+// Shown when an emailed auth link is invalid or expired (see
+// requireAuthLink). Kept outside the (auth) layout so it renders standalone.
 export default function AuthErrorPage() {
   return (
     <div

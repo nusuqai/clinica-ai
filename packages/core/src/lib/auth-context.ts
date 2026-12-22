@@ -60,11 +60,19 @@ const clinicSelect = {
   kind: true,
 } as const;
 
-/** The signed-in user for a verified auth user id, or null without a Profile. */
+/** What CurrentUser needs from a Profile. */
+export const currentUserSelect = {
+  id: true,
+  fullName: true,
+  phone: true,
+  isPlatformAdmin: true,
+} as const;
+
+/** The user with this id, or null. Trusts the id: see resolveSession for a login. */
 export async function loadCurrentUser(id: string, email: string): Promise<CurrentUser | null> {
   const profile = await prisma.profile.findUnique({
     where: { id },
-    select: { id: true, fullName: true, phone: true, isPlatformAdmin: true },
+    select: currentUserSelect,
   });
   return profile ? { id, email, profile } : null;
 }
@@ -166,16 +174,4 @@ export function roleHome(role: Role): string {
   // shows their appointments, history and records inline and carries the chat
   // assistant + booking. See the removal of app/(clinic)/dashboard.
   return "/";
-}
-
-/** A user's first clinic membership, used to route them in from the root domain. */
-export async function firstMembership(
-  userId: string
-): Promise<{ role: Role; slug: string } | null> {
-  const membership = await prisma.clinicMember.findFirst({
-    where: { userId, clinic: { isActive: true } },
-    orderBy: { createdAt: "asc" },
-    select: { role: true, clinic: { select: { slug: true } } },
-  });
-  return membership ? { role: membership.role, slug: membership.clinic.slug } : null;
 }

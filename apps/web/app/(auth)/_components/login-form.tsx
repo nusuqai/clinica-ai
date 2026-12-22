@@ -4,10 +4,9 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Mail, Lock, ArrowLeft, UserPlus } from "lucide-react";
-import { signIn, joinClinic } from "@/server/actions/auth";
+import { Mail, Lock, ArrowLeft } from "lucide-react";
+import { authRequest } from "@/lib/auth-client";
 import { loginSchema, type LoginValues } from "@clinica/core/lib/validations/auth";
-import { toFormData } from "@clinica/core/lib/form-data";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Alert } from "@/components/ui/alert";
@@ -20,12 +19,7 @@ interface Props {
 
 export function LoginForm({ clinicName }: Props) {
   const [error, setError] = useState<string | null>(null);
-  const [needsJoin, setNeedsJoin] = useState(false);
-  // Held only to re-authenticate on "create account here" — the non-member
-  // sign-in is logged out server-side, so joinClinic must sign in again.
-  const [creds, setCreds] = useState<LoginValues | null>(null);
   const [isPending, startTransition] = useTransition();
-  const [isJoining, startJoin] = useTransition();
 
   const form = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
@@ -35,25 +29,11 @@ export function LoginForm({ clinicName }: Props) {
 
   const handleSubmit = form.handleSubmit((values) => {
     setError(null);
-    setNeedsJoin(false);
     startTransition(async () => {
-      const result = await signIn(toFormData(values));
-      if (result && "error" in result) setError(result.error);
-      else if (result && "needsJoin" in result) {
-        // Known account, but not a member of this clinic yet.
-        setCreds(values);
-        setNeedsJoin(true);
-      }
+      const { error } = await authRequest("login", values);
+      if (error) setError(error);
     });
   });
-
-  function handleJoin() {
-    if (!creds) return;
-    startJoin(async () => {
-      const res = await joinClinic(toFormData(creds));
-      if (res?.error) setError(res.error);
-    });
-  }
 
   return (
     <div className="relative z-10 w-full max-w-md">
@@ -72,7 +52,7 @@ export function LoginForm({ clinicName }: Props) {
         <p className="font-sans text-sm text-text/50">
           {clinicName
             ? `سجّل دخولك للوصول إلى حسابك في ${clinicName}`
-            : "أدخل بياناتك للوصول إلى حسابك"}
+            : "هذه الصفحة لإدارة المنصة. لحسابك في عيادة، سجّل الدخول من رابط موقع العيادة."}
         </p>
       </div>
 
@@ -83,88 +63,49 @@ export function LoginForm({ clinicName }: Props) {
         </Alert>
       )}
 
-      {needsJoin ? (
-        // Account exists on the platform but isn't registered at THIS clinic yet.
-        <div className="flex flex-col items-center gap-4 py-4 text-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-accent/10">
-            <UserPlus className="h-7 w-7 text-accent" />
-          </div>
-          <div>
-            <p className="font-heading text-lg font-bold text-text">
-              حسابك غير مسجّل في {clinicName}
-            </p>
-            <p className="mt-1 font-sans text-sm text-text/50">
-              لديك حساب على المنصة، لكنه غير مرتبط بهذه العيادة بعد. أنشئ حسابك في {clinicName}{" "}
-              للمتابعة.
-            </p>
-          </div>
-          <Button
-            size="lg"
-            onClick={handleJoin}
-            loading={isJoining}
-            className="w-full rounded-2xl font-semibold shadow-lg shadow-primary/20"
-          >
-            {!isJoining && <UserPlus />}
-            {isJoining ? "جارٍ إنشاء الحساب..." : `إنشاء حسابي في ${clinicName}`}
-          </Button>
-          <Button
-            variant="link"
-            size="sm"
-            onClick={() => {
-              setNeedsJoin(false);
-              setError(null);
-              setCreds(null);
-            }}
-            className="text-text/40 hover:text-text/60 hover:no-underline"
-          >
-            تسجيل الدخول بحساب آخر
-          </Button>
-        </div>
-      ) : (
-        <form className="space-y-5" onSubmit={handleSubmit} noValidate>
-          <FormField
-            control={form.control}
-            type="email"
-            name="email"
-            label="البريد الإلكتروني"
-            labelClassName="text-text/70"
-            required
-            size="lg"
-            startIcon={<Mail />}
-            placeholder="name@example.com"
-          />
+      <form className="space-y-5" onSubmit={handleSubmit} noValidate>
+        <FormField
+          control={form.control}
+          type="email"
+          name="email"
+          label="البريد الإلكتروني"
+          labelClassName="text-text/70"
+          required
+          size="lg"
+          startIcon={<Mail />}
+          placeholder="name@example.com"
+        />
 
-          <FormField
-            control={form.control}
-            type="password"
-            name="password"
-            label="كلمة المرور"
-            labelClassName="text-text/70"
-            labelAction={
-              <Link
-                href="/forgot-password"
-                className="font-sans text-xs text-accent transition-colors hover:text-accent/70"
-              >
-                نسيت كلمة المرور؟
-              </Link>
-            }
-            required
-            size="lg"
-            startIcon={<Lock />}
-            placeholder="••••••••"
-          />
+        <FormField
+          control={form.control}
+          type="password"
+          name="password"
+          label="كلمة المرور"
+          labelClassName="text-text/70"
+          labelAction={
+            <Link
+              href="/forgot-password"
+              className="font-sans text-xs text-accent transition-colors hover:text-accent/70"
+            >
+              نسيت كلمة المرور؟
+            </Link>
+          }
+          required
+          size="lg"
+          startIcon={<Lock />}
+          placeholder="••••••••"
+        />
 
-          <Button
-            type="submit"
-            size="lg"
-            loading={isPending}
-            className="mt-2 w-full rounded-2xl font-semibold shadow-lg shadow-primary/20"
-          >
-            {!isPending && <ArrowLeft />}
-            {isPending ? "جارٍ تسجيل الدخول..." : "تسجيل الدخول"}
-          </Button>
-        </form>
-      )}
+        <Button
+          type="submit"
+          size="lg"
+          loading={isPending}
+          className="mt-2 w-full rounded-2xl font-semibold shadow-lg shadow-primary/20"
+        >
+          {!isPending && <ArrowLeft />}
+          {isPending ? "جارٍ تسجيل الدخول..." : "تسجيل الدخول"}
+        </Button>
+      </form>
 
       {/* Self sign-up exists only inside a clinic. */}
       {clinicName && (

@@ -1,5 +1,5 @@
-import { notFound } from "next/navigation";
-import { getHostClinic } from "@/lib/auth";
+import { notFound, redirect } from "next/navigation";
+import { getHostClinic, signedInHome } from "@/lib/auth";
 import { RegisterForm } from "../_components/register-form";
 
 // Self sign-up only exists inside a clinic — an account is always created as a
@@ -12,6 +12,8 @@ export default async function RegisterPage({
   const { phone } = await searchParams;
   const clinic = await getHostClinic();
   if (!clinic) notFound();
+  const home = await signedInHome();
+  if (home) redirect(home);
 
   return <RegisterForm clinicName={clinic.name} initialPhone={phone ?? ""} />;
 }

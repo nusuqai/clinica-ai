@@ -36,3 +36,20 @@ export function isCrossOriginWrite(req: Request): boolean {
     return true; // "null" and other opaque origins
   }
 }
+
+/** The browser's address, for rate limits. The proxy in front (Vercel, Caddy)
+ *  writes `x-forwarded-for` itself, so its first entry isn't the client's word. */
+export function clientIp(req: Request): string {
+  const forwarded = req.headers["x-forwarded-for"];
+  const first = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(",")[0].trim();
+  return first || req.socket.remoteAddress || "unknown";
+}
+
+export function readCookie(req: Request, name: string): string | undefined {
+  for (const pair of req.headers.cookie?.split(";") ?? []) {
+    const eq = pair.indexOf("=");
+    // Our tokens are base64url, so there is nothing to decode.
+    if (eq > 0 && pair.slice(0, eq).trim() === name) return pair.slice(eq + 1).trim();
+  }
+  return undefined;
+}

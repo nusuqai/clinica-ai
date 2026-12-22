@@ -1,8 +1,8 @@
 import "#server-only";
 import { branchIdFilter, doctorBranchFilter, type BranchScope } from "../../lib/branch-scope";
 import { prisma } from "../../lib/prisma";
-import { createAdminClient } from "../../lib/supabase/admin";
-import { authEmailsByIds } from "../../lib/supabase/auth-users";
+import { AccountTakenError, createAccount, deleteAccount, emailsByIds } from "./accounts";
+import { hashPassword } from "../../lib/auth/password";
 import { personSearch, personSearchSql } from "./_search";
 import { ok, err, type Result } from "./_result";
 import { fittingStartSlots, lengthWith, serviceFit, visitMinutes } from "./booking";
@@ -488,7 +488,7 @@ export async function listDoctorsPage(
       });
       if (!opts?.withEmail) return doctors.map((d) => toView(d));
       // Emails for this page only.
-      const emailMap = await authEmailsByIds(
+      const emailMap = await emailsByIds(
         doctors.flatMap((d) => (d.profileId ? [d.profileId] : []))
       );
       return doctors.map((d) => toView(d, d.profileId ? (emailMap.get(d.profileId) ?? "") : ""));
@@ -552,9 +552,7 @@ export async function listDoctors(
     include: linkedProfileSelect,
     orderBy: { fullName: "asc" },
   });
-  const emailMap = await authEmailsByIds(
-    doctors.flatMap((d) => (d.profileId ? [d.profileId] : []))
-  );
+  const emailMap = await emailsByIds(doctors.flatMap((d) => (d.profileId ? [d.profileId] : [])));
   return doctors.map((d) => toView(d, d.profileId ? (emailMap.get(d.profileId) ?? "") : ""));
 }
 
@@ -573,12 +571,8 @@ export async function getDoctor(
   });
   if (!doctor) return null;
 
-  let email = "";
-  if (doctor.profileId) {
-    const { data: authUser } = await createAdminClient().auth.admin.getUserById(doctor.profileId);
-    email = authUser?.user?.email ?? "";
-  }
-  return toView(doctor, email);
+  const { profileId } = doctor;
+  return toView(doctor, profileId ? ((await emailsByIds([profileId])).get(profileId) ?? "") : "");
 }
 
 /** Resolve the Doctor record for a logged-in user (via their linked account). */
@@ -640,19 +634,13 @@ export async function createDoctor(
 }
 
 /**
- * Create a doctor together with a login account:
- * 1. Create auth user (confirmed).
- * 2. Add a DOCTOR membership in the clinic.
- * 3. Create the Doctor row linked to that account (profileId).
- * On failure after step 1, the auth user is deleted to avoid orphans.
+ * Create a doctor together with a login account that works at once: the account,
+ * its DOCTOR membership and the Doctor row, all or nothing.
  */
 export async function createDoctorAccount(
   input: CreateDoctorAccountInput
 ): Promise<Result<{ id: string; fullName: string }>> {
-  const admin = createAdminClient();
-
-  // Solo clinic: fail fast, before an auth account is created for nothing. The
-  // locked re-check inside the transaction below is the real guard.
+  // Solo clinic: fail fast. The locked re-check in the transaction is the real guard.
   if (await isSoloClinic(input.clinicId)) {
     if (!input.specialtyId) return err(SOLO_SPECIALTY_REQUIRED_ERROR);
     const active = await prisma.doctor.count({
@@ -661,48 +649,18 @@ export async function createDoctorAccount(
     if (active > 0) return err(SOLO_DOCTOR_LIMIT_ERROR);
   }
 
-  const { data: authData, error: authError } = await admin.auth.admin.createUser({
-    email: input.email,
-    password: input.password,
-    email_confirm: true,
-    user_metadata: { full_name: input.fullName, phone: input.phone || null },
-  });
-
-  if (authError) {
-    const m = authError.message.toLowerCase();
-    if (
-      m.includes("already registered") ||
-      m.includes("already been registered") ||
-      m.includes("email address") ||
-      authError.code === "email_exists"
-    ) {
-      return err("هذا البريد الإلكتروني مسجل بالفعل.");
-    }
-    return err(authError.message);
-  }
-
-  const userId = authData.user.id;
-
   try {
-    // The DB trigger creates the identity profile; ensure it exists.
-    let profile = await prisma.profile.findUnique({ where: { id: userId } });
-    if (!profile) {
-      await new Promise((r) => setTimeout(r, 500));
-      profile = await prisma.profile.findUnique({ where: { id: userId } });
-    }
-    if (!profile) {
-      await prisma.profile.create({
-        data: { id: userId, fullName: input.fullName, phone: input.phone || null },
-      });
-    }
-
+    const passwordHash = await hashPassword(input.password);
     const doctor = await prisma.$transaction(async (tx) => {
       const blocked = await assertCanActivateDoctor(tx, input.clinicId);
       if (blocked) throw new SoloDoctorError(blocked);
-      await tx.clinicMember.upsert({
-        where: { userId_clinicId: { userId, clinicId: input.clinicId } },
-        update: { role: Role.DOCTOR },
-        create: { userId, clinicId: input.clinicId, role: Role.DOCTOR },
+      const userId = await createAccount(tx, {
+        clinicId: input.clinicId,
+        fullName: input.fullName,
+        email: input.email,
+        phone: input.phone,
+        passwordHash,
+        role: Role.DOCTOR,
       });
       return tx.doctor.create({
         data: {
@@ -734,8 +692,7 @@ export async function createDoctorAccount(
 
     return ok({ id: doctor.id, fullName: doctor.fullName });
   } catch (e) {
-    await admin.auth.admin.deleteUser(userId);
-    if (e instanceof SoloDoctorError) return err(e.message);
+    if (e instanceof SoloDoctorError || e instanceof AccountTakenError) return err(e.message);
     const msg = e instanceof Error ? e.message : "خطأ غير متوقع";
     return err(`فشل إنشاء حساب الطبيب: ${msg}`);
   }
@@ -746,27 +703,20 @@ export async function linkDoctorAccount(
   doctorId: string,
   input: { email: string; password: string }
 ): Promise<Result<void>> {
-  const admin = createAdminClient();
-
   const doctor = await prisma.doctor.findUnique({ where: { id: doctorId } });
   if (!doctor) return err("الطبيب غير موجود");
   if (doctor.profileId) return err("هذا الطبيب لديه حساب بالفعل.");
 
-  const { data: authData, error: authError } = await admin.auth.admin.createUser({
-    email: input.email,
-    password: input.password,
-    email_confirm: true,
-    user_metadata: { full_name: doctor.fullName, phone: doctor.phone },
-  });
-  if (authError) return err(authError.message);
-
-  const userId = authData.user.id;
   try {
+    const passwordHash = await hashPassword(input.password);
     await prisma.$transaction(async (tx) => {
-      await tx.clinicMember.upsert({
-        where: { userId_clinicId: { userId, clinicId: doctor.clinicId } },
-        update: { role: Role.DOCTOR },
-        create: { userId, clinicId: doctor.clinicId, role: Role.DOCTOR },
+      const userId = await createAccount(tx, {
+        clinicId: doctor.clinicId,
+        fullName: doctor.fullName,
+        email: input.email,
+        phone: doctor.phone,
+        passwordHash,
+        role: Role.DOCTOR,
       });
       await tx.doctor.update({
         where: { id: doctorId },
@@ -775,7 +725,6 @@ export async function linkDoctorAccount(
     });
     return ok(undefined);
   } catch (e) {
-    await admin.auth.admin.deleteUser(userId);
     return err(e instanceof Error ? e.message : "فشل ربط الحساب بالطبيب");
   }
 }
@@ -880,11 +829,7 @@ export async function deleteDoctor(doctorId: string): Promise<Result<void>> {
 
     await prisma.doctor.delete({ where: { id: doctorId } });
 
-    if (doctor.profileId) {
-      const admin = createAdminClient();
-      // Removes the auth user (profile + memberships cascade in DB).
-      await admin.auth.admin.deleteUser(doctor.profileId);
-    }
+    if (doctor.profileId) await deleteAccount(doctor.profileId);
     return ok(undefined);
   } catch (e) {
     return err(e instanceof Error ? e.message : "فشل حذف الطبيب");

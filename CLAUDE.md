@@ -3,12 +3,14 @@
 ## Layout (npm workspaces)
 
 - `apps/web`: the Next.js app. `@/…` imports resolve here.
-- `apps/api`: the NestJS API. It is replacing the server side of `apps/web` and Supabase step by step; today it serves `/api/health`, `/api/me` and `/api/realtime` (the live inbox).
+- `apps/api`: the NestJS API. It is replacing the server side of `apps/web` and Supabase step by step; today it serves `/api/health`, `/api/me`, `/api/auth` (signing in) and `/api/realtime` (the live inbox).
 - `packages/core`: services, AI agent and shared `lib`, imported as `@clinica/core/…`. Framework-free: no `next/*`, no React, no Nest. Use relative imports inside it, and `import "#server-only"` for modules that must not reach the browser.
 - `packages/db`: Prisma schema and migrations.
 
 Rules:
 
+- An account belongs to **one clinic** (`User.clinicId`; null for platform admins). The same person at two clinics is two users. Look people up by email or phone only together with a clinic, and create logins only with `createAccount` (`packages/core/src/server/services/accounts.ts`). See `docs/auth.md`.
+- The web middleware only checks that a session cookie exists. Every page, server action and route handler must check access itself (`apps/web/lib/auth.ts`); a check in a layout does not protect its pages.
 - Every API route needs an access decorator (`apps/api/src/auth/access.decorators.ts`). A route without one is refused.
 - Live updates: the visibility rule for each event is `realtimeEventFor` in `packages/core/src/server/services/realtime.ts`. In the browser use the hooks in `apps/web/hooks/use-realtime-messages.ts`, and pair them with `useRealtimeResync` to refetch after a gap.
 - Files: `packages/core/src/lib/storage.ts` over any S3-compatible provider (`docs/storage.md`). Browsers upload with `uploadToTarget` (`apps/web/lib/upload.ts`); whoever records an upload checks it with `statPatientMedia` first.

@@ -20,17 +20,18 @@ Moving the app means replacing the hosted services below, or keeping them.
 | **Vercel**                            | Hosting Next.js (pages, server actions, API routes, middleware)                                | whole app                                                                             |
 | **Vercel Domains API**                | Registering each clinic subdomain `{slug}.clinica-ai.nusuqai.com` (Hobby plan has no wildcard) | `lib/vercel/domains.ts`, `server/actions/clinics.ts`                                  |
 | **Supabase Postgres**                 | Main database (via Prisma)                                                                     | `prisma/`                                                                             |
-| **Supabase Auth**                     | Password login, OTP, sessions (`getUser`, `signInWithPassword`, `verifyOtp`, …)                | middleware, `app/(auth)/`, ~20 call sites                                             |
+| **Accounts and sign-in**              | Our own, served by the API ([auth.md](auth.md))                                                | `apps/api/src/auth/`                                                                  |
 | **File storage (S3-compatible)**      | Patient media, voice notes, attachments, clinic logos ([storage.md](storage.md))               | `packages/core/src/lib/storage.ts`                                                    |
-| **Supabase Realtime**                 | Live inbox and escalations                                                                     | `hooks/use-realtime-messages.ts`, `supabase_realtime` publication                     |
+| **Live inbox**                        | Postgres LISTEN/NOTIFY, streamed by the API                                                    | `apps/api/src/realtime/`                                                              |
 | **Inbox RLS**                         | Row-level security on messages/conversations (uses `auth.uid()`)                               | `prisma/migrations/20261117000002_*` (skipped automatically on non-Supabase Postgres) |
 | **`pg_cron` + `pg_net` + vault**      | Message debounce: calls `/api/cron/process-debounce` every 15 s                                | `prisma/sql/debounce-pgcron.sql`                                                      |
 | **Inngest Cloud**                     | Background jobs (e.g. WhatsApp history sync)                                                   | `app/api/inngest/route.ts`, `lib/inngest/`                                            |
 | **Evolution API**                     | Unofficial WhatsApp (WhatsApp Web sockets). Already self-hosted with Docker + Caddy            | `docker/evolution/`                                                                   |
 | OpenAI, Resend, LangSmith, Meta Graph | External APIs                                                                                  | not affected by the hosting choice                                                    |
 
-**Rule of thumb:** Vercel is easy to replace. **Supabase Auth, Storage and
-Realtime** account for most of the migration effort.
+> **Updated Dec 2026:** auth, files and the live inbox no longer use Supabase, only the
+> database does. The options below were written before that, so where they mention
+> Supabase Auth, Storage or Realtime, that work is done.
 
 ---
 

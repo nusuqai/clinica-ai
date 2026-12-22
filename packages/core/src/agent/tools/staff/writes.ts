@@ -494,7 +494,7 @@ const createPatient: WriteAction<typeof createPatientSchema> = {
     if (mailAddr && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mailAddr))
       return { error: "البريد الإلكتروني غير صالح" };
     const existing = await prisma.profile.findUnique({
-      where: { phone: number },
+      where: { clinicId_phone: { clinicId: ctx.clinicId, phone: number } },
       select: {
         id: true,
         fullName: true,
@@ -568,7 +568,7 @@ async function planPatientUpdate(
     phone = phoneFromChat(args.phone);
     if (!phone) return { error: "رقم الهاتف غير صالح — اكتبه مثل 01012345678 أو 201012345678" };
     if (phone !== current.phone) {
-      const taken = await prisma.profile.findUnique({ where: { phone }, select: { id: true } });
+      const taken = await prisma.profile.findUnique({ where: { clinicId_phone: { clinicId: ctx.clinicId, phone } }, select: { id: true } });
       if (taken && taken.id !== args.patientId)
         return { error: "هذا الرقم مسجّل بحساب آخر" };
     }

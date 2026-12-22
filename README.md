@@ -1,12 +1,13 @@
 # Clinica AI
 
-A clinic management platform built with Next.js, Supabase, and Prisma, with an
+A clinic management platform built with Next.js, NestJS, Postgres and Prisma, with an
 AI agent (LangChain/LangGraph) that handles WhatsApp-based patient interactions.
 
 ## Stack
 
 - **Framework:** Next.js 15 (App Router) + React 19
-- **Database:** Supabase (Postgres, Auth) via Prisma ORM
+- **Database:** Postgres (hosted on Supabase for now) via Prisma ORM
+- **Accounts:** our own, one per clinic ([docs/auth.md](docs/auth.md))
 - **Files:** any S3-compatible storage ([docs/storage.md](docs/storage.md))
 - **AI Agent:** LangChain + LangGraph, traced with LangSmith
 - **Messaging:** WhatsApp via Evolution API
@@ -91,6 +92,7 @@ production build against a specific env locally.
 | `prisma:migrate` / `:dev` / `:prod`                   | Create and apply a new migration                          |
 | `prisma:push`                                         | Push schema changes without a migration (local only)      |
 | `prisma:deploy` / `:dev` / `:prod`                    | Apply existing migrations (CI/production)                 |
+| `accounts:report` / `:dev` / `:prod`                  | Who the accounts-per-clinic migration splits (reads only) |
 | `prisma:studio` / `:dev` / `:prod`                    | Open Prisma Studio                                        |
 | `supabase:start` / `supabase:stop` / `supabase:reset` | Manage the local Supabase stack                           |
 | `tunnel`                                              | Expose localhost via ngrok (for WhatsApp webhook testing) |
@@ -100,12 +102,12 @@ production build against a specific env locally.
 ```bash
 npm run api            # NestJS on http://localhost:4000 (API_PORT), against .env.local
 npm run test:db:up     # once: throwaway Postgres on port 55432, in memory
-npm test               # tenant isolation, permissions, booking, API access guard
+npm test               # tenant isolation, sign-in, permissions, booking, API access guard
 ```
 
-Run `npm run api` alongside `npm run dev`: the live inbox (`/api/realtime`) comes from the API,
-and Next forwards it there (`API_URL`). Without it the site works, but new messages only show
-after a reload.
+Run `npm run api` alongside `npm run dev`: signing in (`/api/auth`) and the live inbox
+(`/api/realtime`) come from the API, and Next forwards them there (`API_URL`). Without it
+nobody can sign in.
 
 `npm test` always uses the throwaway database, never the one in your `.env` files.
 

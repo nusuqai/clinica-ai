@@ -1,10 +1,9 @@
 import "#server-only";
 import { Prisma, Role } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
-import { createAdminClient } from "../../lib/supabase/admin";
-import { findAuthUserIdByEmail, authEmailsByIds } from "../../lib/supabase/auth-users";
 import { paginate, mapPage, type PageRequest, type Paginated } from "../../lib/pagination";
-import { attachLoginEmail, isSyntheticEmail } from "./patients";
+import { deleteAccount, emailsByIds, findAccountByEmail, normalizeEmail } from "./accounts";
+import { attachLoginEmail } from "./patients";
 import { sendEmailChange } from "../../lib/email/send-auth-email";
 import { normalizePhone, isValidPhone } from "../../lib/phone";
 import { ok, err, type Result } from "./_result";
@@ -29,7 +28,7 @@ export interface ClinicUserDetail {
   role: Role;
   createdAt: Date;
   appointmentCount: number;
-  /** False while the login email is still a WhatsApp placeholder (@wa.local). */
+  /** False until they have a login email (WhatsApp / walk-in patients). */
   claimed: boolean;
 }
 
@@ -37,8 +36,7 @@ export interface ClinicUserDetail {
 
 /**
  * One page of a clinic's members with their per-clinic role, newest first.
- * `query` matches name or phone. Emails come from auth.users for just this page
- * (blank while the account is an unclaimed WhatsApp placeholder).
+ * `query` matches name or phone. The email is blank until they have a login.
  */
 export async function listUsers(
   clinicId: string,
@@ -67,22 +65,20 @@ export async function listUsers(
       }),
     () => prisma.clinicMember.count({ where })
   );
-  const emailMap = await authEmailsByIds(page.items.map((m) => m.user.id));
+  const emailMap = await emailsByIds(page.items.map((m) => m.user.id));
   return mapPage(page, (m) => ({
     id: m.user.id,
     fullName: m.user.fullName,
     phone: m.user.phone,
     role: m.role,
     createdAt: m.createdAt,
-    // Unclaimed WhatsApp accounts carry a placeholder login — not an email to show.
-    email: isSyntheticEmail(emailMap.get(m.user.id)) ? "" : (emailMap.get(m.user.id) ?? ""),
+    email: emailMap.get(m.user.id) ?? "",
   }));
 }
 
 /**
  * One clinic member's full detail for the admin user page. Returns null if the
- * user isn't a member of this clinic (keeps the page tenant-scoped). Email comes
- * from a single targeted `getUserById`, not a listUsers scan.
+ * user isn't a member of this clinic (keeps the page tenant-scoped).
  */
 export async function getClinicUser(
   userId: string,
@@ -93,16 +89,17 @@ export async function getClinicUser(
     select: {
       role: true,
       createdAt: true,
-      user: { select: { id: true, fullName: true, phone: true } },
+      user: {
+        select: { id: true, fullName: true, phone: true, user: { select: { email: true } } },
+      },
     },
   });
   if (!member) return null;
 
-  const [{ data: authUser }, appointmentCount] = await Promise.all([
-    createAdminClient().auth.admin.getUserById(userId),
-    prisma.appointment.count({ where: { patientId: userId, clinicId } }),
-  ]);
-  const email = authUser?.user?.email ?? "";
+  const appointmentCount = await prisma.appointment.count({
+    where: { patientId: userId, clinicId },
+  });
+  const email = member.user.user.email ?? "";
 
   return {
     id: member.user.id,
@@ -112,7 +109,7 @@ export async function getClinicUser(
     createdAt: member.createdAt,
     email,
     appointmentCount,
-    claimed: !isSyntheticEmail(email),
+    claimed: email !== "",
   };
 }
 
@@ -170,7 +167,7 @@ export async function updatePatientProfile(
 
 /**
  * Change a member's login email — sends a VERIFICATION link to the new address;
- * the change only applies once they click it (via /auth/confirm, email_change).
+ * the change only applies once they click it (/confirm-email).
  */
 export async function changePatientEmail(
   userId: string,
@@ -181,29 +178,31 @@ export async function changePatientEmail(
   // if it could ever be pointed at a team member (see updatePatientProfile).
   const member = await prisma.clinicMember.findFirst({
     where: { userId, clinicId, role: Role.PATIENT },
-    select: { user: { select: { fullName: true } }, clinic: { select: { slug: true } } },
+    select: {
+      user: {
+        select: { fullName: true, user: { select: { email: true, passwordHash: true } } },
+      },
+      clinic: { select: { slug: true } },
+    },
   });
   if (!member) return err("المريض غير موجود في هذه العيادة");
 
-  const newEmail = newEmailRaw.trim().toLowerCase();
+  const newEmail = normalizeEmail(newEmailRaw);
   if (!newEmail) return err("البريد الإلكتروني مطلوب");
 
-  const admin = createAdminClient();
-  const { data: authUser } = await admin.auth.admin.getUserById(userId);
-  const currentEmail = authUser?.user?.email ?? "";
-  if (currentEmail.toLowerCase() === newEmail) {
+  const login = member.user.user;
+  if (login.email === newEmail) {
     return err("هذا هو البريد الحالي بالفعل");
   }
 
-  const clash = await findAuthUserIdByEmail(newEmail);
-  if (clash && clash !== userId) {
+  const clash = await findAccountByEmail(clinicId, newEmail);
+  if (clash && clash.id !== userId) {
     return err("هذا البريد مستخدم بحساب آخر");
   }
 
-  // Never-claimed account (WhatsApp / added by the team): there is no real old
-  // address and no password yet, so the email_change link would leave it unable
-  // to log in. Set the email directly and send a set-password link instead.
-  if (isSyntheticEmail(currentEmail)) {
+  // No password yet (WhatsApp / added by the team): confirming an address wouldn't
+  // let them sign in. Set the email and send a set-password link instead.
+  if (!login.passwordHash) {
     const res = await attachLoginEmail({ profileId: userId, email: newEmail, clinicId });
     if (!res.ok) return err(res.error);
     if (!res.invited) return err("تم حفظ البريد لكن تعذّر إرسال رابط تعيين كلمة المرور");
@@ -212,7 +211,7 @@ export async function changePatientEmail(
 
   try {
     await sendEmailChange({
-      currentEmail,
+      userId,
       newEmail,
       name: member.user.fullName,
       // The patient confirms on their own clinic's host.
@@ -244,9 +243,7 @@ export async function updateUserRole(
 
 export async function deleteUser(userId: string): Promise<Result<void>> {
   try {
-    const admin = createAdminClient();
-    const { error } = await admin.auth.admin.deleteUser(userId);
-    if (error) return err(error.message);
+    await deleteAccount(userId);
     return ok(undefined);
   } catch (e) {
     return err(e instanceof Error ? e.message : "فشل حذف المستخدم");

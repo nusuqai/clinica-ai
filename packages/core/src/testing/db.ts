@@ -27,9 +27,16 @@ export async function makeClinic(data: { isActive?: boolean } = {}) {
 }
 export type TestClinic = Awaited<ReturnType<typeof makeClinic>>;
 
-export function makeProfile(data: { isPlatformAdmin?: boolean } = {}) {
+/** An account: of a clinic, or (for a platform admin) of none. */
+export function makeProfile(data: { clinicId?: string; isPlatformAdmin?: boolean } = {}) {
+  const { clinicId } = data;
   return prisma.profile.create({
-    data: { id: crypto.randomUUID(), fullName: `user ${unique()}`, ...data },
+    data: {
+      fullName: `user ${unique()}`,
+      isPlatformAdmin: data.isPlatformAdmin,
+      user: { create: { clinicId } },
+      ...(clinicId && { clinic: { connect: { id: clinicId } } }),
+    },
   });
 }
 
@@ -38,7 +45,7 @@ type MemberOptions =
   | { role: "STAFF"; permissions: string[]; branchIds?: string[] };
 
 export async function makeMember(clinicId: string, options: MemberOptions) {
-  const profile = await makeProfile();
+  const profile = await makeProfile({ clinicId });
   const staff = options.role === "STAFF" ? options : null;
   await prisma.clinicMember.create({
     data: {

@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
-import { getHostClinic } from "@/lib/auth";
+import { getCurrentUser, getHostClinic } from "@/lib/auth";
 import { webVoiceReply, guestWebVoiceReply } from "@clinica/core/server/services/channels/web";
 
 export const runtime = "nodejs";
@@ -15,10 +14,7 @@ const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
  * reply as JSON (no SSE) — `{ transcript, reply, audioMessageId, handoff, … }`.
  */
 export async function POST(request: NextRequest) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
 
   // Same guest model as /api/agent/chat: a signed-in member speaks to their
   // clinic's agent; an anonymous visitor on a clinic host speaks as a guest

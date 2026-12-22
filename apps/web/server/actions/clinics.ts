@@ -5,8 +5,7 @@ import { revalidatePlatform } from "@/lib/platform/revalidate";
 import { ClinicKind, ClinicRequestStatus, Role, type Prisma } from "@prisma/client";
 import { prisma } from "@clinica/core/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { createAdminClient } from "@clinica/core/lib/supabase/admin";
-import { findAuthUserIdByEmail } from "@clinica/core/lib/supabase/auth-users";
+import { createAccount } from "@clinica/core/server/services/accounts";
 import { paginate, pageRequest } from "@clinica/core/lib/pagination";
 import { ensureClinicAiCredit } from "@clinica/core/server/services/aiCredit";
 import {
@@ -221,27 +220,6 @@ export async function submitClinicRequest(formData: FormData) {
 
 // ─── Platform admin: manage requests ──────────────────────────────────────────
 
-async function getOrCreateAuthUser(
-  admin: ReturnType<typeof createAdminClient>,
-  email: string,
-  fullName: string,
-  phone: string | null
-): Promise<string> {
-  const { data, error } = await admin.auth.admin.createUser({
-    email,
-    password: globalThis.crypto.randomUUID(),
-    email_confirm: true,
-    user_metadata: { full_name: fullName, phone },
-  });
-  if (!error && data.user) return data.user.id;
-
-  // Email already registered — reuse that account.
-  const found = await findAuthUserIdByEmail(email);
-  if (found) return found;
-
-  throw new Error(error?.message ?? "تعذّر إنشاء حساب المستخدم");
-}
-
 export async function rejectClinicRequest(requestId: string) {
   const reviewer = await requirePlatform();
   const request = await prisma.clinicRequest.update({
@@ -293,7 +271,6 @@ export async function createClinic(formData: FormData) {
     return { error: "اسم وبريد مدير العيادة مطلوبان" };
   }
 
-  const admin = createAdminClient();
   try {
     // A slug typed by hand is used exactly as typed, or refused — silently
     // renaming it to "x-2" would hand the clinic a subdomain nobody chose.
@@ -313,22 +290,7 @@ export async function createClinic(formData: FormData) {
       slug = await uniqueSlug(name);
     }
 
-    // Create (or reuse) the auth account that will manage this clinic, then set
-    // it up as the clinic's ADMIN — same path as approving a clinic request.
-    const userId = await getOrCreateAuthUser(admin, adminEmail, adminName, adminPhone);
-
-    let profile = await prisma.profile.findUnique({ where: { id: userId } });
-    if (!profile) {
-      await new Promise((r) => setTimeout(r, 500));
-      profile = await prisma.profile.findUnique({ where: { id: userId } });
-    }
-    if (!profile) {
-      await prisma.profile.create({
-        data: { id: userId, fullName: adminName, phone: adminPhone },
-      });
-    }
-
-    const clinic = await prisma.$transaction(async (tx) => {
+    const { clinic, adminId } = await prisma.$transaction(async (tx) => {
       const c = await tx.clinic.create({
         data: {
           name,
@@ -346,10 +308,13 @@ export async function createClinic(formData: FormData) {
       await tx.branch.create({
         data: { clinicId: c.id, name: "الفرع الرئيسي", isMain: true },
       });
-      await tx.clinicMember.upsert({
-        where: { userId_clinicId: { userId, clinicId: c.id } },
-        update: { role: Role.ADMIN },
-        create: { userId, clinicId: c.id, role: Role.ADMIN },
+      // A new account even if they already manage another clinic: each has its own.
+      const adminId = await createAccount(tx, {
+        clinicId: c.id,
+        fullName: adminName,
+        email: adminEmail,
+        phone: adminPhone,
+        role: Role.ADMIN,
       });
       if (requestId) {
         // Guarded on PENDING so two admins approving at once can't both win:
@@ -365,7 +330,7 @@ export async function createClinic(formData: FormData) {
         });
         if (count === 0) throw new Error("تمت معالجة هذا الطلب بالفعل");
       }
-      return c;
+      return { clinic: c, adminId };
     });
 
     await ensureClinicAiCredit(clinic.id);
@@ -377,6 +342,7 @@ export async function createClinic(formData: FormData) {
     // requester gets the "your request was approved" wording.
     const sendInvite = requestId ? sendClinicApprovedInvite : sendClinicCreatedInvite;
     const invite = await sendInvite({
+      userId: adminId,
       email: adminEmail,
       name: adminName,
       clinicName: clinic.name,

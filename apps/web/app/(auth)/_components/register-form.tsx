@@ -5,10 +5,9 @@ import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Mail, Lock, User, Phone, ArrowLeft } from "lucide-react";
-import { startClinicSignup } from "@/server/actions/auth";
+import { authRequest } from "@/lib/auth-client";
 import { PHONE_EXAMPLE, normalizePhone } from "@clinica/core/lib/phone";
 import { registerSchema } from "@clinica/core/lib/validations/auth";
-import { toFormData } from "@clinica/core/lib/form-data";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Alert } from "@/components/ui/alert";
@@ -42,9 +41,9 @@ export function RegisterForm({ clinicName, initialPhone = "" }: Props) {
     setError(null);
     setNeedsLogin(false);
     startTransition(async () => {
-      const result = await startClinicSignup(toFormData(values));
-      if (result?.error) setError(result.error);
-      if (result?.needsLogin) setNeedsLogin(true);
+      const { error, needsLogin } = await authRequest("register", values);
+      if (error) setError(error);
+      if (needsLogin) setNeedsLogin(true);
     });
   });
 

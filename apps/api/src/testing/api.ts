@@ -5,15 +5,16 @@ import type { Type } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import type { Request } from "express";
 import { ROOT_DOMAIN } from "@clinica/core/lib/clinic-url";
+import { loadCurrentUser } from "@clinica/core/lib/auth-context";
 import { assertTestDatabase, type TestClinic } from "@clinica/core/testing/db";
 import { AppModule } from "../app.module";
-import { SessionService } from "../auth/session.service";
+import { CookieSessionService, SessionService } from "../auth/session.service";
 
-/** Signs in whoever `x-test-user` names; everything after that is the real thing. */
-class FakeSessions extends SessionService {
-  async verify(req: Request) {
+/** Signs in whoever `x-test-user` names, else falls back to the real cookie. */
+class FakeSessions extends CookieSessionService {
+  override async verify(req: Request) {
     const id = req.headers["x-test-user"];
-    return typeof id === "string" ? { id, email: "" } : null;
+    return typeof id === "string" ? loadCurrentUser(id, "") : super.verify(req);
   }
 }
 

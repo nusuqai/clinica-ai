@@ -1,6 +1,6 @@
+import { getCurrentUser } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { prisma } from "@clinica/core/lib/prisma";
-import { createClient } from "@/lib/supabase/server";
 import { getPatientMediaSignedUrl } from "@clinica/core/lib/storage";
 import type { AgentMessageMetadata } from "@clinica/core/agent/types";
 
@@ -18,10 +18,7 @@ export async function GET(
 ) {
   const { messageId } = await params;
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
   const message = await prisma.message.findFirst({

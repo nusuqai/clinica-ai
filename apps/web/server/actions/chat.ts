@@ -1,7 +1,6 @@
 "use server";
 
 import { Channel, type SenderType } from "@prisma/client";
-import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@clinica/core/lib/prisma";
 import {
   getOrCreateWebConversation,
@@ -11,7 +10,7 @@ import {
 } from "@clinica/core/server/services/agentSession";
 import { quoteKindOf, quoteSnippet } from "@clinica/core/lib/message-quote";
 import type { AgentMessageMetadata } from "@clinica/core/agent/types";
-import { getClinicContext } from "@/lib/auth";
+import { getCurrentUser, getClinicContext } from "@/lib/auth";
 import { isTeamRole } from "@clinica/core/server/services/staff/access";
 import { getOrCreateStaffWebConversation } from "@clinica/core/server/services/staff/link";
 
@@ -61,10 +60,7 @@ export interface WebChatState {
  * across sessions (HISTORY_LIMIT).
  */
 export async function getWebChatMessages(): Promise<WebChatState | null> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return null;
 
   const membership = await prisma.clinicMember.findFirst({

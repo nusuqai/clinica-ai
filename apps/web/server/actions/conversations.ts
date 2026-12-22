@@ -20,9 +20,7 @@ import { listInternalNotes, type InternalNoteItem } from "@clinica/core/server/s
  * The inbox list for the caller's own clinic, with the current filters.
  *
  * Returns null — NOT [] — when the caller's session/permission can't be
- * confirmed on this request (an expiring access token being refreshed by
- * several background calls at once, a blip reaching Supabase Auth…). The
- * inbox treats null as "keep what's on screen"; an [] here used to wipe the
+ * confirmed on this request. The inbox treats null as "keep what's on screen"; an [] here used to wipe the
  * whole list until a full page reload.
  */
 export async function fetchConversations(

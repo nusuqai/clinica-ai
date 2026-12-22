@@ -1,14 +1,22 @@
 import { z } from "zod";
 import { PHONE_EXAMPLE, isValidPhone, normalizePhone } from "../phone";
 
-// Shared by the auth forms (react-hook-form + zodResolver) and the server actions
-// in server/actions/auth.ts, so the browser and the server enforce the same rules.
+// Shared by the auth forms (react-hook-form + zodResolver) and the API
+// (apps/api/src/auth/auth.controller.ts), so the browser and the server enforce the same rules.
 
 const email = z
   .string()
   .trim()
   .min(1, "أدخل بريدك الإلكتروني.")
   .pipe(z.email("أدخل بريداً إلكترونياً صحيحاً."));
+
+// bcrypt reads no further than 72 bytes (36 Arabic letters).
+const BCRYPT_BYTES = 72;
+const newPassword = (min: number, message: string) =>
+  z
+    .string()
+    .min(min, message)
+    .refine((v) => new TextEncoder().encode(v).length <= BCRYPT_BYTES, "كلمة المرور طويلة جداً.");
 
 const requiredPassword = z.string().min(1, "أدخل كلمة المرور.");
 
@@ -30,7 +38,7 @@ export const registerSchema = z
         `أدخل رقم الهاتف بالصيغة الدولية بدون علامة (+) وبدون صفر في البداية: بادئة الدولة ثم الرقم، مثال: ${PHONE_EXAMPLE}`
       ),
     email,
-    password: z.string().min(6, "كلمة المرور يجب أن تكون 6 أحرف على الأقل."),
+    password: newPassword(6, "كلمة المرور يجب أن تكون 6 أحرف على الأقل."),
     confirmPassword: z.string().min(1, "أعد إدخال كلمة المرور."),
   })
   .refine((v) => v.password === v.confirmPassword, {
@@ -55,7 +63,7 @@ export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
 
 export const setPasswordSchema = z
   .object({
-    password: z.string().min(8, "كلمة المرور يجب أن تكون 8 أحرف على الأقل."),
+    password: newPassword(8, "كلمة المرور يجب أن تكون 8 أحرف على الأقل."),
     confirmPassword: z.string().min(1, "أعد إدخال كلمة المرور."),
   })
   .refine((v) => v.password === v.confirmPassword, {
@@ -63,6 +71,9 @@ export const setPasswordSchema = z
     path: ["confirmPassword"],
   });
 export type SetPasswordValues = z.infer<typeof setPasswordSchema>;
+
+/** The secret from an emailed link. */
+export const tokenSchema = z.object({ token: z.string().min(1).max(200) });
 
 /** First validation message, for server actions that return a single `{ error }`. */
 export function firstIssue(error: z.ZodError): string {

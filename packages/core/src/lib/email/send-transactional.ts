@@ -1,10 +1,10 @@
 import "#server-only";
 import { sendEmail, type SendEmailResult } from "./resend";
 import { requestReceivedEmail, clinicRejectedEmail, clinicLowUnitsAlertEmail } from "./templates";
-import { platformAdminEmails } from "../supabase/auth-users";
+import { platformAdminEmails } from "../../server/services/accounts";
 
 // ─── Transactional (no auth token) senders ────────────────────────────────────
-// Plain notifications with no Supabase token involved.
+// Plain notifications: no sign-in link involved.
 
 /** Acknowledge a newly submitted clinic request. */
 export async function sendRequestReceived(args: {

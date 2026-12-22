@@ -3,9 +3,8 @@
 import { notifyPatientCancelled } from "@clinica/core/server/services/staff/notifications";
 import { revalidatePath } from "next/cache";
 import { AppointmentStatus, Role } from "@prisma/client";
-import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@clinica/core/lib/prisma";
-import { getClinicContext, getHostClinic } from "@/lib/auth";
+import { getCurrentUser, getClinicContext, getHostClinic } from "@/lib/auth";
 import type { BranchScope } from "@clinica/core/lib/branch-scope";
 import * as DoctorService from "@clinica/core/server/services/doctors";
 import * as AppointmentService from "@clinica/core/server/services/appointments";
@@ -32,10 +31,7 @@ export async function updateProfileAction(
   fullName: string,
   phone: string | null
 ): Promise<{ ok: boolean; error?: string }> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { ok: false, error: "يجب تسجيل الدخول أولاً" };
 
   try {
@@ -61,10 +57,7 @@ export async function updateProfileAction(
 export async function cancelAppointmentAction(
   appointmentId: string
 ): Promise<{ ok: boolean; error?: string }> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return { ok: false, error: "يجب تسجيل الدخول أولاً" };
 
   const appointment = await prisma.appointment.findUnique({

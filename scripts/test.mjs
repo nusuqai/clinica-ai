@@ -11,6 +11,7 @@ const env = {
   DATABASE_URL,
   DIRECT_URL: DATABASE_URL,
   NEXT_PUBLIC_ROOT_DOMAIN: "localhost:3000",
+  APP_URL: "http://localhost:3000",
 };
 
 const run = (command, args) =>

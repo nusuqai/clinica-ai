@@ -4,18 +4,20 @@ import { useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Lock, ArrowLeft } from "lucide-react";
-import { setNewPassword } from "@/server/actions/auth";
+import { authRequest } from "@/lib/auth-client";
 import { setPasswordSchema, type SetPasswordValues } from "@clinica/core/lib/validations/auth";
-import { toFormData } from "@clinica/core/lib/form-data";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Alert } from "@/components/ui/alert";
 
 export default function SetPasswordForm({
+  token,
   title,
   subtitle,
   submitLabel,
 }: {
+  /** The secret from the emailed link. */
+  token: string;
   title: string;
   subtitle: string;
   submitLabel: string;
@@ -32,8 +34,8 @@ export default function SetPasswordForm({
   const handleSubmit = form.handleSubmit((values) => {
     setError(null);
     startTransition(async () => {
-      const result = await setNewPassword(toFormData(values));
-      if (result?.error) setError(result.error);
+      const { error } = await authRequest("password", { ...values, token });
+      if (error) setError(error);
     });
   });
 

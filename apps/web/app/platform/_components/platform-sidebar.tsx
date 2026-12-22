@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
-import { signOut } from "@/server/actions/auth";
+import { signOut } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 import {
   Sidebar,

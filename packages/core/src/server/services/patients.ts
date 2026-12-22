@@ -1,120 +1,88 @@
 import "#server-only";
 import { Role } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
-import { createAdminClient } from "../../lib/supabase/admin";
-import { findAuthUserIdByEmail } from "../../lib/supabase/auth-users";
 import { isValidPhone, normalizePhone } from "../../lib/phone";
 import { sendAccountInvite } from "../../lib/email/send-auth-email";
+import {
+  AccountTakenError,
+  accountError,
+  createAccount,
+  findAccountByEmail,
+  normalizeEmail,
+} from "./accounts";
 
-// Anonymous WhatsApp patients. A Profile cannot exist without a Supabase auth
-// user (profiles.id → auth.users.id), so we provision a REAL but incomplete auth
-// user: a synthetic email + a random password nobody knows. It backs the Profile
-// so the contact can book over WhatsApp, but it can't be logged into on the
-// website until "claimed" (real email + a password the user sets — see the
-// claim_web_login agent tool). Keyed by phone, which is globally unique on Profile.
-
-/** Placeholder login email for a not-yet-claimed WhatsApp account. */
-export function syntheticEmail(phone: string): string {
-  return `wa-${phone}@wa.local`;
-}
-
-/** True for a login email that is still an unclaimed WhatsApp placeholder. */
-export function isSyntheticEmail(email: string | null | undefined): boolean {
-  return !!email && email.toLowerCase().endsWith("@wa.local");
-}
-
-// The auth DB trigger normally creates the Profile from user_metadata; this is
-// the fallback for trigger lag (mirrors ensureProfile in server/actions/auth.ts).
-async function ensureProfile(userId: string, fullName: string, phone: string) {
-  let profile = await prisma.profile.findUnique({ where: { id: userId } });
-  if (!profile) {
-    await new Promise((r) => setTimeout(r, 500));
-    profile = await prisma.profile.findUnique({ where: { id: userId } });
-  }
-  if (!profile) {
-    await prisma.profile.create({ data: { id: userId, fullName, phone } });
-  }
-}
+// Patients known by phone (WhatsApp, or added by the team). They get an account
+// with no email or password: enough to book, but it can't sign in to the website
+// until it is claimed, with a real email and a password they set from its link.
+// A phone number identifies a person within one clinic only.
 
 /**
- * Resolve the Profile for a WhatsApp number, creating an anonymous account if the
- * number is brand-new, and ensure a PATIENT membership in the clinic. Idempotent:
- * concurrent messages for one phone converge on a single Profile (the unique
- * synthetic email + unique Profile.phone serialize the create; we refetch on race).
+ * The clinic's account for a phone number, created if it is new here, and always a
+ * member (PATIENT unless they already are something else). Two messages arriving at
+ * once end up with the same account.
  */
 export async function getOrCreatePatientByPhone(args: {
   clinicId: string;
   phone: string;
   name: string;
 }): Promise<{ profileId: string; created: boolean }> {
+  const { clinicId } = args;
   const phone = normalizePhone(args.phone);
-  const name = args.name?.trim() || "";
+  const existing = await findPatientByPhone(clinicId, phone);
+  if (existing) return existing;
+  try {
+    const profileId = await createAccount(prisma, {
+      clinicId,
+      phone,
+      fullName: args.name?.trim() || "",
+      role: Role.PATIENT,
+    });
+    return { profileId, created: true };
+  } catch (e) {
+    // Another message from the same number got there first.
+    const winner = e instanceof AccountTakenError && (await findPatientByPhone(clinicId, phone));
+    if (winner) return winner;
+    throw e;
+  }
+}
 
-  const existing = await prisma.profile.findUnique({
-    where: { phone },
+async function findPatientByPhone(clinicId: string, phone: string) {
+  const profile = await prisma.profile.findUnique({
+    where: { clinicId_phone: { clinicId, phone } },
     select: { id: true },
   });
-  if (existing) {
-    await prisma.clinicMember.upsert({
-      where: { userId_clinicId: { userId: existing.id, clinicId: args.clinicId } },
-      update: {},
-      create: { userId: existing.id, clinicId: args.clinicId, role: Role.PATIENT },
-    });
-    return { profileId: existing.id, created: false };
-  }
-
-  const admin = createAdminClient();
-  const email = syntheticEmail(phone);
-  const { data, error } = await admin.auth.admin.createUser({
-    email,
-    password: globalThis.crypto.randomUUID(),
-    email_confirm: true,
-    user_metadata: { full_name: name, phone },
-  });
-
-  let userId = data?.user?.id;
-  if (error || !userId) {
-    // Most likely a concurrent create for the same phone — the auth user (or its
-    // trigger-made Profile) already exists. Recover the id rather than fail.
-    const again = await prisma.profile.findUnique({ where: { phone }, select: { id: true } });
-    userId = again?.id ?? (await findAuthUserIdByEmail(email)) ?? undefined;
-    if (!userId) throw new Error(error?.message ?? "تعذّر إنشاء حساب المريض");
-  }
-
-  await ensureProfile(userId, name, phone);
+  if (!profile) return null;
   await prisma.clinicMember.upsert({
-    where: { userId_clinicId: { userId, clinicId: args.clinicId } },
+    where: { userId_clinicId: { userId: profile.id, clinicId } },
     update: {},
-    create: { userId, clinicId: args.clinicId, role: Role.PATIENT },
+    create: { userId: profile.id, clinicId, role: Role.PATIENT },
   });
-  return { profileId: userId, created: true };
+  return { profileId: profile.id, created: false };
 }
 
 /**
- * Give a not-yet-claimed account (synthetic WhatsApp email) its real login email
- * and email a set-password link. The email is set CONFIRMED directly — there is
- * no real old address to confirm from, and Supabase's email_change flow would
- * leave such an account half-changed (no password, and with "Secure email
- * change" on, stuck waiting for the placeholder address). Ownership of the new
- * address is still proven: the password can only be set from the emailed link.
- * Same account id, so appointments/history stay linked.
+ * Gives an account that never had a password its login email, and emails a link to
+ * set one. The address counts as theirs only through that link: without it there is
+ * still no password to sign in with. Same account, so their history stays with them.
  */
 export async function attachLoginEmail(args: {
   profileId: string;
   email: string;
   clinicId: string;
 }): Promise<{ ok: true; invited: boolean } | { ok: false; error: string }> {
-  const email = args.email.trim().toLowerCase();
-  const clash = await findAuthUserIdByEmail(email);
-  if (clash && clash !== args.profileId) {
-    return { ok: false, error: "هذا البريد الإلكتروني مستخدم بحساب آخر." };
-  }
-
-  const { error } = await createAdminClient().auth.admin.updateUserById(args.profileId, {
-    email,
-    email_confirm: true,
-  });
-  if (error) return { ok: false, error: "تعذّر ربط البريد بالحساب. تأكّد من صحة البريد." };
+  const email = normalizeEmail(args.email);
+  // Never touches an account someone already signs in with: that would hand it over.
+  const { count } = await prisma.user
+    .updateMany({
+      where: { id: args.profileId, clinicId: args.clinicId, passwordHash: null },
+      data: { email },
+    })
+    .catch((e) => {
+      if (accountError(e) instanceof AccountTakenError) return { count: -1 };
+      throw e;
+    });
+  if (count < 0) return { ok: false, error: "هذا البريد الإلكتروني مستخدم بحساب آخر." };
+  if (count === 0) return { ok: false, error: "لهذا الحساب بيانات دخول بالفعل." };
 
   const [clinic, profile] = await Promise.all([
     prisma.clinic.findUnique({ where: { id: args.clinicId }, select: { name: true, slug: true } }),
@@ -122,6 +90,7 @@ export async function attachLoginEmail(args: {
   ]);
   try {
     const sent = await sendAccountInvite({
+      userId: args.profileId,
       email,
       name: profile?.fullName || null,
       clinicName: clinic?.name ?? "",
@@ -148,9 +117,8 @@ export type CreateClinicPatientResult =
  * The clinic team adds a patient by hand (dashboard or team assistant). Phone is
  * the identity — only name + phone are required, exactly like the account the
  * WhatsApp agent creates. An optional email turns on website login
- * (set-password link). A number already registered on
- * the platform (another clinic) is linked to this clinic instead of duplicated,
- * and its account details are left untouched.
+ * (set-password link). Another clinic
+ * knowing the same number makes no difference: it is a new patient here.
  */
 export async function createClinicPatient(args: {
   clinicId: string;
@@ -167,9 +135,10 @@ export async function createClinicPatient(args: {
     return { ok: false, error: "البريد الإلكتروني غير صالح" };
 
   const existing = await prisma.profile.findUnique({
-    where: { phone },
+    where: { clinicId_phone: { clinicId: args.clinicId, phone } },
     select: {
       id: true,
+      user: { select: { passwordHash: true } },
       clinicMemberships: { where: { clinicId: args.clinicId }, select: { role: true } },
     },
   });
@@ -184,8 +153,8 @@ export async function createClinicPatient(args: {
   if (membership) return { ok: false, error: "هذا الرقم مسجّل لعضو في فريق العيادة" };
 
   if (email) {
-    const clash = await findAuthUserIdByEmail(email);
-    if (clash && clash !== existing?.id)
+    const clash = await findAccountByEmail(args.clinicId, email);
+    if (clash && clash.id !== existing?.id)
       return { ok: false, error: "هذا البريد الإلكتروني مستخدم بحساب آخر" };
   }
 
@@ -196,20 +165,17 @@ export async function createClinicPatient(args: {
     return { ok: false, error: e instanceof Error ? e.message : "تعذّر إنشاء حساب المريض" };
   }
 
-  // Only a still-unclaimed account gets the email; a real account keeps its own.
+  // Only an account without a login gets the email; a claimed one keeps its own.
   let invited = false;
   let emailError: string | undefined;
-  if (email) {
-    const { data } = await createAdminClient().auth.admin.getUserById(res.profileId);
-    if (isSyntheticEmail(data?.user?.email)) {
-      const att = await attachLoginEmail({
-        profileId: res.profileId,
-        email,
-        clinicId: args.clinicId,
-      });
-      if (att.ok) invited = att.invited;
-      else emailError = att.error;
-    }
+  if (email && !existing?.user.passwordHash) {
+    const att = await attachLoginEmail({
+      profileId: res.profileId,
+      email,
+      clinicId: args.clinicId,
+    });
+    if (att.ok) invited = att.invited;
+    else emailError = att.error;
   }
   return { ok: true, profileId: res.profileId, created: res.created, invited, emailError };
 }

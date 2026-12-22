@@ -583,8 +583,7 @@ export function patientTools(ctx: AgentContext): DynamicStructuredTool[] {
         }),
       },
       async ({ fullName, phone }) => {
-        // #38: intentionally NOT clinic-scoped — a Profile is one global identity
-        // (name/phone) shared across every clinic the patient belongs to.
+        // The account belongs to this clinic alone, so nothing changes elsewhere.
         const data: { fullName?: string; phone?: string } = {};
         if (fullName !== null) {
           if (!fullName.trim()) return { error: "الاسم لا يمكن أن يكون فارغاً." };
