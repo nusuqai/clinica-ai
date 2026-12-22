@@ -1,6 +1,15 @@
 import type { ComponentType } from "react";
 import type { ConfigValues, Field } from "@/lib/website/fields";
 import { same } from "@/lib/website/same";
+import {
+  interchangeable,
+  moveTo,
+  screenGroups,
+  sectionOn,
+  type Screen,
+  type SmallScreen,
+  type VariantShape,
+} from "@/lib/website/screens";
 import type { DataKey, RecordKind, SiteData, SiteSection } from "@/lib/website/types";
 
 export interface SectionProps<C> {
@@ -134,31 +143,77 @@ export function withConfig(
   return { ...section, config: Object.fromEntries(changes) };
 }
 
-/** Two options that hold the same kind of value, so it can move between them. */
-function interchangeable(a: Field | undefined, b: Field | undefined) {
-  if (!a || !b || a.shape || b.shape) return false;
-  const kind = ({ label, description, group, advanced, when, ...rest }: Field) => rest;
-  return same(kind(a), kind(b));
-}
+const shapeOf = (v: Variant): VariantShape => ({
+  id: v.id,
+  config: v.config,
+  fields: v.design.fields,
+});
+const finder = (component: SiteComponent) => (variant: string | undefined) =>
+  shapeOf(variantOf(component, { variant }));
 
 /**
  * Switches to another variant. What someone wrote stays wherever the new design
  * has a place for it; looks stay unless the new variant sets them itself.
  */
-export function withVariant(
+export const withVariant = (component: SiteComponent, section: SiteSection, id: string) =>
+  moveTo(
+    section,
+    shapeOf(variantOf(component, section)),
+    shapeOf(variantOf(component, { variant: id }))
+  );
+
+/** The section as one screen size draws it. */
+export const onScreen = (component: SiteComponent, section: SiteSection, screen: Screen) =>
+  sectionOn(section, screen, finder(component));
+
+/** Each different look of the section, with the screen sizes that show it. */
+export const screenCopies = (component: SiteComponent, section: SiteSection) =>
+  screenGroups(section, finder(component));
+
+/**
+ * Keeps what was changed while looking at a smaller screen. Texts, pictures and
+ * the section's own lists are the same everywhere, so they go to the section;
+ * the variant and the other options go to that screen size alone.
+ */
+export function withScreenEdit(
   component: SiteComponent,
   section: SiteSection,
-  id: string
+  screen: SmallScreen,
+  edited: SiteSection
 ): SiteSection {
-  const from = variantOf(component, section);
-  const to = variantOf(component, { variant: id });
-  const field = (v: Variant, key: string) => v.design.fields.find((f) => f.key === key);
-  const kept = Object.entries(section.config ?? {}).filter(
-    ([key]) =>
-      interchangeable(field(from, key), field(to, key)) &&
-      (field(to, key)!.group === "content" || !(key in to.config))
+  const base = variantOf(component, section);
+  const to = variantOf(component, edited);
+  const hadOwn = !!section.screens?.[screen];
+  // The screen with this variant and nothing changed yet: what each value is measured against.
+  const fresh = onScreen(
+    component,
+    { ...section, screens: { ...section.screens, [screen]: { variant: to.id } } },
+    screen
   );
-  return { ...section, variant: to.id, config: Object.fromEntries(kept) };
+  const before = fullConfig(component, fresh);
+  const after = fullConfig(component, edited);
+  const shared: ConfigValues = {};
+  const own: ConfigValues = {};
+  for (const key of Object.keys(after)) {
+    if (same(after[key], before[key])) continue;
+    const field = to.design.fields.find((f) => f.key === key);
+    const there = base.design.fields.find((f) => f.key === key);
+    if (field?.group === "content" && interchangeable(field, there)) shared[key] = after[key];
+    else own[key] = after[key];
+  }
+  const updated = Object.keys(shared).length
+    ? withConfig(component, section, { ...fullConfig(component, section), ...shared })
+    : section;
+  const inherited = onScreen(component, section, screen);
+  // Only content changed, on a screen without a design of its own: it keeps following.
+  const keepFollowing = !hadOwn && !Object.keys(own).length && to.id === inherited.variant;
+  const screens = { ...section.screens };
+  if (!keepFollowing) screens[screen] = { variant: to.id, config: own };
+  return {
+    ...updated,
+    own: edited.own,
+    screens: Object.keys(screens).length ? screens : undefined,
+  };
 }
 
 /** What a section shows: the clinic's data, with the section's own over it. */

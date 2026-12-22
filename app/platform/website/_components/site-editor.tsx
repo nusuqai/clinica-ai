@@ -290,6 +290,7 @@ export function SiteEditor({
             data={site.data}
             onChange={setCurrent}
             locked={essential ? ["screen"] : undefined}
+            perScreen
             actions={
               typeof selected === "number" ? (
                 <div className="flex gap-2">

@@ -1,7 +1,8 @@
 import type { SiteData, SiteSection } from "@/lib/website/types";
-import { dataFor, fullConfig, isEmptySection, variantOf } from "./define";
+import { dataFor, fullConfig, isEmptySection, screenCopies, variantOf } from "./define";
 import { getSiteComponent } from "./registry";
 import { canEmbed } from "./blocks";
+import { ScreenCopy } from "./screen-copy";
 import { NestedSectionProvider, SiteDataProvider } from "./site-root";
 
 /**
@@ -10,7 +11,18 @@ import { NestedSectionProvider, SiteDataProvider } from "./site-root";
  */
 export function SiteSectionView({ section, data }: { section: SiteSection; data: SiteData }) {
   const component = getSiteComponent(section.component);
-  if (!component || section.hidden || isEmptySection(component, section, data)) return null;
+  if (!component || section.hidden) return null;
+  // One copy for each different look; CSS shows the one for the screen.
+  return screenCopies(component, section).map(({ on, section: drawn }) => (
+    <ScreenCopy key={on.join()} on={on}>
+      <OneLook section={drawn} data={data} />
+    </ScreenCopy>
+  ));
+}
+
+function OneLook({ section, data }: { section: SiteSection; data: SiteData }) {
+  const component = getSiteComponent(section.component)!;
+  if (isEmptySection(component, section, data)) return null;
   const { Component } = variantOf(component, section).design;
   const shown = dataFor(section, data);
   return (

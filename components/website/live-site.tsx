@@ -2,10 +2,12 @@
 
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import type { ResolvedSection } from "@/lib/website/design";
 import type { CurrentRecord, SiteData, SiteSection, SiteTheme } from "@/lib/website/types";
 import { DESIGNS } from "./designs.generated";
+import { SCREENS } from "@/lib/website/screens";
+import { goToAnchor, ScreenCopy } from "./screen-copy";
 import { EagerProvider, TopHeadingProvider } from "./sections/shared";
 import {
   CurrentRecordProvider,
@@ -18,12 +20,21 @@ import {
 /** A published page in a visitor's browser. Downloads only the designs it shows. */
 
 function LiveSection({ section, data }: { section: ResolvedSection; data: SiteData }) {
-  const Component = DESIGNS[section.design];
-  if (!Component) return null;
   const shown = section.own ? { ...data, ...section.own } : data;
+  // Screen sizes that look different each have a copy; CSS shows the right one.
+  const looks = section.copies ?? [{ on: SCREENS, ...section }];
   return (
     <SiteDataProvider value={shown}>
-      <Component config={section.config} data={shown} />
+      {looks.map((look) => {
+        const Component = DESIGNS[look.design];
+        return (
+          Component && (
+            <ScreenCopy key={look.on.join()} on={[...look.on]}>
+              <Component config={look.config} data={shown} />
+            </ScreenCopy>
+          )
+        );
+      })}
     </SiteDataProvider>
   );
 }
@@ -73,12 +84,25 @@ export function LiveSite({
   /** What the pressed button chose ("doctor=…"); null = the window is closed. */
   const [choosing, setChoosing] = useState<string | null>(null);
 
+  // Arriving at "/#contact": the browser goes to the first "contact", which may
+  // be the copy for another screen size. Go to the one shown instead.
+  useEffect(() => {
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (id && sections.some((s) => s.copies)) goToAnchor(id);
+  }, [path, sections]);
+
   // Links are ordinary links, so they work before any script has loaded and
   // search engines follow them. Once it has, pages open without a full reload.
   const onClick = (e: MouseEvent) => {
     if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const link = (e.target as HTMLElement).closest("a");
     const href = link?.getAttribute("href");
+    // A section can be in the page twice (one per screen size): go to the one shown.
+    if (href?.startsWith("#") && href.length > 1 && goToAnchor(href.slice(1))) {
+      e.preventDefault();
+      history.pushState(null, "", href);
+      return;
+    }
     if (!link || link.target || !href?.startsWith("/") || href.startsWith("/preview/")) return;
     e.preventDefault();
     const [to, chosen = ""] = href.split("?");

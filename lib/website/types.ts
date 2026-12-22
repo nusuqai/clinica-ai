@@ -1,3 +1,5 @@
+import type { Screen, ScreenDesign, SmallScreen } from "./screens";
+
 /**
  * Shared vocabulary of the website builder. Everything here is plain JSON: a
  * site is described by data only, so a person (config panel) or an AI can
@@ -280,6 +282,13 @@ export interface SiteSection {
   own?: Partial<SiteData>;
   /** Kept in the page but not shown. */
   hidden?: boolean;
+  /** Screen sizes it is not shown on. Absent = all of them. */
+  hideOn?: Screen[];
+  /**
+   * Another design for a smaller screen. The content stays the section's own;
+   * the phone follows the tablet until it has its own. See lib/website/screens.
+   */
+  screens?: Partial<Record<SmallScreen, ScreenDesign>>;
 }
 
 // ─── A whole website ───────────────────────────────────────────────────────────

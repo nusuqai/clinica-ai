@@ -15,3 +15,4 @@ next-env.d.ts
 .agents/skills
 lib/website/manifest.json
 components/website/designs.generated.tsx
+lib/website/inert.json

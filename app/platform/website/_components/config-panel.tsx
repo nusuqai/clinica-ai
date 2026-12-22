@@ -6,8 +6,10 @@ import {
   baseConfig,
   dataFor,
   fullConfig,
+  onScreen,
   variantOf,
   withConfig,
+  withScreenEdit,
   withVariant,
   type SiteComponent,
 } from "@/components/website/define";
@@ -15,11 +17,14 @@ import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { isFieldVisible, type Field, type FieldGroup } from "@/lib/website/fields";
+import INERT from "@/lib/website/inert.json";
 import type { SiteData, SiteSection } from "@/lib/website/types";
 import { copyJson } from "./copy-json";
 import { EditorScopeProvider, useEditorScope } from "./editor-scope";
 import { FieldControl } from "./field-control";
 import { OwnDataControl } from "./own-data-control";
+import { ScreenControl } from "./screen-control";
+import { useStudio } from "./studio-provider";
 import { VariantPicker } from "./variant-picker";
 
 const TABS: { id: FieldGroup; label: string }[] = [
@@ -27,6 +32,13 @@ const TABS: { id: FieldGroup; label: string }[] = [
   { id: "layout", label: "التخطيط" },
   { id: "style", label: "الألوان والحواف" },
 ];
+
+/**
+ * Options a variant does not use (measured by scripts/website-manifest.mjs):
+ * the panel leaves them out, so every option shown changes what is on screen.
+ */
+const unused = (component: string, variant: string): readonly string[] =>
+  (INERT as Record<string, string[]>)[`${component}/${variant}`] ?? [];
 
 /** They belong to the website or the page, so "back to the original" leaves them. */
 const KEPT_ON_RESET = ["links", "screen"];
@@ -39,6 +51,7 @@ export function ConfigPanel({
   onChange,
   locked = [],
   actions,
+  perScreen = false,
 }: {
   component: SiteComponent;
   section: SiteSection;
@@ -48,12 +61,23 @@ export function ConfigPanel({
   locked?: string[];
   /** What can be done with the section itself, above its options. */
   actions?: ReactNode;
+  /** Each screen size can hide the section or have its own design. */
+  perScreen?: boolean;
 }) {
-  const variant = variantOf(component, section);
+  const { device } = useStudio();
+  // On a smaller screen the panel shows, and changes, what that screen draws.
+  const small = perScreen && device !== "desktop" ? device : null;
+  const shown = small ? onScreen(component, section, small) : section;
+  const write = (edited: SiteSection) =>
+    onChange(small ? withScreenEdit(component, section, small, edited) : edited);
+  const variant = variantOf(component, shown);
   const { design } = variant;
   const base = baseConfig(variant);
-  const config = fullConfig(component, section);
-  const changes = Object.keys(section.config ?? {}).filter((k) => !KEPT_ON_RESET.includes(k));
+  const config = fullConfig(component, shown);
+  const idle = unused(component.id, variant.id);
+  const changes = small
+    ? Object.keys(section.screens?.[small]?.config ?? {})
+    : Object.keys(section.config ?? {}).filter((k) => !KEPT_ON_RESET.includes(k));
   const { pages } = useEditorScope();
   // Lists to pick from follow the section's own content when it has some.
   const scope = useMemo(() => ({ data: dataFor(section, data), pages }), [section, data, pages]);
@@ -64,13 +88,10 @@ export function ConfigPanel({
       field={field}
       value={config[field.key]}
       values={config}
-      onChange={(value) =>
-        onChange(withConfig(component, section, { ...config, [field.key]: value }))
-      }
+      onChange={(value) => write(withConfig(component, shown, { ...config, [field.key]: value }))}
       onReset={
-        field.key in (section.config ?? {})
-          ? () =>
-              onChange(withConfig(component, section, { ...config, [field.key]: base[field.key] }))
+        field.key in (shown.config ?? {})
+          ? () => write(withConfig(component, shown, { ...config, [field.key]: base[field.key] }))
           : undefined
       }
     />
@@ -89,10 +110,13 @@ export function ConfigPanel({
               {design.description}
             </p>
           </div>
+          {perScreen && (
+            <ScreenControl component={component} section={section} onChange={onChange} />
+          )}
           <VariantPicker
             component={component}
             value={variant.id}
-            onChange={(id) => onChange(withVariant(component, section, id))}
+            onChange={(id) => write(withVariant(component, shown, id))}
           />
           {actions}
         </div>
@@ -108,7 +132,11 @@ export function ConfigPanel({
           {TABS.map((g) => {
             const fields = design.fields.filter(
               (f) =>
-                f.group === g.id && !f.shape && !locked.includes(f.key) && isFieldVisible(f, config)
+                f.group === g.id &&
+                !f.shape &&
+                !locked.includes(f.key) &&
+                !idle.includes(f.key) &&
+                isFieldVisible(f, config)
             );
             const simple = fields.filter((f) => !f.advanced);
             const advanced = fields.filter((f) => f.advanced);
@@ -122,9 +150,9 @@ export function ConfigPanel({
                   {g.id === "content" && design.uses && (
                     <OwnDataControl
                       uses={design.uses}
-                      section={section}
+                      section={shown}
                       data={data}
-                      onChange={(own) => onChange({ ...section, own })}
+                      onChange={(own) => write({ ...shown, own })}
                     />
                   )}
                   {simple.map(renderField)}
@@ -156,15 +184,24 @@ export function ConfigPanel({
           <Button
             variant="outline"
             className="flex-1"
-            disabled={!changes.length && !section.own}
+            disabled={!changes.length && (!!small || !section.own)}
             onClick={() =>
-              onChange({
-                ...section,
-                own: undefined,
-                config: Object.fromEntries(
-                  Object.entries(section.config ?? {}).filter(([k]) => KEPT_ON_RESET.includes(k))
-                ),
-              })
+              small
+                ? onChange({
+                    ...section,
+                    screens: section.screens?.[small]
+                      ? { ...section.screens, [small]: { ...section.screens[small], config: {} } }
+                      : section.screens,
+                  })
+                : onChange({
+                    ...section,
+                    own: undefined,
+                    config: Object.fromEntries(
+                      Object.entries(section.config ?? {}).filter(([k]) =>
+                        KEPT_ON_RESET.includes(k)
+                      )
+                    ),
+                  })
             }
           >
             <RotateCcw />

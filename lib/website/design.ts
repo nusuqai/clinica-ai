@@ -6,6 +6,14 @@ import { CHANNELS } from "./channels";
 import manifestJson from "./manifest.json";
 import { VIEW_LIMITS, VIEW_SHAPES } from "./image-view";
 import { ensureRequiredPages, SCHEMA_VERSION } from "./sites";
+import {
+  SCREEN_NAMES,
+  SCREENS,
+  screenGroups,
+  sectionOn,
+  type Screen,
+  type VariantShape,
+} from "./screens";
 import { FONT_PAIRS } from "./typography";
 import type { DataKey, SiteData, SiteDesign, SiteSection } from "./types";
 
@@ -186,12 +194,21 @@ function valueSchema(field: Field): z.ZodType {
   }
 }
 
+const screenShape = z.object({
+  variant: z.string().max(80),
+  config: z.record(z.string(), z.unknown()).optional(),
+});
 const sectionShape = z.object({
   component: z.string(),
   variant: z.string().optional(),
   config: z.record(z.string(), z.unknown()).optional(),
   own: z.record(z.string(), z.unknown()).optional(),
   hidden: z.boolean().optional(),
+  hideOn: z.array(z.enum(SCREENS)).max(3).optional(),
+  screens: z
+    .object({ tablet: screenShape.optional(), phone: screenShape.optional() })
+    .strict()
+    .optional(),
 });
 const seoShape = z.object({
   title: text.optional(),
@@ -264,7 +281,32 @@ function checkSection(section: SiteSection, where: string): SiteSection {
     throw new DesignError(
       `${where}: لا يوجد مكوّن «${section.component}${section.variant ? `/${section.variant}` : ""}».`
     );
-  const { design, component } = found;
+  const config = checkConfig(found, section.config, where);
+  // Another screen size's design is checked against its own variant's options.
+  const screens: SiteSection["screens"] = {};
+  for (const screen of ["tablet", "phone"] as const) {
+    const own = section.screens?.[screen];
+    if (!own) continue;
+    const there = lookUp({ component: section.component, variant: own.variant });
+    if (!there || there.variant.id !== own.variant)
+      throw new DesignError(`${where}: لا يوجد شكل «${own.variant}» لـ${SCREEN_NAMES[screen]}.`);
+    screens[screen] = { variant: own.variant, config: checkConfig(there, own.config, where) };
+  }
+  const hideOn = section.hideOn?.length ? [...new Set(section.hideOn)] : undefined;
+  return {
+    ...section,
+    config,
+    hideOn,
+    screens: Object.keys(screens).length ? screens : undefined,
+  };
+}
+
+function checkConfig(
+  { design, component }: NonNullable<ReturnType<typeof lookUp>>,
+  input: Record<string, unknown> | undefined,
+  where: string
+): Record<string, unknown> {
+  const section = { config: input };
   const config: Record<string, unknown> = {};
   // An option that no longer exists is dropped; a wrong value stops the save.
   for (const field of design.fields) {
@@ -287,7 +329,7 @@ function checkSection(section: SiteSection, where: string): SiteSection {
           )
         : result.data;
   }
-  return { ...section, config };
+  return config;
 }
 
 /** Checks a design that arrives from outside. Throws DesignError with a readable reason. */
@@ -365,6 +407,18 @@ const fullConfig = (section: SiteSection): ConfigValues => {
  */
 export function freezeDesign(design: SiteDesign): SiteDesign {
   const freeze = (section: SiteSection): SiteSection => {
+    const frozen = freezeOne(section);
+    if (!section.screens || !lookUp(section)) return frozen;
+    // A smaller screen's design is written out whole too, from what it draws.
+    const screens: SiteSection["screens"] = {};
+    for (const screen of ["tablet", "phone"] as const)
+      if (section.screens[screen]) {
+        const drawn = freezeOne(sectionOn(section, screen, finder(section.component)));
+        screens[screen] = { variant: drawn.variant!, config: drawn.config };
+      }
+    return { ...frozen, screens };
+  };
+  const freezeOne = (section: SiteSection): SiteSection => {
     const found = lookUp(section);
     if (!found) return section;
     const config = fullConfig(section);
@@ -386,6 +440,8 @@ export function usedVariants(design: SiteDesign): string[] {
   const note = (section: SiteSection): SiteSection => {
     const found = lookUp(section);
     used.add(`${section.component}/${found?.variant.id ?? section.variant}`);
+    for (const own of Object.values(section.screens ?? {}))
+      if (own) used.add(`${section.component}/${own.variant}`);
     if (found)
       for (const field of found.design.fields)
         if (field.type === "blocks")
@@ -406,7 +462,23 @@ export interface ResolvedSection {
   own?: Partial<SiteData>;
   /** Its place in the saved page. */
   index: number;
+  /**
+   * Set when screen sizes differ: each look with the sizes that show it. The
+   * design and config above are then the computer's (or the first shown), for
+   * what reads the page (its title, its picture, its anchors).
+   */
+  copies?: { on: Screen[]; design: string; config: ConfigValues }[];
 }
+
+/** A component's variants, as the screen sizes switch between them. */
+const finder =
+  (component: string) =>
+  (variant: string | undefined): VariantShape | null => {
+    const found = lookUp({ component, variant });
+    return found
+      ? { id: found.variant.id, config: found.variant.config, fields: found.design.fields }
+      : null;
+  };
 
 /** Takes out records that do not exist (any more), and ids of other clinics. */
 function cleanRecords(fields: Field[], config: ConfigValues, data: SiteData): ConfigValues {
@@ -444,7 +516,29 @@ export function resolveSection(
   data: SiteData,
   index = 0
 ): ResolvedSection | null {
-  const found = section.hidden ? null : lookUp(section);
+  if (section.hidden || !lookUp(section)) return null;
+  const looks = screenGroups(section, finder(section.component)).flatMap(({ on, section: s }) => {
+    const drawn = resolveOne(s, data);
+    return drawn ? [{ on, ...drawn }] : [];
+  });
+  if (!looks.length) return null;
+  const main = looks.find((l) => l.on.includes("desktop")) ?? looks[0];
+  const everywhere = looks.length === 1 && main.on.length === SCREENS.length;
+  return {
+    design: main.design,
+    config: main.config,
+    own: section.own,
+    index,
+    ...(!everywhere && { copies: looks }),
+  };
+}
+
+/** One look of a section, every option filled in. */
+function resolveOne(
+  section: SiteSection,
+  data: SiteData
+): { design: string; config: ConfigValues } | null {
+  const found = lookUp(section);
   if (!found) return null;
   const { design } = found;
   const shown = section.own ? { ...data, ...section.own } : data;
@@ -457,5 +551,5 @@ export function resolveSection(
         const inner = resolveSection(b.config as unknown as SiteSection, shown);
         return inner ? [{ ...b, config: { ...inner } }] : [];
       });
-  return { design: design.id, config, own: section.own, index };
+  return { design: design.id, config };
 }

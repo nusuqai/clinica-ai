@@ -1,0 +1,256 @@
+{
+ "footer/sitemap": [
+  "radius"
+ ],
+ "hero/edge": [
+  "sealLabel",
+  "secondImage"
+ ],
+ "hero/card": [
+  "sealLabel",
+  "secondImage"
+ ],
+ "hero/portrait": [
+  "paddingY",
+  "sealLabel"
+ ],
+ "hero/full": [
+  "accentColor"
+ ],
+ "hero/center": [
+  "accentColor"
+ ],
+ "hero/panel": [
+  "accentColor"
+ ],
+ "hero/strip": [
+  "accentColor"
+ ],
+ "hero/photo": [
+  "accentColor"
+ ],
+ "hero/doctor": [
+  "accentColor"
+ ],
+ "steps/story": [
+  "numbered"
+ ],
+ "steps/line": [
+  "imageView"
+ ],
+ "steps/slider": [
+  "numbered"
+ ],
+ "steps/blocks": [
+  "imageView"
+ ],
+ "numbers/row": [
+  "imageView",
+  "radius"
+ ],
+ "numbers/cards": [
+  "imageView"
+ ],
+ "numbers/rings": [
+  "imageView",
+  "radius"
+ ],
+ "numbers/lead": [
+  "imageView",
+  "radius"
+ ],
+ "numbers/facts": [
+  "radius"
+ ],
+ "gallery/trusted": [
+  "columns"
+ ],
+ "gallery/slider": [
+  "columns"
+ ],
+ "gallery/deck": [
+  "columns"
+ ],
+ "gallery/strips": [
+  "columns"
+ ],
+ "services/cards": [
+  "panelImage",
+  "showPanel"
+ ],
+ "services/slider": [
+  "initial",
+  "panelImage",
+  "showPanel"
+ ],
+ "services/deck": [
+  "initial"
+ ],
+ "services/photos": [
+  "buttonLabel",
+  "panelImage",
+  "readMore",
+  "showPanel"
+ ],
+ "services/rows": [
+  "panelImage",
+  "readMore",
+  "showPanel"
+ ],
+ "services/list": [
+  "panelImage",
+  "readMore",
+  "showPanel"
+ ],
+ "services/services": [
+  "specialtyIds"
+ ],
+ "services/menu-list": [
+  "radius"
+ ],
+ "services/teeth": [
+  "markers"
+ ],
+ "doctors/grid": [
+  "panelImage",
+  "showPanel"
+ ],
+ "doctors/slider": [
+  "columns",
+  "panelImage",
+  "showPanel"
+ ],
+ "doctors/deck": [
+  "columns"
+ ],
+ "packages/highlight": [
+  "panelImage",
+  "showPanel"
+ ],
+ "packages/equal": [
+  "panelImage",
+  "showPanel"
+ ],
+ "packages/slider": [
+  "panelImage",
+  "showPanel"
+ ],
+ "packages/ladder": [
+  "panelImage",
+  "showPanel"
+ ],
+ "packages/tiles": [
+  "panelImage",
+  "showPanel"
+ ],
+ "packages/picker": [
+  "panelImage",
+  "showPanel"
+ ],
+ "reviews/stream": [
+  "autoplay"
+ ],
+ "reviews/deck": [
+  "autoplay"
+ ],
+ "data/logos": [
+  "imageView",
+  "noteLabel",
+  "panelImage",
+  "seconds",
+  "showPanel",
+  "textLabel",
+  "titleLabel"
+ ],
+ "data/marquee": [
+  "columns",
+  "imageView",
+  "noteLabel",
+  "panelImage",
+  "showPanel",
+  "textLabel",
+  "titleLabel"
+ ],
+ "data/table": [
+  "columns",
+  "imageView",
+  "panelImage",
+  "seconds",
+  "showPanel",
+  "showTitle"
+ ],
+ "data/rows": [
+  "columns",
+  "imageView",
+  "noteLabel",
+  "panelImage",
+  "seconds",
+  "showPanel",
+  "showTitle",
+  "textLabel",
+  "titleLabel"
+ ],
+ "data/chips": [
+  "columns",
+  "imageView",
+  "noteLabel",
+  "panelImage",
+  "seconds",
+  "showPanel",
+  "showTitle",
+  "textLabel",
+  "titleLabel"
+ ],
+ "data/names": [
+  "columns",
+  "imageView",
+  "noteLabel",
+  "panelImage",
+  "seconds",
+  "showPanel",
+  "showTitle",
+  "textLabel",
+  "titleLabel"
+ ],
+ "data/cards": [
+  "noteLabel",
+  "panelImage",
+  "seconds",
+  "showPanel",
+  "showTitle",
+  "textLabel",
+  "titleLabel"
+ ],
+ "data/slider": [
+  "columns",
+  "noteLabel",
+  "panelImage",
+  "seconds",
+  "showPanel",
+  "showTitle",
+  "textLabel",
+  "titleLabel"
+ ],
+ "data/deck": [
+  "columns",
+  "noteLabel",
+  "seconds",
+  "showTitle",
+  "textLabel",
+  "titleLabel"
+ ],
+ "data/showcase": [
+  "columns",
+  "imageView",
+  "noteLabel",
+  "panelImage",
+  "seconds",
+  "showPanel",
+  "showTitle",
+  "textLabel",
+  "titleLabel"
+ ],
+ "custom/columns": [
+  "split"
+ ]
+}

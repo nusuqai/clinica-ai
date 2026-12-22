@@ -9,12 +9,24 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical } from "lucide-react";
+import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, MonitorSmartphone } from "lucide-react";
+import { SCREEN_NAMES, variesByScreen } from "@/lib/website/screens";
 import { fullConfig, isEmptySection, variantOf } from "@/components/website/define";
 import { getSiteComponent } from "@/components/website/registry";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { t, type L10n, type SiteData, type SiteSection } from "@/lib/website/types";
+
+/** What differs between screen sizes, in a few words. */
+function screenNote(section: SiteSection) {
+  const parts = [
+    ...(section.hideOn ?? []).map((s) => `مخفي على ${SCREEN_NAMES[s]}`),
+    ...(["tablet", "phone"] as const)
+      .filter((s) => section.screens?.[s])
+      .map((s) => `تصميم خاص بـ${SCREEN_NAMES[s]}`),
+  ];
+  return parts.join("، ");
+}
 
 /** A section's name, with its heading (or shape) to tell two of a kind apart. */
 export function sectionTitle(section: SiteSection) {
@@ -139,7 +151,18 @@ function Row({
             (section.hidden || empty) && "opacity-60"
           )}
         >
-          <span className="block truncate">{name}</span>
+          <span className="flex items-center gap-1.5">
+            <span className="truncate">{name}</span>
+            {variesByScreen(section) && (
+              <MonitorSmartphone
+                role="img"
+                aria-label={screenNote(section)}
+                className="size-3.5 shrink-0 text-primary"
+              >
+                <title>{screenNote(section)}</title>
+              </MonitorSmartphone>
+            )}
+          </span>
           <span className="block truncate text-xs opacity-75">
             {section.hidden ? "مخفي" : empty ? "لا توجد بيانات لعرضه" : heading}
           </span>

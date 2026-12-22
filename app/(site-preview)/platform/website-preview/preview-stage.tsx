@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { getSiteComponent } from "@/components/website/registry";
 import { CurrentRecordProvider, SiteRoot } from "@/components/website/site-root";
+import { goToAnchor } from "@/components/website/screen-copy";
 import { SiteSections } from "@/components/website/site-sections";
 import type { PreviewMessage, PreviewState, PreviewTarget } from "@/lib/website/preview";
 
@@ -12,10 +13,14 @@ const tell = (message: PreviewMessage) =>
 
 /** Scrolls to a section's anchor. False when the page has no such section. */
 function goTo(anchor: string) {
-  const el = anchor ? document.getElementById(anchor) : document.documentElement;
-  el?.scrollIntoView({ behavior: "smooth" });
-  return !!el;
+  if (anchor) return goToAnchor(anchor);
+  document.documentElement.scrollIntoView({ behavior: "smooth" });
+  return true;
 }
+
+/** The first box of a section that this screen size shows (copies for others have none). */
+const firstShown = (el: Element | null) =>
+  el && [...el.querySelectorAll("*")].find((e) => e.getClientRects().length > 0);
 
 export function PreviewStage() {
   const [state, setState] = useState<PreviewState | null>(null);
@@ -43,9 +48,10 @@ export function PreviewStage() {
   useEffect(() => {
     if (!target) return;
     if (target.section !== undefined)
-      document
-        .querySelector(`[data-section="${target.section}"]`)
-        ?.firstElementChild?.scrollIntoView({ behavior: "smooth", block: "start" });
+      firstShown(document.querySelector(`[data-section="${target.section}"]`))?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
     else if (target.anchor) goTo(target.anchor);
     else window.scrollTo({ top: 0, behavior: "instant" });
   }, [target]);
