@@ -42,7 +42,12 @@ function CaseHero({ config: c, data }: SectionProps<Config>) {
     <div className="relative isolate">
       <Section config={c}>
         {c.backdrop && (
-          <Frame view={c.imageView} aria-hidden className="absolute inset-0 -z-10 opacity-15">
+          <Frame
+            view={c.imageView}
+            sizing={false}
+            aria-hidden
+            className="absolute inset-0 -z-10 opacity-15"
+          >
             <Photo src={c.backdrop} />
           </Frame>
         )}

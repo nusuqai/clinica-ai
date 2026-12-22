@@ -80,6 +80,8 @@ function Gallery({ config: c }: SectionProps<Config>) {
   const tile = (item: GalleryItem, key: number): ReactNode => {
     const caption = t(item.caption, locale);
     const box = cn("relative block w-full overflow-hidden bg-secondary", mosaic && "h-full");
+    // A caption on the photo stays whole however small the frame is set.
+    const floor = c.captions === "over" && caption ? 150 : undefined;
     const style = {
       borderRadius: c.shape === "round" ? 999 : c.radius,
       aspectRatio: mosaic ? undefined : RATIO[c.shape],
@@ -105,6 +107,8 @@ function Gallery({ config: c }: SectionProps<Config>) {
           <Frame
             as="button"
             view={c.imageView}
+            sizing={!mosaic}
+            floor={floor}
             type="button"
             onClick={() => setOpen(items.indexOf(item))}
             aria-label={`${ar ? "تكبير" : "Enlarge"}: ${caption || (ar ? "صورة" : "Photo")}`}
@@ -114,7 +118,7 @@ function Gallery({ config: c }: SectionProps<Config>) {
             {photo}
           </Frame>
         ) : (
-          <Frame view={c.imageView} className={box} style={style}>
+          <Frame view={c.imageView} sizing={!mosaic} floor={floor} className={box} style={style}>
             {photo}
           </Frame>
         )}
@@ -355,7 +359,8 @@ export const galleryMedia = defineDesign<Config>({
       type: "imageView",
       key: "imageView",
       label: "عرض الصور",
-      description: "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+      description:
+        "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة. في «فسيفساء» تحدد الشبكة مقاس كل صورة، فيُطبَّق الباقي فقط.",
       group: "style",
     },
     {

@@ -94,24 +94,46 @@ export function resolvedSet(view: ImageView, device: ViewDevice): ImageViewSet {
   return Object.assign({}, ...upTo.map((d) => view[d] ?? {}));
 }
 
-/** The declarations of one size, for the frame and for the picture inside it. */
-function rules(set: ImageViewSet, inherited: ImageViewSet) {
+/** How a frame sits in its section, so a setting can never push it out. */
+export interface FrameFit {
+  /**
+   * The frame covers the box it sits in (`absolute inset-0`). Its size is that
+   * box's size, so the shape, height and width settings go to the box.
+   */
+  fill?: boolean;
+  /**
+   * False when the design decides the size (a full-section background, a tile
+   * in a mosaic): only fit, focus and zoom apply.
+   */
+  sizing?: boolean;
+  /** Text laid over the photo needs this much height, in px, to stay whole. */
+  floor?: number;
+}
+
+/** The declarations of one size: for the frame's size, its look, and the picture. */
+function rules(set: ImageViewSet, inherited: ImageViewSet, fit: FrameFit) {
+  const size: string[] = [];
   const frame: string[] = [];
   const media: string[] = [];
-  if (set.shape === "height") {
-    const h = set.height ?? inherited.height ?? 360;
-    frame.push(`height:${h}px`, "aspect-ratio:auto", "min-height:0", "max-height:none");
-  } else if (set.shape) {
-    frame.push(`aspect-ratio:${set.shape}`, "height:auto", "min-height:0", "max-height:none");
-  } else if (set.height !== undefined && inherited.shape === "height") {
-    frame.push(`height:${set.height}px`);
-  }
-  if (set.width !== undefined) frame.push(`width:${set.width}%`, "max-width:100%");
-  if (set.align || set.width !== undefined) {
-    const align = set.align ?? inherited.align ?? "center";
-    const [start, end] =
-      align === "start" ? ["0", "auto"] : align === "end" ? ["auto", "0"] : ["auto", "auto"];
-    frame.push(`margin-inline-start:${start}`, `margin-inline-end:${end}`);
+  // Never shorter than the text on the photo, never wider than its space.
+  const least = `min-height:${fit.floor ?? 0}px`;
+  if (fit.sizing !== false) {
+    if (set.shape === "height") {
+      const h = set.height ?? inherited.height ?? 360;
+      size.push(`height:${h}px`, "aspect-ratio:auto", least, "max-height:none");
+    } else if (set.shape) {
+      size.push(`aspect-ratio:${set.shape}`, "height:auto", least, "max-height:none");
+    } else if (set.height !== undefined && inherited.shape === "height") {
+      size.push(`height:${set.height}px`);
+    }
+    if (set.shape) size.push("max-width:100%", "min-width:0");
+    if (set.width !== undefined) size.push(`width:${set.width}%`, "max-width:100%");
+    if (set.align || set.width !== undefined) {
+      const align = set.align ?? inherited.align ?? "center";
+      const [start, end] =
+        align === "start" ? ["0", "auto"] : align === "end" ? ["auto", "0"] : ["auto", "auto"];
+      size.push(`margin-inline-start:${start}`, `margin-inline-end:${end}`);
+    }
   }
   if (set.fit === "contain") {
     media.push("object-fit:contain");
@@ -122,25 +144,33 @@ function rules(set: ImageViewSet, inherited: ImageViewSet) {
     const y = set.y ?? inherited.y ?? 50;
     media.push(`object-position:${x}% ${y}%`, `transform-origin:${x}% ${y}%`);
   }
-  if (set.zoom !== undefined) media.push(`transform:scale(${set.zoom / 100})`);
-  return { frame, media };
+  // A zoomed photo stays inside its frame, whatever the design's box does.
+  if (set.zoom !== undefined) {
+    media.push(`transform:scale(${set.zoom / 100})`);
+    frame.push("overflow:hidden");
+  }
+  return { size, frame, media };
 }
 
 /** Scoped CSS for one frame, or "" when nothing is set. */
-export function imageViewCss(frameId: string, raw: unknown): string {
+export function imageViewCss(frameId: string, raw: unknown, fit: FrameFit = {}): string {
   const view = cleanView(raw);
   const id = frameId.replace(/[^a-zA-Z0-9_-]/g, "");
   const frame = `.site-frame[data-frame="${id}"]`;
   const media = `${frame} :is(img,video)`;
+  // A frame that covers its box is sized through the box.
+  const sized = fit.fill ? `:has(> ${frame})` : frame;
   const important = (list: string[]) => list.map((d) => `${d}!important`).join(";");
   let css = "";
   let inherited: ImageViewSet = {};
   for (const d of VIEW_DEVICES) {
     const set = view[d];
     if (set) {
-      const r = rules(set, inherited);
+      const r = rules(set, inherited, fit);
+      const own = fit.fill ? r.frame : [...r.size, ...r.frame];
       let block = "";
-      if (r.frame.length) block += `${frame}{${important(r.frame)}}`;
+      if (fit.fill && r.size.length) block += `${sized}{${important(r.size)}}`;
+      if (own.length) block += `${frame}{${important(own)}}`;
       if (r.media.length) block += `${media}{${important(r.media)}}`;
       if (block) css += QUERIES[d] ? `@media ${QUERIES[d]}{${block}}` : block;
       inherited = { ...inherited, ...set };

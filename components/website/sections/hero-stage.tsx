@@ -112,6 +112,7 @@ function StageHero({ config: c, data }: SectionProps<Config>) {
         {hasMedia && c.composition === "card" && (
           <Frame
             view={c.imageView}
+            floor={notes[0] ? 200 : undefined}
             className="site-rise relative aspect-[4/5] max-h-[640px] w-full overflow-hidden bg-secondary shadow-xl"
             style={{ ...rise(2), borderRadius: c.radius * 1.6 }}
           >
@@ -153,7 +154,7 @@ function EdgeHero({ config: c, data }: SectionProps<Config>) {
         </div>
         {(c.image || c.video) && (
           <div className="relative min-h-[60vw] overflow-hidden lg:min-h-0">
-            <Frame view={c.imageView} className="absolute inset-0">
+            <Frame view={c.imageView} fill className="absolute inset-0">
               <Media config={c} position={POSITION[c.imagePosition]} />
             </Frame>
             {c.notes[0] && (

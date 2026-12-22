@@ -60,6 +60,13 @@ export const HEADER_DEFAULTS: HeaderConfig = {
 };
 
 /** A menu item for the open page. On a one-page site "#" is the home item. */
+/**
+ * The space between menu links. On the narrowest screens that show the whole
+ * menu (1024px) it gives way first, so every link fits; by about 1100px it is
+ * the clinic's own value again.
+ */
+export const navGapCss = (gap: number) => `min(${gap}px, calc(12px + (100vw - 1024px) / 4))`;
+
 export const isCurrent = (href: string, path: string) =>
   href === path || (path === "/" && href === "#");
 

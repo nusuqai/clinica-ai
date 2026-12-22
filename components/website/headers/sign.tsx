@@ -20,6 +20,7 @@ import {
   MenuLink,
   headerFields,
   isCurrent,
+  navGapCss,
   type HeaderConfig,
 } from "./shared";
 
@@ -51,7 +52,10 @@ function SignHeader({ config: c, data }: SectionProps<Config>) {
             <SiteLogo data={data} size={c.logoSize} showName={c.showName} />
           </div>
           <nav className="site-slider hidden min-w-0 flex-1 overflow-x-auto lg:block">
-            <ul className="flex w-max items-center" style={{ gap: c.navGap, fontSize: c.navSize }}>
+            <ul
+              className="flex w-max items-center"
+              style={{ gap: navGapCss(c.navGap), fontSize: c.navSize }}
+            >
               {c.links.map((link, i) => {
                 const active = isCurrent(link.href, path);
                 return (

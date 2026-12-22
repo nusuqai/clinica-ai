@@ -15,7 +15,14 @@ import {
   useBackground,
 } from "../parts";
 import { useSite, A } from "../site-root";
-import { HEADER_DEFAULTS, IconButton, headerFields, type HeaderConfig, isCurrent } from "./shared";
+import {
+  HEADER_DEFAULTS,
+  IconButton,
+  headerFields,
+  type HeaderConfig,
+  isCurrent,
+  navGapCss,
+} from "./shared";
 
 interface Config extends HeaderConfig {
   overlay: boolean;
@@ -74,7 +81,7 @@ function FloatingHeader({ config: c, data }: SectionProps<Config>) {
           <nav className="site-slider hidden min-w-0 flex-1 overflow-x-auto lg:block">
             <ul
               className="mx-auto flex w-max items-center"
-              style={{ gap: c.navGap, fontSize: c.navSize }}
+              style={{ gap: navGapCss(c.navGap), fontSize: c.navSize }}
             >
               {c.links.map((link, i) => (
                 <li key={i}>
@@ -82,7 +89,7 @@ function FloatingHeader({ config: c, data }: SectionProps<Config>) {
                     href={link.href}
                     aria-current={isCurrent(link.href, path) ? "page" : undefined}
                     className={cn(
-                      "flex min-h-10 items-center whitespace-nowrap px-3 transition-colors [transition-duration:var(--motion-fast)] hover:bg-secondary xl:px-4",
+                      "flex min-h-10 items-center whitespace-nowrap px-1.5 transition-colors [transition-duration:var(--motion-fast)] hover:bg-secondary xl:px-4",
                       isCurrent(link.href, path)
                         ? "bg-secondary font-bold text-heading"
                         : "text-text/85"

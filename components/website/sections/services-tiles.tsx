@@ -66,7 +66,12 @@ function TilesServices({ config: c, data }: SectionProps<Config>) {
                 style={{ ...(featured ? feature.style : {}), borderRadius: c.radius }}
               >
                 {featured && c.featureImage && (
-                  <Frame view={c.imageView} as="span" className="absolute inset-0 -z-10">
+                  <Frame
+                    view={c.imageView}
+                    sizing={false}
+                    as="span"
+                    className="absolute inset-0 -z-10"
+                  >
                     <Photo src={c.featureImage} />
                     <span className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-background/10" />
                   </Frame>

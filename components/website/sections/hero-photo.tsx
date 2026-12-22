@@ -32,7 +32,7 @@ function PhotoHero({ config: c, data }: SectionProps<Config>) {
       style={{ ...band.style, minHeight: `min(${c.height}px, 170vw)` }}
     >
       {c.image && (
-        <Frame view={c.imageView} className="absolute inset-0 -z-10">
+        <Frame view={c.imageView} sizing={false} className="absolute inset-0 -z-10">
           <Photo src={c.image} />
           {/* Two layers of the band's own colour: an even veil, and a solid foot under the text. */}
           <div className="absolute inset-0 bg-background" style={{ opacity: c.shade / 100 }} />

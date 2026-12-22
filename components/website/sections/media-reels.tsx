@@ -59,6 +59,8 @@ function Reels({ config: c, data }: SectionProps<Config>) {
 
   const card = (r: Reel, i: number) => {
     const title = t(r.title, locale);
+    // The title on the cover stays whole however small the frame is set.
+    const floor = title ? 180 : undefined;
     const face = (
       <>
         {r.cover ? (
@@ -83,6 +85,7 @@ function Reels({ config: c, data }: SectionProps<Config>) {
         <Frame
           as="button"
           view={c.imageView}
+          floor={floor}
           key={i}
           type="button"
           onClick={() => setOpen(r)}
@@ -98,6 +101,7 @@ function Reels({ config: c, data }: SectionProps<Config>) {
       <Frame
         as={A}
         view={c.imageView}
+        floor={floor}
         key={i}
         href={href}
         aria-label={`${ar ? "شاهد على إنستجرام" : "Watch on Instagram"}: ${title}`}

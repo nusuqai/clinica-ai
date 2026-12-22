@@ -21,7 +21,14 @@ import {
   waHref,
 } from "../parts";
 import { useSite, A } from "../site-root";
-import { HEADER_DEFAULTS, MenuDialog, MenuLink, headerFields, type HeaderConfig } from "./shared";
+import {
+  HEADER_DEFAULTS,
+  MenuDialog,
+  MenuLink,
+  headerFields,
+  type HeaderConfig,
+  navGapCss,
+} from "./shared";
 
 interface Config extends HeaderConfig {
   directoryLabel: L10n;
@@ -64,7 +71,7 @@ function DirectoryHeader({ config: c, data }: SectionProps<Config>) {
                 <nav className="site-slider hidden min-w-0 flex-1 overflow-x-auto lg:block">
                   <ul
                     className="flex w-max items-center"
-                    style={{ gap: c.navGap, fontSize: c.navSize }}
+                    style={{ gap: navGapCss(c.navGap), fontSize: c.navSize }}
                   >
                     {c.links.map((link, i) => (
                       <li key={i}>
