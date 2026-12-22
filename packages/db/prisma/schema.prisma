@@ -264,7 +264,7 @@ model Clinic {
   timezone                  String                        @default("Africa/Cairo")
   // Seconds of silence after a patient's last message before the agent answers
   // the whole burst (message debounce). Per-clinic, live-editable in admin;
-  // bounded 5–120 on write. See memory message-debounce-pgcron.
+  // bounded 5–120 on write.
   debounceSeconds           Int                           @default(15)
   kind                      ClinicKind                    @default(CENTER)
   // Max services (AppointmentItem rows) per appointment. null = unlimited,
@@ -1153,7 +1153,7 @@ model Appointment {
   completedAt          DateTime?
   // Automation dedupe flags. Non-null = that message has already been queued, so
   // the sweep never sends it twice. Left null until sent, so an appointment whose
-  // clinic links a template later is still picked up on a later tick.
+  // clinic links a template later is still picked up on a later sweep.
   reminderSentAt       DateTime?
   feedbackRequestedAt  DateTime?
   // Service totals (sum of items), snapshotted at booking / completion.
@@ -1806,7 +1806,7 @@ model Message {
   // Debounce bookkeeping. On an inbound USER message, null until the debounce
   // processor has consolidated it into an agent reply — the race-safe marker of
   // "already answered" (set by explicit id, so a message that arrives mid-run is
-  // never marked and gets its own reply next tick). Null on AGENT messages.
+  // never marked and gets its own reply). Null on AGENT messages.
   processedAt       DateTime?
   // Delivery lifecycle of an outbound AGENT reply. QUEUED = generated + persisted
   // but not yet sent (the checkpoint that lets a send-retry re-deliver WITHOUT
@@ -1863,8 +1863,8 @@ enum MessageDelivery {
 
 // Per-conversation debounce + retry controller. ONE row per conversation. This
 // is NOT ChatSession (a 30-min context window): it governs *when* to answer a
-// burst of messages and how to retry a failed reply. Driven by pg_cron (every
-// ~15s) → /api/cron/process-debounce. See memory message-debounce-pgcron.
+// burst of messages and how to retry a failed reply. The API's
+// jobs act on it (docs/jobs.md).
 model ConversationProcessing {
   conversationId      String                       @id @db.Uuid
   clinicId            String                       @db.Uuid

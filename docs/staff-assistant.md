@@ -92,8 +92,7 @@ Events go through `server/services/staff/notifications.ts`:
 Only members with a verified link are queued. Branch-limited staff only get
 events from their own branches.
 
-Delivery: pg_cron calls `POST /api/cron/staff-alerts` every minute
-(`prisma/sql/staff-alerts-pgcron.sql`). A member's unsent alerts go out as
+Delivery: a job checks every minute ([jobs.md](jobs.md)). A member's unsent alerts go out as
 **one** grouped message once the oldest has waited `batchMinutes` (1–30,
 default 5).
 
@@ -111,11 +110,8 @@ what "that escalation" refers to.
 ## Setup per environment
 
 1. Apply the migration `20261124000001_staff_assistant` (`npm run prisma:deploy`).
-2. Run `prisma/sql/staff-alerts-pgcron.sql` in the Supabase SQL editor after
-   adding the `staff_alerts_url` Vault secret. It reuses `debounce_secret`
-   (`CRON_SECRET`).
-3. Official numbers only: create and approve a UTILITY alert template, then bind
+2. Official numbers only: create and approve a UTILITY alert template, then bind
    it in `/admin/assistant`.
-4. Run `prisma/sql/cron-cleanup.sql` once. It creates or replaces the daily
-   `purge-cron-history` job, which prunes pg_cron's run log (2 days), delivered
-   alerts (30 days) and used or expired confirmation proposals (7 days).
+
+Delivered alerts are deleted after 30 days, and used or expired confirmation proposals
+after 7.

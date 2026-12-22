@@ -47,31 +47,13 @@ const TENANT_ONLY_PREFIXES = [
   "/verify-otp",
 ];
 
-// Routes that accept unauthenticated guest requests (no session at
-// all) — the route handler itself scopes what a guest can do. `/api/inngest` is
-// called by Inngest (sync + function invocations) with no session; it
-// is secured instead by Inngest's request-signature verification (signing key),
-// so it must bypass the auth redirect or the sync request lands on /login.
-// `/api/cron/process-debounce` is called by Supabase pg_cron (via pg_net) with no
-// session; it is secured by a CRON_SECRET bearer token in the handler.
-const PUBLIC_API_ROUTES = [
-  "/api/meta/whatsapp/webhook",
-  // Evolution API (unofficial WhatsApp) — clinic identified + gated by URL token.
-  "/api/evolution/webhook",
-  "/api/agent/chat",
-  "/api/inngest",
-  "/api/cron/process-debounce",
-  // Team-alert sweep (#89) — CRON_SECRET bearer, like the debounce processor.
-  "/api/cron/staff-alerts",
-  // Served by the NestJS API (see next.config.ts), whose own guard checks the
-  // session. It must answer 401, not a redirect to the login page.
-  "/api/realtime",
-  "/api/auth/",
-];
+// Served by the NestJS API (see next.config.ts), whose own guard checks the session.
+// They must answer 401, not a redirect to the login page. Some need no session at all:
+// the chat takes guests, and WhatsApp events are gated by the token in their URL.
+const API_ROUTES = ["/api/realtime", "/api/auth/", "/api/agent/", "/api/meta/", "/api/evolution/"];
 
-// API handlers scope themselves (the WhatsApp webhook identifies its clinic by
-// token) and emailed auth links must resolve on whichever host they were built
-// for, so neither is gated on which host it arrived at.
+// API handlers scope themselves, and emailed auth links must resolve on whichever host
+// they were built for, so neither is gated on which host it arrived at.
 const HOST_AGNOSTIC_PREFIXES = ["/api/", "/auth/"];
 
 export function middleware(request: NextRequest) {
@@ -125,9 +107,9 @@ export function middleware(request: NextRequest) {
   const isPublic =
     pathname.startsWith("/auth/") ||
     (tenant ? PUBLIC_TENANT_ROUTES.includes(pathname) : PUBLIC_ROOT_ROUTES.includes(pathname));
-  const isPublicApi = PUBLIC_API_ROUTES.some((r) => pathname.startsWith(r));
+  const isApi = API_ROUTES.some((r) => pathname.startsWith(r));
 
-  if (!hasSession && !isPublic && !isPublicApi) {
+  if (!hasSession && !isPublic && !isApi) {
     // Stays on the current host, so a clinic visitor lands on that clinic's login.
     const url = request.nextUrl.clone();
     url.pathname = "/login";

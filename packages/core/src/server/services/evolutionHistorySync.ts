@@ -2,17 +2,18 @@ import "#server-only";
 import { randomUUID } from "node:crypto";
 import { HistorySyncStatus, Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
-import { inngest } from "../../lib/inngest/client";
-import { HISTORY_IMPORT_DAYS } from "./evolutionSync";
+import { listDirectChats } from "../../lib/evolution/client";
+import { getWhatsappTransportById } from "../../lib/whatsapp/transport";
+import { HISTORY_IMPORT_DAYS, importChatHistory } from "./evolutionSync";
 
 /**
  * The saved state of a WhatsApp Web number's chat-history import
  * (WhatsappHistorySync, one per number), and the three things staff can do with
  * it: start a fresh 90-day sync, continue a stopped one, or stop the one
  * running. Every function takes the clinic AND the number, and only acts when
- * the number is that clinic's. The background work itself is the
- * `whatsapp-history-import` Inngest function, which reports progress here
- * after every chat.
+ * the number is that clinic's. Starting one only marks the row RUNNING: the API's
+ * jobs (apps/api/src/jobs) pick up every RUNNING row within seconds and call
+ * `runHistorySync`, which reports progress here after every chat.
  */
 
 /** What the settings panel shows — plain JSON, safe to hand to the client. */
@@ -83,8 +84,7 @@ async function isEvolutionNumber(clinicId: string, configId: string): Promise<bo
 export async function startHistorySync(
   clinicId: string,
   configId: string,
-  mode: HistorySyncMode,
-  opts: { delaySeconds?: number } = {}
+  mode: HistorySyncMode
 ): Promise<HistorySyncResult> {
   if (!(await isEvolutionNumber(clinicId, configId))) {
     return { ok: false, reason: "not_configured" };
@@ -129,19 +129,6 @@ export async function startHistorySync(
           },
         });
 
-  try {
-    await inngest.send({
-      name: "whatsapp/history.import",
-      data: { clinicId, configId, runId, delaySeconds: opts.delaySeconds },
-    });
-  } catch (err) {
-    console.error("Failed to queue WhatsApp history import:", err);
-    await prisma.whatsappHistorySync.updateMany({
-      where: { whatsappConfigId: configId, runId },
-      data: { status: HistorySyncStatus.FAILED, error: "queue_failed" },
-    });
-    return { ok: false, reason: "error", message: "تعذّر بدء المزامنة." };
-  }
   return { ok: true, state: toState(row) };
 }
 
@@ -163,10 +150,102 @@ export async function stopHistorySync(
 }
 
 /** Whether `runId` is still the number's live, running sync. */
-export async function isHistorySyncActive(configId: string, runId: string): Promise<boolean> {
+async function isHistorySyncActive(configId: string, runId: string): Promise<boolean> {
   const row = await prisma.whatsappHistorySync.findUnique({
     where: { whatsappConfigId: configId },
     select: { status: true, runId: true },
   });
   return row?.status === HistorySyncStatus.RUNNING && row.runId === runId;
+}
+
+// ─── The import itself ──────────────────────────────────────────────────────
+
+/** One sync to run: a number, and the run allowed to write its progress. */
+export interface HistorySyncRun {
+  clinicId: string;
+  configId: string;
+  runId: string;
+}
+
+/** Every sync that should be running now, including ones a restart cut short. */
+export async function runningHistorySyncs(): Promise<HistorySyncRun[]> {
+  const rows = await prisma.whatsappHistorySync.findMany({
+    where: { status: HistorySyncStatus.RUNNING },
+    select: { clinicId: true, whatsappConfigId: true, runId: true },
+  });
+  return rows.map((r) => ({ clinicId: r.clinicId, configId: r.whatsappConfigId, runId: r.runId }));
+}
+
+/** The writes of a run apply only while it is the live one, so a stale run can't
+ *  clobber a newer sync's progress. */
+const liveRun = ({ configId, runId }: HistorySyncRun) => ({
+  whatsappConfigId: configId,
+  runId,
+  status: HistorySyncStatus.RUNNING,
+});
+
+export async function failHistorySync(run: HistorySyncRun, error: string): Promise<void> {
+  await prisma.whatsappHistorySync.updateMany({
+    where: liveRun(run),
+    data: { status: HistorySyncStatus.FAILED, error: error.slice(0, 500) },
+  });
+}
+
+/**
+ * Imports one WhatsApp Web number's 1:1 chats (last 90 days) into the inbox. A
+ * patient who already has a conversation with the clinic — through another of its
+ * numbers — gets these messages merged into it, ordered by their real time.
+ *
+ *  - the chat list is fixed on the first run and saved, so a resumed sync walks
+ *    the same chats;
+ *  - progress is saved after every chat, so a stop or a crash loses at most the
+ *    chat in progress — and redoing that chat is harmless, messages are
+ *    deduplicated by WhatsApp id;
+ *  - "stop" (the row is no longer this live run) and `interrupted` (the server is
+ *    shutting down; the row stays RUNNING, to be continued) are checked before each
+ *    page of messages, so both take effect within seconds.
+ */
+export async function runHistorySync(
+  run: HistorySyncRun,
+  interrupted: () => boolean = () => false
+): Promise<void> {
+  const { clinicId, configId, runId } = run;
+  const row = await prisma.whatsappHistorySync.findFirst({ where: liveRun(run) });
+  if (!row) return;
+  const transport = await getWhatsappTransportById(clinicId, configId);
+  if (transport?.provider !== "EVOLUTION") return failHistorySync(run, "not_evolution");
+
+  let chats = row.chats as string[] | null;
+  if (!chats) {
+    chats = await listDirectChats(transport.instanceName);
+    await prisma.whatsappHistorySync.updateMany({
+      where: liveRun(run),
+      data: { chats, totalChats: chats.length },
+    });
+  }
+
+  for (let i = row.nextIndex; i < chats.length; i++) {
+    const { written, complete } = await importChatHistory(
+      clinicId,
+      configId,
+      transport.instanceName,
+      chats[i],
+      row.since,
+      async () => !interrupted() && (await isHistorySyncActive(configId, runId))
+    );
+    // Count what was written even if stopped mid-chat; only a finished chat moves
+    // the resume point forward.
+    await prisma.whatsappHistorySync.updateMany({
+      where: { whatsappConfigId: configId, runId },
+      data: {
+        messagesImported: { increment: written },
+        ...(complete ? { nextIndex: i + 1 } : {}),
+      },
+    });
+    if (!complete) return;
+  }
+  await prisma.whatsappHistorySync.updateMany({
+    where: liveRun(run),
+    data: { status: HistorySyncStatus.COMPLETED, finishedAt: new Date() },
+  });
 }

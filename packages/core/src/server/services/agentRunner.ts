@@ -207,6 +207,7 @@ export async function handleUnsupportedWhatsAppMessage(
   conversationId: string,
   contact: WhatsAppContact,
   media: UnsupportedMediaType,
+  messageId: string,
   creds: WhatsAppTransport
 ): Promise<void> {
   const conv = await loadConversation(conversationId);
@@ -221,7 +222,7 @@ export async function handleUnsupportedWhatsAppMessage(
     media.placeholder,
     profile?.id ?? null,
     null,
-    null,
+    messageId,
     null,
     creds.configId
   );
@@ -568,7 +569,7 @@ type ReplyOutcome =
  *
  * Checkpoint order is deliberate: persist QUEUED + mark the consolidated inbound
  * processed (+ charge) BEFORE sending, so a send failure only re-delivers this
- * saved reply next tick — the agent never re-runs and AI is never re-charged. A
+ * saved reply on the next try — the agent never re-runs and AI is never re-charged. A
  * thrown error means the agent failed (nothing persisted) → caller retries.
  *
  * When `wasVoice`, the clinic opted in, AND the adapter supports voice, the reply
@@ -734,8 +735,8 @@ async function deliverPushReply<T>(args: {
 }
 
 /**
- * Answers one debounced conversation — the unit of work the pg_cron processor
- * fans out over. CHANNEL-AGNOSTIC: it resolves the adapter from the conversation's
+ * Answers one debounced conversation — the unit of work of the API's
+ * `replies` queue. CHANNEL-AGNOSTIC: it resolves the adapter from the conversation's
  * `channel`, so WhatsApp / Instagram / Messenger / … all share this path.
  *
  *  1. RESUME — if a prior reply was generated but never delivered, re-send that
@@ -800,7 +801,7 @@ export async function processDebouncedConversation(row: ClaimedConversation): Pr
   }
 
   // 2) Snapshot the burst to consolidate. Messages that arrive after this read
-  //    stay unprocessed and get their own reply on a later tick.
+  //    stay unprocessed and get their own reply.
   const unprocessed = await getUnprocessedUserMessages(conversationId);
   if (unprocessed.length === 0) {
     await finalizeIdle(conversationId);
@@ -891,7 +892,7 @@ export async function processDebouncedConversation(row: ClaimedConversation): Pr
 
 /**
  * WhatsApp channel: resolves the session, persists the user message, then ARMS
- * the debounce (the pg_cron processor answers the burst once the window elapses
+ * the debounce (the `replies` queue answers the burst once the window elapses
  * — see processDebouncedConversation). Phone is matched to a profile at ingest.
  */
 export async function handleWhatsAppMessage(

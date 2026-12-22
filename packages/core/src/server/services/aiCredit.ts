@@ -819,7 +819,7 @@ export async function setClinicImageAutoReplyEnabled(
 
 /** Allowed range for the per-clinic message-debounce window (seconds). The floor
  *  keeps a clinic from effectively disabling debounce (→ spam + 4× cost); the
- *  ceiling keeps replies from feeling abandoned. Also near the pg_cron cadence. */
+ *  ceiling keeps replies from feeling abandoned. */
 export const DEBOUNCE_SECONDS_MIN = 5;
 export const DEBOUNCE_SECONDS_MAX = 120;
 

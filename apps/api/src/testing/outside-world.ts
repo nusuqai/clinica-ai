@@ -1,0 +1,89 @@
+/**
+ * Stands in for the services the API calls with `fetch`: OpenAI and the Evolution
+ * (WhatsApp Web) server. Anything else fails, so no test can reach the internet.
+ */
+export interface SentMessage {
+  instance: string;
+  number: string;
+  text: string;
+}
+
+export const outside = {
+  /** WhatsApp messages sent to patients, in order. */
+  sent: [] as SentMessage[],
+  /** The conversation text of every request to the model. */
+  prompts: [] as string[],
+  /** What the model answers, given its prompt. */
+  answer: async (_prompt: string): Promise<string> => "أهلاً",
+  /** Return false to have a WhatsApp send fail. */
+  sendWorks: (_message: SentMessage): boolean => true,
+  /** Other Evolution calls: `GET /instance/…`, `POST /chat/…`. */
+  evolution: async (_path: string, _body: Record<string, unknown>): Promise<unknown> => ({}),
+};
+
+const json = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+
+let sentCount = 0;
+
+globalThis.fetch = async (input, init) => {
+  const request = new Request(input, init);
+  const url = new URL(request.url);
+  const body = JSON.parse((await request.text()) || "{}") as Record<string, unknown>;
+
+  if (url.origin === process.env.EVOLUTION_API_URL) {
+    if (!url.pathname.startsWith("/message/sendText/")) {
+      return json(await outside.evolution(url.pathname, body));
+    }
+    const message = {
+      instance: decodeURIComponent(url.pathname.split("/").at(-1)!),
+      number: String(body.number),
+      text: String(body.text),
+    };
+    if (!outside.sendWorks(message)) return json({ response: { message: "down" } }, 500);
+    outside.sent.push(message);
+    return json({ key: { id: `sent-${process.pid}-${++sentCount}` } });
+  }
+  if (url.href === "https://api.openai.com/v1/responses") {
+    const prompt = JSON.stringify(body.input);
+    outside.prompts.push(prompt);
+    return modelStream(await outside.answer(prompt));
+  }
+  throw new Error(`Unexpected request in a test: ${request.method} ${url.origin}${url.pathname}`);
+};
+
+/** OpenAI's Responses API, as the events it streams for a plain text answer. */
+function modelStream(text: string): Response {
+  const item = { type: "message", id: "msg_1", role: "assistant", status: "completed" };
+  const part = { type: "output_text", text, annotations: [] };
+  const response = { id: "resp_1", object: "response", created_at: 0, model: "test", output: [] };
+  const at = { output_index: 0, content_index: 0, item_id: item.id };
+  const events = [
+    { type: "response.created", response: { ...response, status: "in_progress" } },
+    { type: "response.output_item.added", output_index: 0, item: { ...item, content: [] } },
+    { type: "response.content_part.added", ...at, part: { ...part, text: "" } },
+    { type: "response.output_text.delta", ...at, delta: text },
+    { type: "response.output_text.done", ...at, text },
+    { type: "response.output_item.done", output_index: 0, item: { ...item, content: [part] } },
+    {
+      type: "response.completed",
+      response: {
+        ...response,
+        status: "completed",
+        output: [{ ...item, content: [part] }],
+        usage: {
+          input_tokens: 10,
+          output_tokens: 5,
+          total_tokens: 15,
+          input_tokens_details: { cached_tokens: 0 },
+          output_tokens_details: { reasoning_tokens: 0 },
+        },
+      },
+    },
+  ];
+  const stream = events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join("");
+  return new Response(stream, { headers: { "content-type": "text/event-stream" } });
+}

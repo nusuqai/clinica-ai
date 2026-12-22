@@ -1,6 +1,6 @@
 import "#server-only";
 import { mergeConversations } from "./conversationMerge";
-import { Channel } from "@prisma/client";
+import { Channel, SenderType } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 import {
   handleWhatsAppMessage,
@@ -14,17 +14,71 @@ import {
 import type { InboundEnvelope } from "../../lib/meta/whatsapp-inbound";
 import type { WhatsAppTransport } from "../../lib/whatsapp/transport";
 import { routeStaffInbound } from "./staff/ingest";
+import { armDebounce } from "./debounce";
+import type { AgentMessageMetadata } from "../../agent/types";
+
+/**
+ * Handles one inbound WhatsApp message exactly once, however often it is delivered or
+ * retried. `retry` = an earlier attempt of ours failed part-way. Returns the
+ * conversation that may now be waiting for a reply.
+ */
+export async function processInboundWhatsApp(
+  envelope: InboundEnvelope,
+  creds: WhatsAppTransport,
+  { retry = false }: { retry?: boolean } = {}
+): Promise<string | null> {
+  const stored = await prisma.message.findFirst({
+    where: {
+      clinicId: creds.clinicId,
+      whatsappMessageId: envelope.messageId,
+      senderType: SenderType.USER,
+    },
+    select: {
+      conversationId: true,
+      processedAt: true,
+      metadata: true,
+      conversation: { select: { clinic: { select: { debounceSeconds: true } } } },
+    },
+  });
+  if (!stored) return routeInbound(envelope, creds);
+  // Stored, but the attempt may have died before asking for a reply.
+  if (retry && !stored.processedAt && isAnswerable(envelope, stored.metadata)) {
+    await armDebounce(
+      stored.conversationId,
+      creds.clinicId,
+      envelope.message.kind === "voice",
+      stored.conversation.clinic.debounceSeconds
+    );
+  }
+  return stored.conversationId;
+}
+
+/** Whether the handlers would have asked the agent to answer this message. */
+function isAnswerable({ message }: InboundEnvelope, metadata: unknown): boolean {
+  const meta = metadata as AgentMessageMetadata | null;
+  switch (message.kind) {
+    case "text":
+      return true;
+    case "voice":
+      return meta?.voice?.status === "transcribed";
+    case "image":
+      return !!message.caption?.trim() || !!meta?.media?.analysis;
+    default:
+      return false;
+  }
+}
 
 /**
  * Routes one inbound WhatsApp message to its handler — shared by the Meta Cloud
  * API webhook and the Evolution webhook, which each parse their own payload
  * format into an `InboundEnvelope`. `creds` is the clinic's transport, used to
- * download media and send any immediate notice back.
+ * download media and send any immediate notice back. Returns the conversation it
+ * landed in, or null when there is nothing to answer.
  */
-export async function processInboundWhatsApp(
+async function routeInbound(
   envelope: InboundEnvelope,
   creds: WhatsAppTransport
-): Promise<void> {
+): Promise<string | null> {
   const { phone, userId, name, messageId, quotedWamid, message } = envelope;
   console.log(
     `[wa-debug] processMessage phone=${phone ?? "(hidden)"} userId=${userId ?? "(none)"} messageId=${messageId} kind=${message.kind}`
@@ -34,14 +88,14 @@ export async function processInboundWhatsApp(
     console.log(
       `[wa-debug] DROP: kind=ignore (reaction/system/empty body) — not stored. messageId=${messageId}`
     );
-    return;
+    return null;
   }
 
   // Team assistant (#89): a link code, or a linked clinic member writing from
   // their own WhatsApp — never the patient pipeline. Their text/voice continue
   // below on their own (inbox-hidden) assistant thread.
   const staffRoute = await routeStaffInbound(envelope, creds);
-  if (staffRoute === "handled") return;
+  if (staffRoute === "handled") return null;
 
   const conversation = staffRoute
     ? { id: staffRoute.staffConversationId }
@@ -62,7 +116,7 @@ export async function processInboundWhatsApp(
       creds,
       quotedWamid
     );
-    return;
+    return conversation.id;
   }
 
   // Images are archived, and read by the agent only if the clinic enabled it.
@@ -76,7 +130,7 @@ export async function processInboundWhatsApp(
       creds,
       quotedWamid
     );
-    return;
+    return conversation.id;
   }
 
   // Video / document / sticker: archived, then escalated to a human.
@@ -98,7 +152,7 @@ export async function processInboundWhatsApp(
       creds,
       quotedWamid
     );
-    return;
+    return conversation.id;
   }
 
   // Location / contact card / order: stored as text, then escalated.
@@ -114,7 +168,7 @@ export async function processInboundWhatsApp(
       creds,
       quotedWamid
     );
-    return;
+    return conversation.id;
   }
 
   // Emoji reaction: attached to the message it reacts to (by wamid), not stored
@@ -122,7 +176,7 @@ export async function processInboundWhatsApp(
   if (message.kind === "reaction") {
     console.log(`[wa-debug] routing → reaction handler convId=${conversation.id}`);
     await handleWhatsAppReaction(conversation.id, message.targetWamid, message.emoji);
-    return;
+    return conversation.id;
   }
 
   // An unknown/unsupported type — record what came in and escalate to a human.
@@ -133,9 +187,10 @@ export async function processInboundWhatsApp(
       conversation.id,
       { phone, userId },
       message,
+      messageId,
       creds
     );
-    return;
+    return conversation.id;
   }
 
   // Hands off to the agent: it persists the user message + reply (linked to the
@@ -149,6 +204,7 @@ export async function processInboundWhatsApp(
     creds,
     quotedWamid
   );
+  return conversation.id;
 }
 
 /**

@@ -24,14 +24,14 @@ Moving the app means replacing the hosted services below, or keeping them.
 | **File storage (S3-compatible)**      | Patient media, voice notes, attachments, clinic logos ([storage.md](storage.md))               | `packages/core/src/lib/storage.ts`                                                    |
 | **Live inbox**                        | Postgres LISTEN/NOTIFY, streamed by the API                                                    | `apps/api/src/realtime/`                                                              |
 | **Inbox RLS**                         | Row-level security on messages/conversations (uses `auth.uid()`)                               | `prisma/migrations/20261117000002_*` (skipped automatically on non-Supabase Postgres) |
-| **`pg_cron` + `pg_net` + vault**      | Message debounce: calls `/api/cron/process-debounce` every 15 s                                | `prisma/sql/debounce-pgcron.sql`                                                      |
-| **Inngest Cloud**                     | Background jobs (e.g. WhatsApp history sync)                                                   | `app/api/inngest/route.ts`, `lib/inngest/`                                            |
+| **Redis**                             | Background jobs, WhatsApp messages and AI replies ([jobs.md](jobs.md))                         | `apps/api/src/jobs/`                                                                  |
 | **Evolution API**                     | Unofficial WhatsApp (WhatsApp Web sockets). Already self-hosted with Docker + Caddy            | `docker/evolution/`                                                                   |
 | OpenAI, Resend, LangSmith, Meta Graph | External APIs                                                                                  | not affected by the hosting choice                                                    |
 
-> **Updated Dec 2026:** auth, files and the live inbox no longer use Supabase, only the
-> database does. The options below were written before that, so where they mention
-> Supabase Auth, Storage or Realtime, that work is done.
+> **Updated Dec 2026:** auth, files, the live inbox and background jobs no longer use
+> Supabase, only the database does, and Inngest is gone. The options below were written
+> before that, so where they mention Supabase Auth, Storage or Realtime, `pg_cron`,
+> `pg_net`, the vault secrets or Inngest, that work is done.
 
 ---
 
@@ -557,8 +557,9 @@ and do the full NestJS rewrite only when a mobile app or public API needs it.
 - [ ] Wildcard TLS certificate
 - [ ] Env vars moved to the server (SSM Parameter Store / Secrets Manager or `.env` with `chmod 600`)
 - [ ] `prisma migrate deploy` in the release step
-- [ ] Update `APP_URL`, `EVOLUTION_WEBHOOK_BASE_URL`, `debounce_url` vault secret
-- [ ] Update the Meta webhook URL, Inngest app URL, Supabase Auth redirect URLs
+- [ ] Update `APP_URL`, `EVOLUTION_WEBHOOK_BASE_URL`, `REDIS_URL`
+- [ ] Redis next to the API ([jobs.md](jobs.md)), and the old schedules stopped
+- [ ] Update the Meta webhook URL if the domain changes
 - [ ] Back up the Evolution volumes (`evolution_instances`, `evolution_pg`); losing them logs every clinic's phone out
 - [ ] Database backups + a tested restore
 - [ ] Monitoring: CloudWatch agent / uptime checks, log rotation, disk alerts

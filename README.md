@@ -10,7 +10,8 @@ AI agent (LangChain/LangGraph) that handles WhatsApp-based patient interactions.
 - **Accounts:** our own, one per clinic ([docs/auth.md](docs/auth.md))
 - **Files:** any S3-compatible storage ([docs/storage.md](docs/storage.md))
 - **AI Agent:** LangChain + LangGraph, traced with LangSmith
-- **Messaging:** WhatsApp via Evolution API
+- **Messaging:** WhatsApp via Meta's Cloud API or Evolution API
+- **Background jobs:** BullMQ on Redis ([docs/jobs.md](docs/jobs.md))
 - **UI:** Tailwind CSS, Framer Motion, GSAP
 
 ## Project structure
@@ -25,7 +26,7 @@ apps/web/         Next.js app
 apps/api/         NestJS API (being introduced; will replace the server side of apps/web)
 packages/core/    Code shared by both: services, AI agent, lib
 packages/db/      Prisma schema and migrations
-docker/           Evolution API, and the throwaway test database
+docker/           Evolution API, Redis, and the throwaway test database
 docs/             Design and refactor documentation
 ```
 
@@ -100,16 +101,18 @@ production build against a specific env locally.
 ## API and tests
 
 ```bash
+npm run redis:up       # once: Redis for the background jobs, on port 6380
 npm run api            # NestJS on http://localhost:4000 (API_PORT), against .env.local
-npm run test:db:up     # once: throwaway Postgres on port 55432, in memory
-npm test               # tenant isolation, sign-in, permissions, booking, API access guard
+npm run test:db:up     # once: throwaway Postgres and Redis, in memory
+npm test               # tenant isolation, sign-in, permissions, booking, webhooks, jobs
 ```
 
-Run `npm run api` alongside `npm run dev`: signing in (`/api/auth`) and the live inbox
-(`/api/realtime`) come from the API, and Next forwards them there (`API_URL`). Without it
-nobody can sign in.
+Run `npm run api` alongside `npm run dev`: signing in (`/api/auth`), the live inbox
+(`/api/realtime`), the chat (`/api/agent`) and the WhatsApp webhooks come from the API, and
+Next forwards them there (`API_URL`). Without it nobody can sign in and no message is
+answered.
 
-`npm test` always uses the throwaway database, never the one in your `.env` files.
+`npm test` always uses the throwaway database and Redis, never the ones in your `.env` files.
 
 ## Deploying on Vercel
 
@@ -127,7 +130,7 @@ To release it: run the migration, deploy the API, then deploy the web app built 
 
 ## AI Agent
 
-The agent lives in [packages/core/src/agent/](packages/core/src/agent/README.md) and is reached from the Next.js app through
-`server/services/agentClient.ts`. Inbound WhatsApp messages are handed to it via
-`app/api/whatsapp/webhook/route.ts`, and it reuses the same Prisma-backed server actions
-as the rest of the app.
+The agent lives in [packages/core/src/agent/](packages/core/src/agent/README.md) and runs in the API: the
+website chat calls it directly (`apps/api/src/agent/`), and WhatsApp messages reach it
+through the background jobs ([docs/jobs.md](docs/jobs.md)). It uses the same services in
+`packages/core` as the rest of the app.

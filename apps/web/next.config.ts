@@ -12,10 +12,19 @@ const nextConfig: NextConfig = {
   // Paths the API has taken over. The browser stays on the clinic's own host, so
   // the session cookie goes along and there is no CORS.
   async rewrites() {
-    return ["/api/realtime", "/api/auth/:path*"].map((source) => ({
-      source,
-      destination: apiUrl + source,
-    }));
+    return [
+      "/api/realtime",
+      "/api/auth/:path*",
+      "/api/agent/:path*",
+      "/api/meta/:path*",
+      "/api/evolution/:path*",
+    ].map((source) => ({ source, destination: apiUrl + source }));
+  },
+  experimental: {
+    // The chat answers with its whole reply at once, which can take a minute.
+    proxyTimeout: 120_000,
+    // Voice recordings: 25 MB, plus the form around them.
+    middlewareClientMaxBodySize: 26 * 1024 * 1024,
   },
   // Links emailed before accounts moved here no longer work: say so.
   async redirects() {

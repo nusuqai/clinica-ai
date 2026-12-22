@@ -1,0 +1,23 @@
+# Redis for the background jobs in development (docs/jobs.md): `npm run redis:up`.
+# On 6380, because 6379 is often taken by another project.
+name: clinica-redis
+
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6380:6379"
+    # Production needs the same two settings. appendonly: a received message must
+    # survive a restart. noeviction: jobs are not a cache.
+    command: redis-server --appendonly yes --maxmemory-policy noeviction
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  redis:

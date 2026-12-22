@@ -2,12 +2,14 @@ import "reflect-metadata";
 import { request as httpRequest, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Type } from "@nestjs/common";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
 import type { Request } from "express";
 import { ROOT_DOMAIN } from "@clinica/core/lib/clinic-url";
 import { loadCurrentUser } from "@clinica/core/lib/auth-context";
 import { assertTestDatabase, type TestClinic } from "@clinica/core/testing/db";
 import { AppModule } from "../app.module";
+import { configureApp } from "../configure-app";
 import { CookieSessionService, SessionService } from "../auth/session.service";
 
 /** Signs in whoever `x-test-user` names, else falls back to the real cookie. */
@@ -23,18 +25,27 @@ export interface Call {
   clinic?: TestClinic;
   method?: string;
   headers?: Record<string, string>;
-  body?: string;
+  body?: string | Buffer;
+}
+
+interface TestApiOptions {
+  controllers?: Type[];
+  /** Also run the queued jobs. Only in jobs.test.ts: sweeps act on every clinic in the
+   *  database, including those of test files running at the same time. */
+  jobs?: boolean;
 }
 
 /** The whole API on a free port, against the test database. */
-export async function startTestApi({ controllers = [] }: { controllers?: Type[] } = {}) {
+export async function startTestApi({ controllers = [], jobs = false }: TestApiOptions = {}) {
   assertTestDatabase();
+  process.env.JOBS_ENABLED = String(jobs);
+  process.env.REDIS_PREFIX ??= `test-${process.pid}-${Date.now()}`;
   const module = await Test.createTestingModule({ imports: [AppModule], controllers })
     .overrideProvider(SessionService)
     .useValue(new FakeSessions())
     .compile();
-  const app = module.createNestApplication({ logger: false });
-  app.setGlobalPrefix("api");
+  const app = module.createNestApplication<NestExpressApplication>({ logger: false });
+  configureApp(app);
   await app.listen(0, "127.0.0.1");
   const { port } = app.getHttpServer().address() as AddressInfo;
 
@@ -50,7 +61,7 @@ export async function startTestApi({ controllers = [] }: { controllers?: Type[] 
           headers: {
             host: clinic ? `${clinic.slug}.${ROOT_DOMAIN}` : ROOT_DOMAIN,
             ...(user && { "x-test-user": user }),
-            ...(body && { "content-type": "application/json" }),
+            ...(typeof body === "string" && { "content-type": "application/json" }),
             ...headers,
           },
         },

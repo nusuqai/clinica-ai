@@ -1,6 +1,6 @@
-// Runs the core and API tests against the throwaway Postgres on port 55432
-// (`npm run test:db:up` first). Sets its own DATABASE_URL, so whichever .env you
-// work with, tests can't reach a real database.
+// Runs the core and API tests against the throwaway Postgres and Redis on ports 55432
+// and 56379 (`npm run test:db:up` first). Sets their addresses itself, so whichever .env you
+// work with, tests can't reach a real one, nor OpenAI, WhatsApp or the file storage.
 import { spawn } from "node:child_process";
 
 const DATABASE_URL = "postgresql://clinica:clinica@localhost:55432/clinica_test";
@@ -12,6 +12,18 @@ const env = {
   DIRECT_URL: DATABASE_URL,
   NEXT_PUBLIC_ROOT_DOMAIN: "localhost:3000",
   APP_URL: "http://localhost:3000",
+  REDIS_URL: "redis://localhost:56379",
+  // Tests of the jobs turn them on, each with a REDIS_PREFIX of its own.
+  JOBS_ENABLED: "false",
+  DEBOUNCE_RETRY_SECONDS: "1",
+  // Port 9 answers nothing; tests that need these services stand in for them.
+  OPENAI_API_KEY: "test",
+  EVOLUTION_API_URL: "http://127.0.0.1:9",
+  EVOLUTION_API_KEY: "test",
+  S3_ENDPOINT: "http://127.0.0.1:9",
+  S3_ACCESS_KEY_ID: "test",
+  S3_SECRET_ACCESS_KEY: "test",
+  WHATSAPP_TOKEN_ENC_KEY: Buffer.alloc(32, 1).toString("base64"),
 };
 
 const run = (command, args) =>

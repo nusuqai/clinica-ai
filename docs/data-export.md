@@ -54,7 +54,7 @@ Each send is a `DataReportDelivery` row. **The file is never stored**: it is
 built again from the row's filters at send time.
 
 - Assistant request: the member just wrote in, so the file goes out at once.
-- Scheduled: the minute sweep (`/api/cron/staff-alerts`, already on pg_cron)
+- Scheduled: a job that runs every minute ([jobs.md](jobs.md))
   queues a row per recipient once the clinic's send time has passed
   (`DataReportSettings.lastRunOn` claims the day; `dedupeKey daily:<day>`).
 - WhatsApp Web, or an official number inside the 24h window: the file is sent
@@ -73,6 +73,5 @@ edited on the export page and left out of the alert-routing list.
 ## Setup per environment
 
 1. Apply migration `20261125000001_data_export`.
-2. Nothing new for cron: the existing `staff-alerts-sweep` job drives it.
-3. Re-run `prisma/sql/cron-cleanup.sql` so the daily purge also prunes
-   `data_report_deliveries` (30 days).
+
+Send records are deleted after 30 days.

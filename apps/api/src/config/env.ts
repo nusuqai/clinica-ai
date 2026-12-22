@@ -1,8 +1,7 @@
 import { z } from "zod";
 
 // Everything the API needs to boot. Checked once at start-up so a missing value
-// stops the deploy instead of failing on a patient's first request. Feature keys
-// (OpenAI, Evolution…) join this list as their modules move here.
+// stops the deploy instead of failing on a patient's first message.
 const envSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -17,6 +16,24 @@ const envSchema = z
     /** Sign-up codes and password links. Only development may skip sending them. */
     RESEND_API_KEY: z.string().optional(),
     EMAIL_FROM: z.string().optional(),
+    /** Background jobs (docs/jobs.md). */
+    REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+    REDIS_PREFIX: z
+      .string()
+      .regex(/^[\w-]*$/)
+      .optional(),
+    /** "false": this server takes webhooks and requests but runs no jobs. */
+    JOBS_ENABLED: z.enum(["true", "false"]).default("true"),
+    OPENAI_API_KEY: z.string().min(1),
+    /** Reads the clinics' WhatsApp access tokens. */
+    WHATSAPP_TOKEN_ENC_KEY: z.string().min(1),
+    /** Voice notes and photos (docs/storage.md). */
+    S3_ENDPOINT: z.url(),
+    S3_ACCESS_KEY_ID: z.string().min(1),
+    S3_SECRET_ACCESS_KEY: z.string().min(1),
+    /** Only for clinics on WhatsApp Web numbers. */
+    EVOLUTION_API_URL: z.string().optional(),
+    EVOLUTION_API_KEY: z.string().optional(),
   })
   .refine((env) => env.NODE_ENV !== "production" || env.RESEND_API_KEY, {
     path: ["RESEND_API_KEY"],

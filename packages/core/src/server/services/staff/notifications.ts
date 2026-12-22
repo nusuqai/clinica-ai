@@ -21,7 +21,7 @@ import { getStaffAssistantConfig } from "./access";
  *
  * Event sources call `queueStaffEvent` (directly or through the small notify*
  * helpers below). Nothing is sent there: each recipient gets a queued row, and
- * the minute sweep (`runStaffAlertSweep`, pg_cron → /api/cron/staff-alerts)
+ * the minute sweep (`runStaffAlertSweep`, a job in apps/api/src/jobs)
  * sends ONE grouped WhatsApp message per member once their oldest unsent alert
  * is `batchMinutes` old.
  *

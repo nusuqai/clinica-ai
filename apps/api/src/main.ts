@@ -4,6 +4,7 @@ import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { AppModule } from "./app.module";
 import { loadEnv } from "./config/env";
+import { configureApp } from "./configure-app";
 
 // Timestamps are stored without a time zone and mean UTC, as on Vercel today.
 process.env.TZ = "UTC";
@@ -13,8 +14,7 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: new ConsoleLogger({ json: env.NODE_ENV === "production" }),
   });
-  app.setGlobalPrefix("api");
-  app.disable("x-powered-by");
+  configureApp(app);
   app.enableShutdownHooks();
   await app.listen(env.API_PORT);
 }

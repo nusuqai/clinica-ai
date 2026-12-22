@@ -1,18 +1,19 @@
 import "#server-only";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 
 /**
  * DB-driven message debounce — state transitions only.
  *
- * Rapid patient messages are consolidated into ONE agent reply: the webhook
- * ingests each message (persists it, does media work) and only *arms* a debounce
- * here; a pg_cron job (every ~15s) then POSTs /api/cron/process-debounce, which
- * claims conversations whose debounce window has elapsed and answers them once.
+ * Rapid patient messages are consolidated into ONE agent reply: ingesting a message
+ * stores it and only *arms* a debounce here. When its window has elapsed, the API's
+ * jobs (apps/api/src/jobs) claim the conversation and answer it once.
  *
  * This module owns the `ConversationProcessing` row + `Message.processedAt` /
- * `deliveryStatus` transitions. The actual agent reply lives in agentRunner's
- * `processDebouncedConversation`, which calls these helpers. Keeping the SQL here
- * (and the reply there) avoids a circular import. See memory message-debounce-pgcron.
+ * `deliveryStatus` transitions. The row says when a reply is due; the queue is only
+ * an alarm clock for it, so a lost job is found again by `dueReplies`. The reply
+ * itself lives in agentRunner's `processDebouncedConversation`, which calls these
+ * helpers. Keeping the state here (and the reply there) avoids a circular import.
  */
 
 /** Max reply attempts before a conversation is parked as FAILED for a human. */
@@ -29,12 +30,6 @@ const RETRY_DELAY_SECONDS = (() => {
 
 /** A PROCESSING row older than this is assumed crashed and is reclaimed. */
 const STUCK_MINUTES = 5;
-
-/** How many conversations one processor run claims. Bounds its wall-clock. */
-export const DEBOUNCE_BATCH = (() => {
-  const n = Number(process.env.DEBOUNCE_BATCH);
-  return Number.isFinite(n) && n > 0 ? n : 25;
-})();
 
 /**
  * Arms (or re-arms) the debounce for a conversation on a new answerable inbound.
@@ -75,7 +70,7 @@ export async function armDebounce(
   });
 }
 
-/** One conversation handed to the processor by {@link claimDueConversations}. */
+/** One conversation handed to the processor by {@link claimConversation}. */
 export interface ClaimedConversation {
   conversationId: string;
   clinicId: string;
@@ -83,56 +78,70 @@ export interface ClaimedConversation {
   retryCount: number;
 }
 
+/** Due: its window has elapsed and so has any retry backoff, or a crashed run left
+ *  it PROCESSING. */
+function dueWhere(now: Date): Prisma.ConversationProcessingWhereInput {
+  return {
+    OR: [
+      {
+        status: "PENDING",
+        readyAt: { lte: now },
+        OR: [{ nextRetryAt: null }, { nextRetryAt: { lte: now } }],
+      },
+      {
+        status: "PROCESSING",
+        claimedAt: { lt: new Date(now.getTime() - STUCK_MINUTES * 60_000) },
+      },
+    ],
+  };
+}
+
 /**
- * Atomically claims up to `limit` conversations that are due to answer, flipping
- * them to PROCESSING so overlapping ticks never grab the same row.
- *
- * Due = a PENDING row whose debounce window elapsed and whose retry backoff (if
- * any) has passed, OR a PROCESSING row left stuck by a crashed run. `FOR UPDATE
- * SKIP LOCKED` is what makes concurrent/overlapping ticks safe.
+ * Takes a conversation to answer it, or returns null when it isn't due (a newer
+ * message moved the window) or someone else has it. A single conditional UPDATE, so
+ * two workers can never both get it.
  */
-export async function claimDueConversations(
-  limit: number = DEBOUNCE_BATCH
-): Promise<ClaimedConversation[]> {
-  const stuckBefore = new Date(Date.now() - STUCK_MINUTES * 60_000);
-  const rows = await prisma.$queryRaw<
-    {
-      conversationId: string;
-      clinicId: string;
-      lastInboundWasVoice: boolean;
-      retryCount: number;
-    }[]
-  >`
-    WITH due AS (
-      SELECT "conversationId"
-      FROM conversation_processing
-      WHERE (
-              status = 'PENDING'
-              AND "readyAt" <= now()
-              AND ("nextRetryAt" IS NULL OR "nextRetryAt" <= now())
-            )
-         OR (status = 'PROCESSING' AND "claimedAt" < ${stuckBefore})
-      ORDER BY "readyAt"
-      FOR UPDATE SKIP LOCKED
-      LIMIT ${limit}
-    )
-    UPDATE conversation_processing p
-    SET status = 'PROCESSING', "claimedAt" = now()
-    FROM due
-    WHERE p."conversationId" = due."conversationId"
-    RETURNING
-      p."conversationId"      AS "conversationId",
-      p."clinicId"            AS "clinicId",
-      p."lastInboundWasVoice" AS "lastInboundWasVoice",
-      p."retryCount"          AS "retryCount";
-  `;
-  return rows;
+export async function claimConversation(
+  conversationId: string
+): Promise<ClaimedConversation | null> {
+  const now = new Date();
+  const { count } = await prisma.conversationProcessing.updateMany({
+    where: { conversationId, ...dueWhere(now) },
+    data: { status: "PROCESSING", claimedAt: now },
+  });
+  if (count === 0) return null;
+  return prisma.conversationProcessing.findUnique({
+    where: { conversationId },
+    select: { conversationId: true, clinicId: true, lastInboundWasVoice: true, retryCount: true },
+  });
+}
+
+/** When the conversation's next reply attempt is due, or null when none is waiting. */
+export async function nextReplyAt(conversationId: string): Promise<Date | null> {
+  const row = await prisma.conversationProcessing.findUnique({
+    where: { conversationId },
+    select: { status: true, readyAt: true, nextRetryAt: true },
+  });
+  if (row?.status !== "PENDING") return null;
+  return row.nextRetryAt && row.nextRetryAt > row.readyAt ? row.nextRetryAt : row.readyAt;
+}
+
+/** Conversations due for a reply, longest-waiting first: the safety net for jobs that
+ *  were lost or never made. */
+export async function dueReplies(limit: number): Promise<string[]> {
+  const rows = await prisma.conversationProcessing.findMany({
+    where: dueWhere(new Date()),
+    orderBy: { readyAt: "asc" },
+    take: limit,
+    select: { conversationId: true },
+  });
+  return rows.map((r) => r.conversationId);
 }
 
 /**
  * Marks exactly these inbound messages as answered. Called with the snapshot of
  * ids the agent actually consolidated — a message that arrived mid-run is NOT in
- * the list, so it stays unprocessed and gets its own reply next tick.
+ * the list, so it stays unprocessed and gets its own reply.
  */
 export async function markMessagesProcessed(messageIds: string[]): Promise<void> {
   if (messageIds.length === 0) return;
@@ -148,7 +157,7 @@ export async function markMessagesProcessed(messageIds: string[]): Promise<void>
  *
  * The `status: "PROCESSING"` guard is the race fix: if a message arrived while
  * we were working, its `armDebounce` already set the row back to PENDING, so this
- * update matches nothing and the new PENDING state (which triggers the next tick)
+ * update matches nothing and the new PENDING state (which triggers the next reply)
  * is preserved. No message is ever stranded.
  */
 export async function finalizeIdle(conversationId: string): Promise<void> {
@@ -183,7 +192,7 @@ export async function finalizeIdleOrRequeue(conversationId: string): Promise<voi
     where: { conversationId, status: "PROCESSING" },
     data: {
       status: "PENDING",
-      readyAt: new Date(), // answer the leftovers on the next tick
+      readyAt: new Date(), // answer the leftovers right away
       claimedAt: null,
       retryCount: 0,
       nextRetryAt: null,

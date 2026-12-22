@@ -345,7 +345,7 @@ export async function getOrCreateGuestWebConversation(
 ): Promise<string> {
   if (conversationId) {
     const existing = await prisma.conversation.findFirst({
-      where: { id: conversationId, channel: Channel.WEB, userId: null },
+      where: { id: conversationId, clinicId, channel: Channel.WEB, userId: null },
       select: { id: true },
     });
     if (existing) return existing.id;
