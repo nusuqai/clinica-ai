@@ -239,7 +239,16 @@ export const RECORDS: Record<ListKey, RecordSchema> = {
         noun: "بند",
         fields: [
           { kind: "text", key: "name", label: "الخدمة" },
-          { kind: "number", key: "quantity", label: "العدد", min: 1, max: 100 },
+          { kind: "number", key: "quantity", label: "العدد", min: 1, max: 100_000 },
+          {
+            kind: "select",
+            key: "unit",
+            label: "يُحسب",
+            options: [
+              { value: "session", label: "بالجلسة" },
+              { value: "unit", label: "بالوحدة (نبضات وغيرها)" },
+            ],
+          },
         ],
       },
     ],

@@ -167,8 +167,11 @@ export interface SitePackage {
   description: L10n;
   price: number;
   validityDays: number;
-  items: { name: L10n; quantity: number }[];
+  /** "unit": counted in units such as laser pulses, not in sessions. Sessions when missing. */
+  items: { name: L10n; quantity: number; unit?: PackageUnit }[];
 }
+
+export type PackageUnit = "session" | "unit";
 
 export interface SiteOffer {
   id: string;

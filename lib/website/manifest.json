@@ -1382,6 +1382,36 @@
       "layout": "deck",
       "highlight": 0
      }
+    },
+    {
+     "id": "ladder",
+     "name": "سلّم الباقات",
+     "design": "offers-packages",
+     "config": {
+      "layout": "ladder",
+      "highlight": 0,
+      "background": {
+       "type": "tone",
+       "tone": "muted"
+      }
+     }
+    },
+    {
+     "id": "tiles",
+     "name": "الكمية أولًا",
+     "design": "offers-packages",
+     "config": {
+      "layout": "tiles"
+     }
+    },
+    {
+     "id": "picker",
+     "name": "اختر الباقة",
+     "design": "offers-packages",
+     "config": {
+      "layout": "picker",
+      "highlight": 0
+     }
     }
    ]
   },
@@ -11063,7 +11093,7 @@
   "offers-packages": {
    "id": "offers-packages",
    "name": "الباقات",
-   "description": "كل باقة بما تحتويه من جلسات وسعرها ومدة صلاحيتها، مع إبراز واحدة منها.",
+   "description": "كل باقة بما تحتويه من جلسات أو وحدات وسعرها ومدة صلاحيتها، مع سعر الجلسة أو الوحدة وكم توفر، وإبراز واحدة منها.",
    "needs": "packages",
    "uses": [
     "packages"
@@ -11094,7 +11124,12 @@
      "type": "tone",
      "tone": "primary"
     },
-    "showValidity": true
+    "showValidity": true,
+    "unitName": {
+     "ar": "وحدة",
+     "en": "unit"
+    },
+    "showUnitPrice": true
    },
    "fields": [
     {
@@ -11162,6 +11197,18 @@
       {
        "value": "deck",
        "label": "كروت متراكبة"
+      },
+      {
+       "value": "ladder",
+       "label": "سلّم الباقات"
+      },
+      {
+       "value": "tiles",
+       "label": "الكمية أولًا"
+      },
+      {
+       "value": "picker",
+       "label": "اختر الباقة"
       }
      ]
     },
@@ -11197,10 +11244,24 @@
      "group": "content"
     },
     {
+     "type": "boolean",
+     "key": "showUnitPrice",
+     "label": "سعر الجلسة أو الوحدة وكم توفر",
+     "description": "للباقات التي فيها خدمة واحدة. التوفير مقارنةً بأغلى باقة من نفس الخدمة، ويظهر من ٥٪.",
+     "group": "content"
+    },
+    {
+     "type": "text",
+     "key": "unitName",
+     "label": "اسم الوحدة",
+     "description": "مفرد، للباقات المحسوبة بالوحدة: نبضة، سنتيمتر…",
+     "group": "content"
+    },
+    {
      "type": "number",
      "key": "highlight",
      "label": "رقم الباقة البارزة",
-     "description": "٠ = لا تبرز أي باقة.",
+     "description": "٠ = لا تبرز أي باقة. في «اختر الباقة» هي التي تظهر أولًا.",
      "group": "layout",
      "min": 0,
      "max": 12

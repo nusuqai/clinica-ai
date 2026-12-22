@@ -369,6 +369,7 @@ export async function loadSiteData(clinicId: string): Promise<SiteData> {
             : i.serviceIds.flatMap((id) => names.get(id) ?? []).join("، ")
         ),
         quantity: i.quantity,
+        unit: i.creditType === "UNITS" ? ("unit" as const) : ("session" as const),
       })),
     })),
     offers: offers.map((o) => offerOf(o, names)),
