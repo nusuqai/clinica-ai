@@ -107,13 +107,14 @@ function FaqHelp({ config: c, data }: SectionProps<Config>) {
                   </h3>
                 </AccordionPrimitive.Header>
                 {/* Always in the page, so search engines read every answer. */}
-                <AccordionPrimitive.Content
-                  forceMount
-                  className="overflow-hidden data-[state=closed]:hidden data-[state=open]:animate-accordion-down"
-                >
-                  <p className="max-w-2xl whitespace-pre-line pb-6 text-[length:var(--step-1)]">
-                    {t(item.answer, locale)}
-                  </p>
+                <AccordionPrimitive.Content forceMount>
+                  <div className="site-fold">
+                    <div>
+                      <p className="max-w-2xl whitespace-pre-line pb-6 text-[length:var(--step-1)]">
+                        {t(item.answer, locale)}
+                      </p>
+                    </div>
+                  </div>
                 </AccordionPrimitive.Content>
               </AccordionPrimitive.Item>
             ))}

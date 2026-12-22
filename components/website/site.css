@@ -96,6 +96,31 @@
   }
 }
 
+/* Content that opens and closes smoothly, both ways, and stays in the page
+   while closed (search engines read it; visitors and screen readers do not).
+   Put it inside a Radix Content with forceMount, with one child holding the
+   content (padding on the child, not on the fold). It is not the Content
+   itself: Radix stops transitions on that element as it opens and closes. */
+.site-fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows var(--motion-slow) var(--motion-ease),
+    visibility 0s;
+}
+[data-state="closed"] > .site-fold {
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  /* Hidden from tabbing only once it has finished closing. */
+  transition:
+    grid-template-rows var(--motion-slow) var(--motion-ease),
+    visibility 0s var(--motion-slow);
+}
+.site-fold > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
 /* A row that scrolls without showing a bar. */
 .site-slider {
   scrollbar-width: none;
