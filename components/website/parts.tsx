@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type MouseEvent,
   type ReactNode,
 } from "react";
 import {
@@ -18,6 +19,8 @@ import {
   Smile,
   Sparkles,
   Stethoscope,
+  Moon,
+  Sun,
   UserRound,
   type LucideIcon,
 } from "lucide-react";
@@ -26,7 +29,7 @@ import { t, type Background, type SiteData } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
 import { resolveHref } from "@/lib/website/links";
 import { CHANNEL_ICONS } from "./channel-icons";
-import { useSite, useSiteData, A } from "./site-root";
+import { useSite, useSiteData, A, SCHEME_KEY } from "./site-root";
 
 /** Small interface words the components own; everything else is config or data. */
 export const WORDS = {
@@ -41,6 +44,7 @@ export const WORDS = {
   contact: { ar: "تواصل معنا", en: "Contact" },
   branches: { ar: "الفروع", en: "Branches" },
   otherLocale: { ar: "English", en: "العربية" },
+  dark: { ar: "الوضع الداكن", en: "Dark mode" },
   nav: { ar: "أقسام الموقع", en: "Site sections" },
   rights: { ar: "جميع الحقوق محفوظة", en: "All rights reserved" },
 };
@@ -93,24 +97,43 @@ export function SiteLogo({
   showName?: boolean;
   className?: string;
 }) {
-  const { locale } = useSite();
+  const { locale, scheme, darkMode } = useSite();
   const name = t(data.name, locale);
   // The letter people recognise: the clinic's own name, not "مركز" / "عيادة".
   const words = name.split(" ");
   const letter = (words.length > 1 && locale === "ar" ? words[1] : words[0])[0];
+  const darkLogo = darkMode?.logoUrl;
+  const mark = (src: string | null | undefined, only?: string) =>
+    src ? (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={src}
+        alt=""
+        style={{ height: size }}
+        className={cn("w-auto object-contain", only)}
+      />
+    ) : (
+      <span
+        aria-hidden
+        className={cn(
+          "site-heading flex shrink-0 items-center justify-center bg-primary text-primary-foreground",
+          only
+        )}
+        style={{ width: size, height: size, borderRadius: size * 0.28, fontSize: size * 0.5 }}
+      >
+        {letter}
+      </span>
+    );
   return (
     <A href="#" aria-label={name} className={cn("flex min-w-0 items-center gap-3", className)}>
-      {data.logoUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={data.logoUrl} alt="" style={{ height: size }} className="w-auto object-contain" />
+      {scheme === "auto" && darkLogo ? (
+        // A published site with both: CSS shows the one for the visitor's mode.
+        <>
+          {mark(data.logoUrl, "site-light-only")}
+          {mark(darkLogo, "site-dark-only")}
+        </>
       ) : (
-        <span
-          aria-hidden
-          className="site-heading flex shrink-0 items-center justify-center bg-primary text-primary-foreground"
-          style={{ width: size, height: size, borderRadius: size * 0.28, fontSize: size * 0.5 }}
-        >
-          {letter}
-        </span>
+        mark(scheme === "dark" && darkLogo ? darkLogo : data.logoUrl)
       )}
       {showName && (
         <span className="site-heading truncate py-1.5 text-[length:var(--step-1)] text-heading">
@@ -255,6 +278,57 @@ export function LocaleLink({ className }: { className?: string }) {
     >
       {WORDS.otherLocale[locale]}
     </A>
+  );
+}
+
+/**
+ * Light / dark switch, on sites with dark mode. The visitor's choice is
+ * remembered by their browser; until they choose, their device decides.
+ */
+export function SchemeToggle({ className }: { className?: string }) {
+  const { locale, scheme, darkMode } = useSite();
+  if (!darkMode?.enabled) return null;
+  const flip = (e: MouseEvent<HTMLButtonElement>) => {
+    // In the studio the editor's own switch decides (the preview passes this on).
+    const root = e.currentTarget.closest<HTMLElement>("[data-site]");
+    if (scheme !== "auto" || !root) return;
+    const now =
+      root.dataset.scheme ??
+      (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    const next = now === "dark" ? "light" : "dark";
+    root.dataset.scheme = next;
+    try {
+      localStorage.setItem(SCHEME_KEY, next);
+    } catch {}
+  };
+  // The icon shows where a press goes: a moon while light. On a published site CSS picks it.
+  const icon = (now: "light" | "dark") =>
+    now === "light" ? (
+      <Moon aria-hidden className={cn("size-5", scheme === "auto" && "site-light-only")} />
+    ) : (
+      <Sun aria-hidden className={cn("size-5", scheme === "auto" && "site-dark-only")} />
+    );
+  return (
+    <button
+      type="button"
+      data-scheme-switch
+      onClick={flip}
+      aria-label={WORDS.dark[locale]}
+      title={WORDS.dark[locale]}
+      className={cn(
+        "inline-flex size-11 shrink-0 items-center justify-center rounded-full text-heading transition-colors [transition-duration:var(--motion-fast)] hover:bg-secondary hover:text-brand-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        className
+      )}
+    >
+      {scheme === "auto" ? (
+        <>
+          {icon("light")}
+          {icon("dark")}
+        </>
+      ) : (
+        icon(scheme)
+      )}
+    </button>
   );
 }
 

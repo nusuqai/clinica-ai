@@ -1,6 +1,6 @@
 "use client";
 
-import { Monitor, Smartphone, Tablet } from "lucide-react";
+import { Monitor, Moon, Smartphone, Sun, Tablet } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -11,13 +11,18 @@ import {
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Hint } from "@/components/ui/tooltip";
 import { FONT_PAIRS } from "@/lib/website/typography";
-import type { Locale, MotionLevel } from "@/lib/website/types";
+import type { Locale, MotionLevel, Scheme } from "@/lib/website/types";
 import { useStudio, type Device } from "./studio-provider";
 
 const DEVICES = [
   { value: "desktop", label: "كمبيوتر", icon: Monitor },
   { value: "tablet", label: "تابلت", icon: Tablet },
   { value: "phone", label: "هاتف", icon: Smartphone },
+];
+
+const SCHEMES = [
+  { value: "light", label: "الوضع الفاتح", icon: Sun },
+  { value: "dark", label: "الوضع الداكن", icon: Moon },
 ];
 
 const MOTIONS: { value: MotionLevel; label: string }[] = [
@@ -65,6 +70,23 @@ export function PreviewToolbar() {
         <ToggleGroupItem value="en" className={ITEM}>
           EN
         </ToggleGroupItem>
+      </ToggleGroup>
+      <ToggleGroup
+        type="single"
+        aria-label="وضع الألوان"
+        value={s.scheme}
+        onValueChange={(v) => v && s.setScheme(v as Scheme)}
+        className={GROUP}
+      >
+        {SCHEMES.map(({ value, label, icon: Icon }) => (
+          <Hint key={value} label={label} side="bottom">
+            <span>
+              <ToggleGroupItem value={value} aria-label={label} className={ITEM}>
+                <Icon className="size-4" />
+              </ToggleGroupItem>
+            </span>
+          </Hint>
+        ))}
       </ToggleGroup>
 
       <div className="flex flex-wrap gap-2 sm:ms-auto">

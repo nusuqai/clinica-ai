@@ -41,6 +41,24 @@ export interface Palette {
   surface: string;
   foreground: string;
   gradients: Record<GradientSlot, Gradient>;
+  /** The same palette for dark mode. Missing on palettes saved before it existed. */
+  dark?: SchemeColors;
+}
+
+/** The colours that change between light and dark mode. */
+export type SchemeColors = Pick<
+  Palette,
+  "primary" | "secondary" | "accent" | "background" | "surface" | "foreground" | "gradients"
+>;
+
+/** How a site looks: light, dark, or (on a published site) as the visitor's device says. */
+export type Scheme = "light" | "dark";
+
+/** Whether visitors can see the site in dark mode. */
+export interface DarkMode {
+  enabled: boolean;
+  /** A logo for dark backgrounds; null uses the clinic's usual one. */
+  logoUrl: string | null;
 }
 
 /** Named backgrounds. Each one re-colours everything placed on it. */
@@ -89,6 +107,8 @@ export interface SiteTheme {
   palette: Palette;
   type: TypeSettings;
   motion: MotionLevel;
+  /** Absent = off. */
+  darkMode?: DarkMode;
 }
 
 // ─── Clinic content ────────────────────────────────────────────────────────────
@@ -289,6 +309,11 @@ export interface SiteSection {
    * the phone follows the tablet until it has its own. See lib/website/screens.
    */
   screens?: Partial<Record<SmallScreen, ScreenDesign>>;
+  /**
+   * Backgrounds, colours and pictures used instead in dark mode, by option key
+   * (only options of the kinds in DARK_FIELDS). The same on every screen size.
+   */
+  dark?: Record<string, unknown>;
 }
 
 // ─── A whole website ───────────────────────────────────────────────────────────

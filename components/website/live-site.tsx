@@ -2,12 +2,14 @@
 
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import type { ResolvedSection } from "@/lib/website/design";
+import type { ConfigValues } from "@/lib/website/fields";
 import type { CurrentRecord, SiteData, SiteSection, SiteTheme } from "@/lib/website/types";
 import { DESIGNS } from "./designs.generated";
 import { SCREENS } from "@/lib/website/screens";
 import { goToAnchor, ScreenCopy } from "./screen-copy";
+import { SchemeCopy, useSite } from "./site-root";
 import { EagerProvider, TopHeadingProvider } from "./sections/shared";
 import {
   CurrentRecordProvider,
@@ -23,16 +25,25 @@ function LiveSection({ section, data }: { section: ResolvedSection; data: SiteDa
   const shown = section.own ? { ...data, ...section.own } : data;
   // Screen sizes that look different each have a copy; CSS shows the right one.
   const looks = section.copies ?? [{ on: SCREENS, ...section }];
+  // So do light and dark mode, when the section has pictures or colours of its own for dark.
+  const twice = useSite().scheme === "auto" && looks.some((l) => l.dark);
   return (
     <SiteDataProvider value={shown}>
       {looks.map((look) => {
         const Component = DESIGNS[look.design];
-        return (
-          Component && (
-            <ScreenCopy key={look.on.join()} on={[...look.on]}>
-              <Component config={look.config} data={shown} />
-            </ScreenCopy>
-          )
+        if (!Component) return null;
+        const draw = (dark?: ConfigValues) => (
+          <ScreenCopy on={[...look.on]}>
+            <Component config={dark ? { ...look.config, ...dark } : look.config} data={shown} />
+          </ScreenCopy>
+        );
+        return twice ? (
+          <Fragment key={look.on.join()}>
+            <SchemeCopy scheme="light">{draw()}</SchemeCopy>
+            <SchemeCopy scheme="dark">{draw(look.dark ?? undefined)}</SchemeCopy>
+          </Fragment>
+        ) : (
+          <Fragment key={look.on.join()}>{draw()}</Fragment>
         );
       })}
     </SiteDataProvider>

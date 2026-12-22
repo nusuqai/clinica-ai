@@ -7,6 +7,7 @@ import {
   AccountLink,
   Container,
   LocaleLink,
+  SchemeToggle,
   Phone,
   SiteButton,
   SiteLogo,
@@ -77,6 +78,7 @@ function SignHeader({ config: c, data }: SectionProps<Config>) {
           </nav>
           <div className="ms-auto flex shrink-0 items-center gap-3">
             {c.showLocale && <LocaleLink className="max-lg:hidden" />}
+            <SchemeToggle />
             {c.showAccount && <AccountLink icon className="max-lg:hidden" />}
             {c.showPhone && data.phone && (
               <Phone number={data.phone} className="font-bold text-heading max-xl:hidden" />

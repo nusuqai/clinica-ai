@@ -24,7 +24,12 @@ import { useStudio } from "./studio-provider";
 
 const toneImage = (palette: Palette, tone: Tone) => {
   const slot = tone.startsWith("gradient-") ? tone.slice("gradient-".length) : null;
-  return slot ? gradientCss(palette.gradients[slot as keyof Palette["gradients"]]) : undefined;
+  return slot
+    ? gradientCss({
+        ...palette.gradients[slot as keyof Palette["gradients"]],
+        stops: toneColors(palette, tone),
+      })
+    : undefined;
 };
 
 /** A background from the palette, or an exact colour or gradient. */
@@ -37,7 +42,8 @@ export function BackgroundControl({
   value: Background;
   onChange: (value: Background) => void;
 }) {
-  const { palette } = useStudio().theme;
+  // The colours of the mode being edited.
+  const palette = useStudio().schemePalette;
   const warning = backgroundWarning(value);
 
   const switchTo = (type: string) => {

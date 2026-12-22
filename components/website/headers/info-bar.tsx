@@ -8,6 +8,7 @@ import {
   AccountLink,
   Container,
   LocaleLink,
+  SchemeToggle,
   Phone,
   SiteButton,
   SiteLogo,
@@ -112,6 +113,7 @@ function InfoBarHeader({ config: c, data }: SectionProps<Config>) {
               </ul>
             </nav>
             {c.showLocale && !c.showBar && <LocaleLink className="max-lg:hidden" />}
+            <SchemeToggle />
             {c.showAccount && <AccountLink icon className="max-lg:hidden" />}
             {c.showCta && (
               <SiteButton

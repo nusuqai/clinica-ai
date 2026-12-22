@@ -9,7 +9,15 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, MonitorSmartphone } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Eye,
+  EyeOff,
+  GripVertical,
+  MonitorSmartphone,
+  Moon,
+} from "lucide-react";
 import { SCREEN_NAMES, variesByScreen } from "@/lib/website/screens";
 import { fullConfig, isEmptySection, variantOf } from "@/components/website/define";
 import { getSiteComponent } from "@/components/website/registry";
@@ -161,6 +169,15 @@ function Row({
               >
                 <title>{screenNote(section)}</title>
               </MonitorSmartphone>
+            )}
+            {section.dark && (
+              <Moon
+                role="img"
+                aria-label="ألوان أو صور خاصة بالوضع الداكن"
+                className="size-3.5 shrink-0 text-primary"
+              >
+                <title>ألوان أو صور خاصة بالوضع الداكن</title>
+              </Moon>
             )}
           </span>
           <span className="block truncate text-xs opacity-75">

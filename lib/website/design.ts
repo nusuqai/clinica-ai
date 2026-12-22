@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { Block, ConfigValues, Field } from "./fields";
 import { isHex } from "./colors";
+import { darkValues, isDarkField } from "./dark";
 import { CHANNELS } from "./channels";
 import manifestJson from "./manifest.json";
 import { VIEW_LIMITS, VIEW_SHAPES } from "./image-view";
@@ -204,6 +205,7 @@ const sectionShape = z.object({
   config: z.record(z.string(), z.unknown()).optional(),
   own: z.record(z.string(), z.unknown()).optional(),
   hidden: z.boolean().optional(),
+  dark: z.record(z.string(), z.unknown()).optional(),
   hideOn: z.array(z.enum(SCREENS)).max(3).optional(),
   screens: z
     .object({ tablet: screenShape.optional(), phone: screenShape.optional() })
@@ -222,6 +224,19 @@ const palette = z.object({
   description: z.string().max(500),
   ...{ primary: hex, secondary: hex, accent: hex, background: hex, surface: hex, foreground: hex },
   gradients: z.object({ brand: gradient, deep: gradient, soft: gradient }),
+  dark: z
+    .object({
+      ...{
+        primary: hex,
+        secondary: hex,
+        accent: hex,
+        background: hex,
+        surface: hex,
+        foreground: hex,
+      },
+      gradients: z.object({ brand: gradient, deep: gradient, soft: gradient }),
+    })
+    .optional(),
 });
 const designShape = z.object({
   schemaVersion: z.number().int().min(1),
@@ -234,6 +249,7 @@ const designShape = z.object({
       headingWeight: z.number().min(100).max(900).nullable(),
     }),
     motion: z.enum(["none", "subtle", "rich"]),
+    darkMode: z.object({ enabled: z.boolean(), logoUrl: url.nullable() }).optional(),
   }),
   booking: z.enum(["page", "popup"]),
   header: sectionShape,
@@ -284,6 +300,7 @@ function checkSection(section: SiteSection, where: string): SiteSection {
   const config = checkConfig(found, section.config, where);
   // Another screen size's design is checked against its own variant's options.
   const screens: SiteSection["screens"] = {};
+  const darkFields = found.design.fields.filter(isDarkField);
   for (const screen of ["tablet", "phone"] as const) {
     const own = section.screens?.[screen];
     if (!own) continue;
@@ -291,12 +308,21 @@ function checkSection(section: SiteSection, where: string): SiteSection {
     if (!there || there.variant.id !== own.variant)
       throw new DesignError(`${where}: لا يوجد شكل «${own.variant}» لـ${SCREEN_NAMES[screen]}.`);
     screens[screen] = { variant: own.variant, config: checkConfig(there, own.config, where) };
+    for (const f of there.design.fields.filter(isDarkField))
+      if (!darkFields.some((d) => d.key === f.key)) darkFields.push(f);
   }
   const hideOn = section.hideOn?.length ? [...new Set(section.hideOn)] : undefined;
+  // Dark mode keeps only backgrounds, colours and pictures, checked like the rest.
+  const dark = checkConfig(
+    { ...found, design: { ...found.design, fields: darkFields } },
+    section.dark,
+    `${where} (الوضع الداكن)`
+  );
   return {
     ...section,
     config,
     hideOn,
+    dark: Object.keys(dark).length ? dark : undefined,
     screens: Object.keys(screens).length ? screens : undefined,
   };
 }
@@ -467,7 +493,9 @@ export interface ResolvedSection {
    * design and config above are then the computer's (or the first shown), for
    * what reads the page (its title, its picture, its anchors).
    */
-  copies?: { on: Screen[]; design: string; config: ConfigValues }[];
+  copies?: { on: Screen[]; design: string; config: ConfigValues; dark?: ConfigValues | null }[];
+  /** Pictures and colours used instead in dark mode; absent when there are none. */
+  dark?: ConfigValues | null;
 }
 
 /** A component's variants, as the screen sizes switch between them. */
@@ -527,6 +555,7 @@ export function resolveSection(
   return {
     design: main.design,
     config: main.config,
+    ...(main.dark && { dark: main.dark }),
     own: section.own,
     index,
     ...(!everywhere && { copies: looks }),
@@ -537,10 +566,11 @@ export function resolveSection(
 function resolveOne(
   section: SiteSection,
   data: SiteData
-): { design: string; config: ConfigValues } | null {
+): { design: string; config: ConfigValues; dark?: ConfigValues | null } | null {
   const found = lookUp(section);
   if (!found) return null;
   const { design } = found;
+  const dark = darkValues(design.fields, section.dark);
   const shown = section.own ? { ...data, ...section.own } : data;
   if (design.needs && !(shown[design.needs] as unknown[]).length) return null;
   const config = cleanRecords(design.fields, fullConfig(section), shown);
@@ -551,5 +581,5 @@ function resolveOne(
         const inner = resolveSection(b.config as unknown as SiteSection, shown);
         return inner ? [{ ...b, config: { ...inner } }] : [];
       });
-  return { design: design.id, config };
+  return { design: design.id, config, ...(dark && { dark }) };
 }

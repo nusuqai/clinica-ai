@@ -56,7 +56,7 @@ interface Props {
 /** One option: label, its control, and a way back to the default. */
 export function FieldControl({ field, value, onChange, onReset, values }: Props) {
   const id = useId();
-  const { locale, theme } = useStudio();
+  const { locale, schemePalette } = useStudio();
   const localized = [
     "text",
     "links",
@@ -149,7 +149,7 @@ export function FieldControl({ field, value, onChange, onReset, values }: Props)
           id={id}
           variant="outline"
           className="w-full"
-          onClick={() => onChange(theme.palette.primary)}
+          onClick={() => onChange(schemePalette.primary)}
         >
           يتبع لوحة الألوان. اختر لونًا محددًا
         </Button>

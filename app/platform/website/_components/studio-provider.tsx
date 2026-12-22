@@ -12,14 +12,16 @@ import {
 } from "react";
 import { SITE_COMPONENTS } from "@/components/website/registry";
 import { SampleMedia } from "./media-library";
-import { PALETTES } from "@/lib/website/palettes";
+import { darkPalette, PALETTES } from "@/lib/website/palettes";
 import { same } from "@/lib/website/same";
 import { SAMPLE_SITES } from "@/lib/website/sites";
 import { DEFAULT_TYPE } from "@/lib/website/typography";
 import type {
+  DarkMode,
   Locale,
   MotionLevel,
   Palette,
+  Scheme,
   Site,
   SiteSection,
   SiteTheme,
@@ -41,6 +43,12 @@ interface Studio {
   deletePalette: (id: string) => void;
   setType: (type: TypeSettings) => void;
   setMotion: (motion: MotionLevel) => void;
+  setDarkMode: (darkMode: DarkMode) => void;
+  /** Light or dark: what the preview draws and the panels edit. */
+  scheme: Scheme;
+  setScheme: (scheme: Scheme) => void;
+  /** The palette's colours for the open mode. */
+  schemePalette: Palette;
   /** Puts on the colours, fonts and motion a site was saved with. */
   wearTheme: (theme: SiteTheme) => void;
   locale: Locale;
@@ -71,6 +79,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [paletteId, setPaletteId] = useState(PALETTES[0].id);
   const [type, setType] = useState(DEFAULT_TYPE);
   const [motion, setMotion] = useState<MotionLevel>("subtle");
+  const [darkMode, setDarkMode] = useState<DarkMode | undefined>(undefined);
+  const [scheme, setScheme] = useState<Scheme>("light");
   const [locale, setLocale] = useState<Locale>("ar");
   const [device, setDevice] = useState<Device>("desktop");
   const [sections, setSections] = useState<Record<string, SiteSection>>({});
@@ -79,7 +89,14 @@ export function StudioProvider({ children }: { children: ReactNode }) {
 
   const palettes = useMemo(() => [...customPalettes, ...PALETTES], [customPalettes]);
   const palette = palettes.find((p) => p.id === paletteId) ?? PALETTES[0];
-  const theme = useMemo(() => ({ palette, type, motion }), [palette, type, motion]);
+  const theme = useMemo(
+    () => ({ palette, type, motion, ...(darkMode && { darkMode }) }),
+    [palette, type, motion, darkMode]
+  );
+  const schemePalette = useMemo(
+    () => (scheme === "dark" ? darkPalette(palette) : palette),
+    [scheme, palette]
+  );
 
   const savePalette = useCallback((next: Palette) => {
     setCustomPalettes((list) =>
@@ -95,14 +112,16 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const wearTheme = useCallback(
-    ({ palette, type, motion }: SiteTheme) => {
+    ({ palette, type, motion, darkMode }: SiteTheme) => {
       const ready = PALETTES.find((p) => p.id === palette.id);
-      const unchanged = ready && same(ready, palette);
+      // Saved before palettes had dark colours: the ready palette's are its own.
+      const unchanged = ready && same(ready, { ...palette, dark: palette.dark ?? ready.dark });
       // A ready palette that changed since: the site keeps the colours it had.
       if (unchanged) setPaletteId(palette.id);
       else savePalette(ready ? { ...palette, id: `${palette.id}-saved` } : palette);
       setType(type);
       setMotion(motion);
+      setDarkMode(darkMode);
     },
     [savePalette]
   );
@@ -133,6 +152,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         deletePalette,
         setType,
         setMotion,
+        setDarkMode,
+        scheme,
+        setScheme,
+        schemePalette,
         wearTheme,
         locale,
         setLocale,

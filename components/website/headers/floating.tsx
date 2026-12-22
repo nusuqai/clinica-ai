@@ -8,6 +8,7 @@ import { defineDesign, type SectionProps } from "../define";
 import {
   AccountLink,
   LocaleLink,
+  SchemeToggle,
   SiteButton,
   SiteLogo,
   WORDS,
@@ -104,6 +105,7 @@ function FloatingHeader({ config: c, data }: SectionProps<Config>) {
           </nav>
           <div className="flex items-center justify-end gap-2 lg:min-w-44 lg:shrink-0">
             {c.showLocale && <LocaleLink className="px-2 max-lg:hidden" />}
+            <SchemeToggle />
             {c.showAccount && <AccountLink icon className="max-lg:hidden" />}
             {c.showPhone && data.phone && (
               <A

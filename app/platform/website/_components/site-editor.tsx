@@ -14,6 +14,7 @@ import { same } from "@/lib/website/same";
 import type { Site, SitePage, SiteSection } from "@/lib/website/types";
 import { AddSectionDialog } from "./add-section-dialog";
 import { ConfigPanel } from "./config-panel";
+import { DarkModeControl } from "./dark-mode-control";
 import { EditorScopeProvider } from "./editor-scope";
 import { announceLink } from "./link-notice";
 import { PageSettings } from "./page-settings";
@@ -46,7 +47,7 @@ export function SiteEditor({
   /** Below the list of pages. */
   foot?: (restore: RestoreSite) => ReactNode;
 }) {
-  const { theme, wearTheme } = useStudio();
+  const { theme, wearTheme, scheme } = useStudio();
   const [pageId, setPageId] = useState("home");
   const [selection, setSelection] = useState<Selection>("page");
   const [show, setShow] = useState<PreviewTarget | null>(null);
@@ -266,6 +267,7 @@ export function SiteEditor({
         <section aria-label="المعاينة" className="flex min-w-0 flex-col lg:min-h-0">
           {bar}
           <PreviewToolbar />
+          {scheme === "dark" && <DarkModeControl bar />}
           <PreviewFrame
             sections={sections}
             data={shown.data}

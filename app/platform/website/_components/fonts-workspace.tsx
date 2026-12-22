@@ -57,7 +57,7 @@ const PARAGRAPH = {
 
 /** Choose a font pair and how strongly headings stand out. */
 export function FontsWorkspace() {
-  const { theme, setType } = useStudio();
+  const { theme, setType, scheme } = useStudio();
   const { type } = theme;
   const pair = getFontPair(type.pairId);
   const id = useId();
@@ -107,7 +107,7 @@ export function FontsWorkspace() {
 
       <section aria-label="الخطوط على نصوص الموقع" className="min-w-0 lg:overflow-y-auto">
         {(["ar", "en"] as Locale[]).map((locale) => (
-          <SiteRoot key={locale} theme={theme} locale={locale}>
+          <SiteRoot key={locale} theme={theme} locale={locale} scheme={scheme}>
             <div
               data-tone={locale === "ar" ? "surface" : "page"}
               className="space-y-7 px-6 py-10 md:px-10"

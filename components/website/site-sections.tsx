@@ -1,9 +1,10 @@
+import { darkValues } from "@/lib/website/dark";
 import type { SiteData, SiteSection } from "@/lib/website/types";
 import { dataFor, fullConfig, isEmptySection, screenCopies, variantOf } from "./define";
 import { getSiteComponent } from "./registry";
 import { canEmbed } from "./blocks";
 import { ScreenCopy } from "./screen-copy";
-import { NestedSectionProvider, SiteDataProvider } from "./site-root";
+import { NestedSectionProvider, SiteDataProvider, useSite } from "./site-root";
 
 /**
  * One section from its description. Unknown components, and sections built on a
@@ -21,14 +22,17 @@ export function SiteSectionView({ section, data }: { section: SiteSection; data:
 }
 
 function OneLook({ section, data }: { section: SiteSection; data: SiteData }) {
+  const { scheme } = useSite();
   const component = getSiteComponent(section.component)!;
   if (isEmptySection(component, section, data)) return null;
-  const { Component } = variantOf(component, section).design;
+  const { Component, fields } = variantOf(component, section).design;
   const shown = dataFor(section, data);
+  // The studio draws one mode at a time; dark mode has its own pictures and colours.
+  const dark = scheme === "dark" ? darkValues(fields, section.dark) : null;
   return (
     // Links such as "our WhatsApp" read the data from here, so they follow too.
     <SiteDataProvider value={shown}>
-      <Component config={fullConfig(component, section)} data={shown} />
+      <Component config={{ ...fullConfig(component, section), ...dark }} data={shown} />
     </SiteDataProvider>
   );
 }

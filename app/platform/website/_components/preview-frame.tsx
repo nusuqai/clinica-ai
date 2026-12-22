@@ -33,7 +33,7 @@ export function PreviewFrame({
   onLink?: (href: string) => void;
   onSelect?: (section: number) => void;
 }) {
-  const { theme, locale, setLocale, device } = useStudio();
+  const { theme, locale, setLocale, device, scheme, setScheme } = useStudio();
   const frame = useRef<HTMLIFrameElement>(null);
   const area = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
@@ -63,19 +63,21 @@ export function PreviewFrame({
           return onSelect?.(e.data.section);
         case "site-preview:locale":
           return setLocale(locale === "ar" ? "en" : "ar");
+        case "site-preview:scheme":
+          return setScheme(scheme === "dark" ? "light" : "dark");
       }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [onLink, onSelect, locale, setLocale]);
+  }, [onLink, onSelect, locale, setLocale, scheme, setScheme]);
 
   const send = useCallback(() => {
     const message: PreviewMessage = {
       type: "site-preview:render",
-      state: { sections, data, theme, locale, path, record },
+      state: { sections, data, theme, locale, scheme, path, record },
     };
     frame.current?.contentWindow?.postMessage(message, window.location.origin);
-  }, [sections, data, theme, locale, path, record]);
+  }, [sections, data, theme, locale, scheme, path, record]);
 
   // Either side may load first. Sending here covers a frame that is already up
   // (it answers "ready"); its own "ready" on load covers one that comes later.

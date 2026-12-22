@@ -5,6 +5,8 @@ import {
   forwardRef,
   useContext,
   useId,
+  useLayoutEffect,
+  useRef,
   useState,
   type AnchorHTMLAttributes,
   type ComponentType,
@@ -12,14 +14,17 @@ import {
   type ReactNode,
 } from "react";
 import type { AccountView } from "@/lib/website/account";
-import { paletteCss } from "@/lib/website/colors";
+import { autoDarkCss, darkCss, paletteCss } from "@/lib/website/colors";
 import { ANCHOR_PAGE } from "@/lib/website/links";
+import { darkPalette } from "@/lib/website/palettes";
 import { typeVars } from "@/lib/website/typography";
 import type {
   CurrentRecord,
+  DarkMode,
   Locale,
   MotionLevel,
   Palette,
+  Scheme,
   SiteData,
   SiteSection,
   SiteTheme,
@@ -45,7 +50,17 @@ export interface LiveInfo {
 
 interface SiteContextValue {
   locale: Locale;
+  /** The colours of the mode this part is drawn in. */
   palette: Palette;
+  /**
+   * The mode drawn: fixed in the studio; "auto" on a published site with dark
+   * mode, where the visitor's device and switch decide and CSS follows.
+   */
+  scheme: Scheme | "auto";
+  /** Both modes' colours, for parts drawn once per mode. */
+  palettes: Record<Scheme, Palette>;
+  /** The site's dark mode settings; null when it never had them. */
+  darkMode: DarkMode | null;
   motion: MotionLevel;
   /** Address of the open page, for marking it in menus. */
   path: string;
@@ -110,10 +125,16 @@ const NestedContext = createContext<NestedSection | null>(null);
 export const NestedSectionProvider = NestedContext.Provider;
 export const useNestedSection = () => useContext(NestedContext);
 
+/** Where a visitor's light / dark choice is remembered, for every clinic site. */
+export const SCHEME_KEY = "site-scheme";
+/** Runs as the page arrives, before it is painted, so a chosen mode never flashes. */
+const RECALL_SCHEME = `try{var s=localStorage.getItem("${SCHEME_KEY}");if(s==="dark"||s==="light")document.currentScript.parentElement.setAttribute("data-scheme",s)}catch(e){}`;
+
 /** Applies a theme (palette, fonts, motion) and a language to everything inside. */
 export function SiteRoot({
   theme,
   locale,
+  scheme = "light",
   path = "/",
   live = null,
   children,
@@ -121,6 +142,8 @@ export function SiteRoot({
 }: {
   theme: SiteTheme;
   locale: Locale;
+  /** The mode to draw in the studio. A published site follows its visitor. */
+  scheme?: Scheme;
   path?: string;
   live?: LiveInfo | null;
   children: ReactNode;
@@ -130,25 +153,70 @@ export function SiteRoot({
   // A live page holds one site. The studio may draw several side by side.
   const scope = live ? "live" : id;
   const [portal, setPortal] = useState<HTMLElement | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const mode = live ? (theme.darkMode?.enabled ? "auto" : "light") : scheme;
+  const palettes = { light: theme.palette, dark: darkPalette(theme.palette) };
+  const at = `[data-site="${scope}"]`;
+  const css =
+    mode === "dark"
+      ? darkCss(at, palettes.dark)
+      : paletteCss(at, palettes.light) +
+        (mode === "auto" ? `\n${autoDarkCss(at, palettes.dark)}` : "");
+
+  // Opening another page without a reload draws a new root: the script above
+  // does not run again, so the visitor's choice is put back here.
+  useLayoutEffect(() => {
+    if (mode !== "auto" || !root.current) return;
+    try {
+      const chosen = localStorage.getItem(SCHEME_KEY);
+      if (chosen === "dark" || chosen === "light") root.current.dataset.scheme = chosen;
+    } catch {}
+  }, [mode]);
 
   return (
     <SiteContext.Provider
-      value={{ locale, palette: theme.palette, motion: theme.motion, path, live, portal }}
+      value={{
+        locale,
+        palette: palettes[mode === "dark" ? "dark" : "light"],
+        scheme: mode,
+        palettes,
+        darkMode: theme.darkMode ?? null,
+        motion: theme.motion,
+        path,
+        live,
+        portal,
+      }}
     >
-      <style
-        dangerouslySetInnerHTML={{ __html: paletteCss(`[data-site="${scope}"]`, theme.palette) }}
-      />
+      <style dangerouslySetInnerHTML={{ __html: css }} />
       <div
+        ref={root}
         data-site={scope}
         data-motion={theme.motion}
+        // On a published site the visitor's choice is set before React arrives.
+        data-scheme={mode === "auto" ? undefined : mode}
+        suppressHydrationWarning
         dir={locale === "ar" ? "rtl" : "ltr"}
         lang={locale}
         className={`site-root ${className}`}
         style={typeVars(theme.type) as CSSProperties}
       >
+        {mode === "auto" && <script dangerouslySetInnerHTML={{ __html: RECALL_SCHEME }} />}
         {children}
         <div ref={setPortal} />
       </div>
+    </SiteContext.Provider>
+  );
+}
+
+/**
+ * A part drawn once per mode on a published site with dark mode: CSS shows the
+ * copy for the mode the visitor sees. Inside, colours are that mode's.
+ */
+export function SchemeCopy({ scheme, children }: { scheme: Scheme; children: ReactNode }) {
+  const site = useSite();
+  return (
+    <SiteContext.Provider value={{ ...site, scheme, palette: site.palettes[scheme] }}>
+      <div className={`contents site-${scheme}-only`}>{children}</div>
     </SiteContext.Provider>
   );
 }

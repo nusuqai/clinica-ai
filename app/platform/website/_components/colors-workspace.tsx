@@ -1,21 +1,27 @@
 "use client";
 
-import { Check, Copy, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { Check, Copy, Moon, Plus, Sun, Trash2, TriangleAlert } from "lucide-react";
 import { useId } from "react";
 import { SiteButton } from "@/components/website/parts";
 import { SiteRoot } from "@/components/website/site-root";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import {
   TONES,
+  autoDark,
   createPalette,
+  darkGradients,
   gradientCss,
   paletteChecks,
   suggestGradients,
 } from "@/lib/website/colors";
-import type { GradientSlot, Palette } from "@/lib/website/types";
+import { darkPalette } from "@/lib/website/palettes";
+import { same } from "@/lib/website/same";
+import type { GradientSlot, Palette, Scheme, SchemeColors } from "@/lib/website/types";
+import { DarkModeControl } from "./dark-mode-control";
 import { ColorInput } from "./color-input";
 import { GradientEditor } from "./gradient-editor";
 import { useStudio } from "./studio-provider";
@@ -41,6 +47,9 @@ const GRADIENTS: { key: GradientSlot; label: string }[] = [
 export function ColorsWorkspace() {
   const studio = useStudio();
   const { palette } = studio.theme;
+  // Light or dark: the colours shown and edited are that mode's.
+  const shown = studio.schemePalette;
+  const dark = studio.scheme === "dark";
   const isCustom = studio.customPalettes.some((p) => p.id === palette.id);
 
   const startFrom = (source: Palette, ar: string, en: string) =>
@@ -76,14 +85,15 @@ export function ColorsWorkspace() {
           لوحة جديدة
         </Button>
         <ul className="grid grid-cols-2 gap-1 lg:grid-cols-1">
-          {studio.palettes.map((p) => {
-            const active = p.id === palette.id;
+          {studio.palettes.map((ready) => {
+            const active = ready.id === palette.id;
+            const p = dark ? darkPalette(ready) : ready;
             return (
               <li key={p.id}>
                 <button
                   type="button"
                   aria-pressed={active}
-                  onClick={() => studio.selectPalette(p.id)}
+                  onClick={() => studio.selectPalette(ready.id)}
                   className={cn(
                     "w-full rounded-xl p-2 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30",
                     active ? "bg-muted" : "hover:bg-muted/60"
@@ -114,6 +124,12 @@ export function ColorsWorkspace() {
         aria-label="تفاصيل اللوحة"
         className="border-t border-border bg-card p-4 lg:overflow-y-auto lg:border-s lg:border-t-0"
       >
+        <SchemeSwitch />
+        {dark && (
+          <div className="mb-5">
+            <DarkModeControl />
+          </div>
+        )}
         {isCustom ? (
           <PaletteEditor palette={palette} />
         ) : (
@@ -137,36 +153,75 @@ export function ColorsWorkspace() {
                 <div key={key} className="flex items-center gap-3">
                   <span
                     className="size-10 shrink-0 rounded-lg ring-1 ring-inset ring-black/10"
-                    style={{ backgroundColor: palette[key] }}
+                    style={{ backgroundColor: shown[key] }}
                   />
                   <div className="min-w-0 flex-1 font-sans">
                     <dt className="text-sm font-medium text-foreground">{label}</dt>
                     <dd className="text-xs text-muted-foreground">{use}</dd>
                   </div>
                   <code className="font-sans text-xs tabular-nums text-muted-foreground" dir="ltr">
-                    {palette[key].toUpperCase()}
+                    {shown[key].toUpperCase()}
                   </code>
                 </div>
               ))}
             </dl>
           </>
         )}
-        <Checks palette={palette} />
+        <Checks palette={shown} />
       </aside>
     </div>
   );
 }
 
+/** Which mode's colours the page shows: the same switch as the preview's. */
+function SchemeSwitch() {
+  const { scheme, setScheme } = useStudio();
+  return (
+    <ToggleGroup
+      type="single"
+      aria-label="وضع الألوان"
+      value={scheme}
+      onValueChange={(v) => v && setScheme(v as Scheme)}
+      className="mb-4 grid grid-cols-2 gap-0.5 rounded-lg bg-muted p-0.5"
+    >
+      <ToggleGroupItem
+        value="light"
+        className="h-9 gap-2 data-[state=on]:bg-card data-[state=on]:shadow-sm"
+      >
+        <Sun className="size-4" />
+        الفاتح
+      </ToggleGroupItem>
+      <ToggleGroupItem
+        value="dark"
+        className="h-9 gap-2 data-[state=on]:bg-card data-[state=on]:shadow-sm"
+      >
+        <Moon className="size-4" />
+        الداكن
+      </ToggleGroupItem>
+    </ToggleGroup>
+  );
+}
+
 function PaletteEditor({ palette }: { palette: Palette }) {
-  const { savePalette, deletePalette } = useStudio();
+  const { savePalette, deletePalette, scheme } = useStudio();
   const id = useId();
+  const dark = scheme === "dark";
+  // The colours of the open mode; dark ones are worked out until edited.
+  const colours: SchemeColors = dark ? (palette.dark ?? autoDark(palette)) : palette;
+  const gradientsFor = (c: SchemeColors) => (dark ? darkGradients(c) : suggestGradients(c));
+  const put = (next: SchemeColors) =>
+    savePalette(dark ? { ...palette, dark: next } : { ...palette, ...next });
 
   const setColor = (key: ColorKey, color: string) => {
-    const next = { ...palette, [key]: color };
+    const next = { ...colours, [key]: color };
     // Gradients follow the colours until someone edits them by hand.
-    const automatic =
-      JSON.stringify(palette.gradients) === JSON.stringify(suggestGradients(palette));
-    savePalette(automatic ? { ...next, gradients: suggestGradients(next) } : next);
+    const automatic = same(colours.gradients, gradientsFor(colours));
+    const updated = automatic ? { ...next, gradients: gradientsFor(next) } : next;
+    if (dark) return put(updated);
+    // So do dark colours that were never edited.
+    const followDark = !palette.dark || same(palette.dark, autoDark(palette));
+    const light = { ...palette, ...updated };
+    savePalette(followDark ? { ...light, dark: autoDark(light) } : light);
   };
 
   return (
@@ -208,23 +263,25 @@ function PaletteEditor({ palette }: { palette: Palette }) {
             <p className="mb-1.5 font-sans text-xs text-muted-foreground">{use}</p>
             <ColorInput
               id={`${id}-${key}`}
-              value={palette[key]}
+              value={colours[key]}
               onChange={(color) => setColor(key, color)}
             />
           </div>
         ))}
+        {dark && (
+          <Button variant="outline" className="w-full" onClick={() => put(autoDark(palette))}>
+            اقترح ألوانًا داكنة من الفاتحة
+          </Button>
+        )}
       </TabsContent>
       <TabsContent value="gradients" className="mt-4 space-y-6">
         {GRADIENTS.map(({ key, label }) => (
           <div key={key}>
             <h3 className="mb-2 font-sans text-sm font-medium">{label}</h3>
             <GradientEditor
-              value={palette.gradients[key]}
+              value={colours.gradients[key]}
               onChange={(gradient) =>
-                savePalette({
-                  ...palette,
-                  gradients: { ...palette.gradients, [key]: gradient },
-                })
+                put({ ...colours, gradients: { ...colours.gradients, [key]: gradient } })
               }
             />
           </div>
@@ -232,7 +289,7 @@ function PaletteEditor({ palette }: { palette: Palette }) {
         <Button
           variant="outline"
           className="w-full"
-          onClick={() => savePalette({ ...palette, gradients: suggestGradients(palette) })}
+          onClick={() => put({ ...colours, gradients: gradientsFor(colours) })}
         >
           اقترح تدرجات من الألوان
         </Button>
@@ -285,9 +342,9 @@ function Checks({ palette }: { palette: Palette }) {
 
 /** The same small piece of a site on every background the palette offers. */
 function PaletteSpecimen() {
-  const { theme } = useStudio();
+  const { theme, scheme } = useStudio();
   return (
-    <SiteRoot theme={theme} locale="ar">
+    <SiteRoot theme={theme} locale="ar" scheme={scheme}>
       <div className="px-6 py-10 md:px-10">
         <p className="site-heading w-fit text-[length:var(--step-5)] text-heading">
           رعاية تبدأ بالاستماع إليك

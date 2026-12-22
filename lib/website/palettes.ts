@@ -1,7 +1,10 @@
-import { createPalette } from "./colors";
+import { autoDark, createDark, createPalette } from "./colors";
 import type { Palette } from "./types";
 
-/** Ready-made palettes. Gradients and text colours are derived in colors.ts. */
+/**
+ * Ready-made palettes, each with its dark mode. Gradients and text colours are
+ * derived in colors.ts.
+ */
 export const PALETTES: Palette[] = [
   createPalette({
     id: "nile-navy",
@@ -11,6 +14,14 @@ export const PALETTES: Palette[] = [
     secondary: "#BFE9EC",
     accent: "#00C2CB",
     background: "#F0F4F8",
+    dark: createDark({
+      primary: "#7CC4F2",
+      accent: "#22D3DB",
+      background: "#0A1424",
+      surface: "#111E33",
+      secondary: "#163449",
+      foreground: "#E6EDF5",
+    }),
   }),
   createPalette({
     id: "fresh-mint",
@@ -20,6 +31,14 @@ export const PALETTES: Palette[] = [
     secondary: "#C9EBE3",
     accent: "#F2B84B",
     background: "#F5FBF9",
+    dark: createDark({
+      primary: "#4FC1B4",
+      accent: "#F2BE5C",
+      background: "#0B1716",
+      surface: "#12221F",
+      secondary: "#17352F",
+      foreground: "#E3F2EE",
+    }),
   }),
   createPalette({
     id: "clear-sky",
@@ -29,6 +48,14 @@ export const PALETTES: Palette[] = [
     secondary: "#CFDFFF",
     accent: "#22C3A6",
     background: "#F5F8FF",
+    dark: createDark({
+      primary: "#7AA2FF",
+      accent: "#34D1B4",
+      background: "#0B1222",
+      surface: "#121B30",
+      secondary: "#1A2A4F",
+      foreground: "#E5ECFA",
+    }),
   }),
   createPalette({
     id: "damask-rose",
@@ -38,6 +65,14 @@ export const PALETTES: Palette[] = [
     secondary: "#F6D5DE",
     accent: "#EFA7B4",
     background: "#FDF7F9",
+    dark: createDark({
+      primary: "#F08BB1",
+      accent: "#F5B6C1",
+      background: "#1A0E13",
+      surface: "#24151C",
+      secondary: "#3D1F2C",
+      foreground: "#F6E6EC",
+    }),
   }),
   createPalette({
     id: "soft-iris",
@@ -47,6 +82,14 @@ export const PALETTES: Palette[] = [
     secondary: "#DDD4F5",
     accent: "#F3B35B",
     background: "#F9F7FE",
+    dark: createDark({
+      primary: "#A993F0",
+      accent: "#F5BE6E",
+      background: "#120E1F",
+      surface: "#1A152B",
+      secondary: "#2D2450",
+      foreground: "#ECE7FA",
+    }),
   }),
   createPalette({
     id: "olive-grove",
@@ -56,6 +99,14 @@ export const PALETTES: Palette[] = [
     secondary: "#DCE6CF",
     accent: "#D9B64E",
     background: "#F7F9F3",
+    dark: createDark({
+      primary: "#A3C08A",
+      accent: "#E2C462",
+      background: "#10140D",
+      surface: "#181E14",
+      secondary: "#283321",
+      foreground: "#E9EEE1",
+    }),
   }),
   createPalette({
     id: "graphite-gold",
@@ -65,6 +116,14 @@ export const PALETTES: Palette[] = [
     secondary: "#E7E1D2",
     accent: "#C7A252",
     background: "#F7F7F7",
+    dark: createDark({
+      primary: "#D9B867",
+      accent: "#E7CB85",
+      background: "#111113",
+      surface: "#1A1A1E",
+      secondary: "#2E2A22",
+      foreground: "#EDEBE6",
+    }),
   }),
   createPalette({
     id: "play-day",
@@ -74,6 +133,14 @@ export const PALETTES: Palette[] = [
     secondary: "#FFD9CC",
     accent: "#FFC531",
     background: "#F3F9FF",
+    dark: createDark({
+      primary: "#6AB2FF",
+      accent: "#FFCD4D",
+      background: "#0A1424",
+      surface: "#12203A",
+      secondary: "#3B2620",
+      foreground: "#E6EFFB",
+    }),
   }),
   createPalette({
     id: "cocoa-copper",
@@ -83,6 +150,14 @@ export const PALETTES: Palette[] = [
     secondary: "#F0DCCF",
     accent: "#DE9F78",
     background: "#FBF8F6",
+    dark: createDark({
+      primary: "#E2A47F",
+      accent: "#EDB794",
+      background: "#17100D",
+      surface: "#221915",
+      secondary: "#3A281F",
+      foreground: "#F3E9E2",
+    }),
   }),
   createPalette({
     id: "deep-emerald",
@@ -92,5 +167,19 @@ export const PALETTES: Palette[] = [
     secondary: "#CDE9DA",
     accent: "#8FD694",
     background: "#FAFCFB",
+    dark: createDark({
+      primary: "#5FCB9C",
+      accent: "#9BE0A0",
+      background: "#0A1512",
+      surface: "#11201B",
+      secondary: "#173A2E",
+      foreground: "#E2F2EA",
+    }),
   }),
 ];
+
+/** A palette as dark mode draws it. Palettes saved before dark mode get one worked out. */
+export function darkPalette(p: Palette): Palette {
+  const dark = p.dark ?? PALETTES.find((r) => r.id === p.id)?.dark ?? autoDark(p);
+  return { ...p, ...dark };
+}

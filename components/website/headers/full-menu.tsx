@@ -8,6 +8,7 @@ import {
   AccountLink,
   Container,
   LocaleLink,
+  SchemeToggle,
   Phone,
   SiteButton,
   SiteLogo,
@@ -35,6 +36,7 @@ function FullMenuHeader({ config: c, data }: SectionProps<Config>) {
           {c.showPhone && data.phone && (
             <Phone number={data.phone} className="font-bold text-heading max-md:hidden" />
           )}
+          <SchemeToggle />
           {c.showAccount && <AccountLink icon className="max-sm:hidden" />}
           {c.showCta && (
             <SiteButton

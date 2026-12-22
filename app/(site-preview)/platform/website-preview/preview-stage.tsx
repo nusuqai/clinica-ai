@@ -57,7 +57,7 @@ export function PreviewStage() {
   }, [target]);
 
   if (!state) return null;
-  const { sections, data, theme, locale, path, record = null } = state;
+  const { sections, data, theme, locale, scheme, path, record = null } = state;
   // A header, footer or floating buttons alone get a page to scroll against.
   const alone =
     sections.length === 1 && getSiteComponent(sections[0].component)?.group === "frame"
@@ -76,6 +76,7 @@ export function PreviewStage() {
       return;
     }
     const el = e.target as HTMLElement;
+    if (el.closest("[data-scheme-switch]")) return tell({ type: "site-preview:scheme" });
     const link = el.closest("a");
     const href = link?.getAttribute("href");
     if (href) {
@@ -96,7 +97,13 @@ export function PreviewStage() {
       onClickCapture={onClick}
       className="[&~.noise-overlay]:hidden"
     >
-      <SiteRoot theme={theme} locale={locale} path={path} className="flex min-h-screen flex-col">
+      <SiteRoot
+        theme={theme}
+        locale={locale}
+        scheme={scheme}
+        path={path}
+        className="flex min-h-screen flex-col"
+      >
         {alone === "footer" && <PageStandIn part="end" />}
         <CurrentRecordProvider value={record}>
           <SiteSections sections={sections} data={data} />

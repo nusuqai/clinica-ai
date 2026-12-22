@@ -1,5 +1,5 @@
 import { contrast, hslToRgb, parseHex, rgbToHsl, toHex, type Rgb } from "@/lib/brand-colors";
-import type { Background, Gradient, Palette, Tone } from "./types";
+import type { Background, Gradient, Palette, SchemeColors, Tone } from "./types";
 
 /**
  * The colour system. A palette is six picked colours and three gradients; the
@@ -107,9 +107,67 @@ export function createPalette(
     surface: WHITE,
     foreground: ensureContrast(mix(seed.primary, "#16181D", 0.8), [background], 10),
     gradients: suggestGradients(colours),
+    dark: autoDark(seed),
     ...seed,
     ...colours,
   };
+}
+
+// ─── Dark mode ─────────────────────────────────────────────────────────────────
+
+/**
+ * A palette's dark colours from a few picked ones. The brand colour and the
+ * accent are lightened just enough to stand out on the dark page.
+ */
+export function createDark(
+  seed: Pick<SchemeColors, "primary" | "accent" | "background"> &
+    Partial<Pick<SchemeColors, "secondary" | "surface" | "foreground">>
+): SchemeColors {
+  const { background } = seed;
+  const surface = seed.surface ?? mix(background, WHITE, 0.06);
+  // Far enough from the page that dark text also reads on it, as on a button.
+  const primary = ensureContrast(seed.primary, [background, surface], 6);
+  const accent = ensureContrast(seed.accent, [background], 6);
+  const secondary = seed.secondary ?? mix(background, primary, 0.2);
+  const foreground =
+    seed.foreground ?? ensureContrast(mix(WHITE, primary, 0.08), [background, surface], 12);
+  const colours = { primary, accent, secondary, background, foreground };
+  return { ...colours, surface, gradients: darkGradients(colours) };
+}
+
+/**
+ * Gradients for dark colours. The brand one stays light enough for dark text,
+ * and the deep one goes darker than the page instead of towards the brand colour.
+ */
+export function darkGradients(
+  p: Pick<SchemeColors, "primary" | "secondary" | "accent" | "background" | "foreground">
+): SchemeColors["gradients"] {
+  const light = suggestGradients(p);
+  const onBrand = readableOn([p.primary], p.foreground);
+  return {
+    ...light,
+    brand: {
+      ...light.brand,
+      stops: [p.primary, ensureContrast(light.brand.stops[1], [onBrand])],
+    },
+    deep: {
+      ...light.deep,
+      stops: [mix(p.background, p.primary, 0.3), mix(p.background, BLACK, 0.45)],
+    },
+  };
+}
+
+/** Dark colours worked out from light ones: the same hues on a deep page. */
+export function autoDark(p: Pick<Palette, "primary" | "accent">): SchemeColors {
+  const { h, s } = rgbToHsl(rgb(p.primary));
+  const tone = (most: number, l: number) => toHex(hslToRgb({ h, s: Math.min(s, most), l }));
+  return createDark({
+    primary: p.primary,
+    accent: p.accent,
+    background: tone(0.35, 0.075),
+    surface: tone(0.3, 0.12),
+    secondary: tone(0.35, 0.2),
+  });
 }
 
 // ─── From a background to everything on it ─────────────────────────────────────
@@ -187,8 +245,17 @@ export const TONES: { value: Tone; label: string }[] = [
   { value: "gradient-soft", label: "تدرج ناعم" },
 ];
 
+/** A page dark enough that bright brand bands would glare on it. */
+const isDarkPage = (p: Pick<Palette, "background">) =>
+  worstContrast(WHITE, [p.background]) > worstContrast(BLACK, [p.background]);
+
 /** The colour(s) behind a tone. */
 export function toneColors(p: Palette, tone: Tone): string[] {
+  // In dark mode a brand band is a deep shade of the colour; buttons keep the bright one.
+  if (isDarkPage(p) && (tone === "primary" || tone === "accent"))
+    return [mix(p.background, tone === "primary" ? p.primary : p.accent, 0.32)];
+  if (isDarkPage(p) && tone === "gradient-brand")
+    return p.gradients.brand.stops.map((stop) => mix(p.background, stop, 0.4));
   switch (tone) {
     case "page":
       return [p.background];
@@ -217,7 +284,8 @@ const declarations = (vars: Record<string, string>) =>
 /** Stylesheet for a site: root tokens plus one rule per tone. */
 export function paletteCss(scope: string, p: Palette): string {
   const root = {
-    ...bandTokens(p, [p.background], p.foreground),
+    // The page's own surface colour, even on a dark page.
+    ...bandTokens(p, [p.background], p.foreground, p.surface),
     "--gradient-brand": gradientCss(p.gradients.brand),
     "--gradient-brand-ink": hsl(readableOn(p.gradients.brand.stops)),
     "--gradient-text": textGradient(p, [p.background]),
@@ -225,12 +293,42 @@ export function paletteCss(scope: string, p: Palette): string {
   const rules = TONES.map(({ value }) => {
     const colors = toneColors(p, value);
     const image = value.startsWith("gradient-")
-      ? gradientCss(p.gradients[value.slice("gradient-".length) as keyof Palette["gradients"]])
+      ? gradientCss({
+          ...p.gradients[value.slice("gradient-".length) as keyof Palette["gradients"]],
+          stops: colors,
+        })
       : "none";
-    const vars = { ...bandTokens(p, colors, null), "--gradient-text": textGradient(p, colors) };
+    const vars = {
+      ...bandTokens(p, colors, null, value === "page" ? p.surface : undefined),
+      "--gradient-text": textGradient(p, colors),
+    };
     return `${scope} [data-tone="${value}"]{${declarations(vars)};background-color:${colors[0]};background-image:${image};color:rgb(var(--ink))}`;
   });
   return [`${scope}{${declarations(root)}}`, ...rules].join("\n");
+}
+
+const hide = (when: string, part: string) => `${when} .${part}{display:none!important}`;
+
+/** Draws a site in dark mode wherever it is drawn. */
+export function darkCss(scope: string, dark: Palette): string {
+  return `${paletteCss(scope, dark)}\n${scope}{color-scheme:dark}`;
+}
+
+/**
+ * Dark mode on a published site: as the visitor's device says, unless they
+ * chose with the switch (data-scheme on the site, remembered by the browser).
+ * Parts drawn for one mode only (site-light-only / site-dark-only) hide in the other.
+ */
+export function autoDarkCss(scope: string, dark: Palette): string {
+  const chosen = `${scope}[data-scheme="dark"]`;
+  const byDevice = `${scope}:not([data-scheme="light"])`;
+  return [
+    darkCss(chosen, dark),
+    hide(chosen, "site-light-only"),
+    hide(`${scope}[data-scheme="light"]`, "site-dark-only"),
+    `@media (prefers-color-scheme: dark){${darkCss(byDevice, dark)}\n${hide(byDevice, "site-light-only")}}`,
+    `@media not all and (prefers-color-scheme: dark){${hide(`${scope}:not([data-scheme="dark"])`, "site-dark-only")}}`,
+  ].join("\n");
 }
 
 /** The brand gradient adjusted so large text painted with it stays readable. */

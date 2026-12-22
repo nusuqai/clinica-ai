@@ -11,6 +11,7 @@ import {
   AccountLink,
   Container,
   LocaleLink,
+  SchemeToggle,
   Phone,
   SiteButton,
   SiteLogo,
@@ -86,6 +87,7 @@ function DirectoryHeader({ config: c, data }: SectionProps<Config>) {
                   </ul>
                 </nav>
                 {c.showLocale && <LocaleLink className="max-lg:hidden" />}
+                <SchemeToggle />
                 {c.showAccount && <AccountLink icon className="max-lg:hidden" />}
                 {c.showPhone && data.phone && (
                   <Phone
