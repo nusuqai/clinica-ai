@@ -79,7 +79,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [paletteId, setPaletteId] = useState(PALETTES[0].id);
   const [type, setType] = useState(DEFAULT_TYPE);
   const [motion, setMotion] = useState<MotionLevel>("subtle");
-  const [darkMode, setDarkMode] = useState<DarkMode | undefined>(undefined);
+  const [darkMode, setDarkMode] = useState<DarkMode>({ enabled: false, logoUrl: null });
   const [scheme, setScheme] = useState<Scheme>("light");
   const [locale, setLocale] = useState<Locale>("ar");
   const [device, setDevice] = useState<Device>("desktop");
@@ -90,7 +90,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const palettes = useMemo(() => [...customPalettes, ...PALETTES], [customPalettes]);
   const palette = palettes.find((p) => p.id === paletteId) ?? PALETTES[0];
   const theme = useMemo(
-    () => ({ palette, type, motion, ...(darkMode && { darkMode }) }),
+    () => ({ palette, type, motion, darkMode }),
     [palette, type, motion, darkMode]
   );
   const schemePalette = useMemo(
@@ -114,8 +114,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const wearTheme = useCallback(
     ({ palette, type, motion, darkMode }: SiteTheme) => {
       const ready = PALETTES.find((p) => p.id === palette.id);
-      // Saved before palettes had dark colours: the ready palette's are its own.
-      const unchanged = ready && same(ready, { ...palette, dark: palette.dark ?? ready.dark });
+      const unchanged = ready && same(ready, palette);
       // A ready palette that changed since: the site keeps the colours it had.
       if (unchanged) setPaletteId(palette.id);
       else savePalette(ready ? { ...palette, id: `${palette.id}-saved` } : palette);

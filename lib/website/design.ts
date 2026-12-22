@@ -224,19 +224,17 @@ const palette = z.object({
   description: z.string().max(500),
   ...{ primary: hex, secondary: hex, accent: hex, background: hex, surface: hex, foreground: hex },
   gradients: z.object({ brand: gradient, deep: gradient, soft: gradient }),
-  dark: z
-    .object({
-      ...{
-        primary: hex,
-        secondary: hex,
-        accent: hex,
-        background: hex,
-        surface: hex,
-        foreground: hex,
-      },
-      gradients: z.object({ brand: gradient, deep: gradient, soft: gradient }),
-    })
-    .optional(),
+  dark: z.object({
+    ...{
+      primary: hex,
+      secondary: hex,
+      accent: hex,
+      background: hex,
+      surface: hex,
+      foreground: hex,
+    },
+    gradients: z.object({ brand: gradient, deep: gradient, soft: gradient }),
+  }),
 });
 const designShape = z.object({
   schemaVersion: z.number().int().min(1),
@@ -249,7 +247,7 @@ const designShape = z.object({
       headingWeight: z.number().min(100).max(900).nullable(),
     }),
     motion: z.enum(["none", "subtle", "rich"]),
-    darkMode: z.object({ enabled: z.boolean(), logoUrl: url.nullable() }).optional(),
+    darkMode: z.object({ enabled: z.boolean(), logoUrl: url.nullable() }),
   }),
   booking: z.enum(["page", "popup"]),
   header: sectionShape,

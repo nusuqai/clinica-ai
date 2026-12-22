@@ -14,7 +14,7 @@ import { useStudio } from "./studio-provider";
 export function DarkModeControl({ bar = false }: { bar?: boolean }) {
   const { theme, setDarkMode } = useStudio();
   const id = useId();
-  const dark = theme.darkMode ?? { enabled: false, logoUrl: null };
+  const dark = theme.darkMode;
   return (
     <div
       className={cn(

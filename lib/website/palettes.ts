@@ -1,4 +1,4 @@
-import { autoDark, createDark, createPalette } from "./colors";
+import { createDark, createPalette } from "./colors";
 import type { Palette } from "./types";
 
 /**
@@ -178,8 +178,5 @@ export const PALETTES: Palette[] = [
   }),
 ];
 
-/** A palette as dark mode draws it. Palettes saved before dark mode get one worked out. */
-export function darkPalette(p: Palette): Palette {
-  const dark = p.dark ?? PALETTES.find((r) => r.id === p.id)?.dark ?? autoDark(p);
-  return { ...p, ...dark };
-}
+/** A palette as dark mode draws it. */
+export const darkPalette = (p: Palette): Palette => ({ ...p, ...p.dark });

@@ -207,7 +207,7 @@ function PaletteEditor({ palette }: { palette: Palette }) {
   const id = useId();
   const dark = scheme === "dark";
   // The colours of the open mode; dark ones are worked out until edited.
-  const colours: SchemeColors = dark ? (palette.dark ?? autoDark(palette)) : palette;
+  const colours: SchemeColors = dark ? palette.dark : palette;
   const gradientsFor = (c: SchemeColors) => (dark ? darkGradients(c) : suggestGradients(c));
   const put = (next: SchemeColors) =>
     savePalette(dark ? { ...palette, dark: next } : { ...palette, ...next });
@@ -219,7 +219,7 @@ function PaletteEditor({ palette }: { palette: Palette }) {
     const updated = automatic ? { ...next, gradients: gradientsFor(next) } : next;
     if (dark) return put(updated);
     // So do dark colours that were never edited.
-    const followDark = !palette.dark || same(palette.dark, autoDark(palette));
+    const followDark = same(palette.dark, autoDark(palette));
     const light = { ...palette, ...updated };
     savePalette(followDark ? { ...light, dark: autoDark(light) } : light);
   };

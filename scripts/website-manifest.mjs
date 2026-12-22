@@ -109,7 +109,12 @@ const site = require(join(root, "components/website/site-root.tsx"));
 const { SAMPLE_SITE } = require(join(root, "lib/website/sample-data.ts"));
 const { PALETTES } = require(join(root, "lib/website/palettes.ts"));
 const { DEFAULT_TYPE } = require(join(root, "lib/website/typography.ts"));
-const THEME = { palette: PALETTES[0], type: DEFAULT_TYPE, motion: "none" };
+const THEME = {
+  palette: PALETTES[0],
+  type: DEFAULT_TYPE,
+  motion: "none",
+  darkMode: { enabled: false, logoUrl: null },
+};
 /** The same clinic without a single photo, where stand-in pictures appear. */
 const strip = (value) =>
   Array.isArray(value)

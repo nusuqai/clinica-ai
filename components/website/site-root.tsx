@@ -59,8 +59,8 @@ interface SiteContextValue {
   scheme: Scheme | "auto";
   /** Both modes' colours, for parts drawn once per mode. */
   palettes: Record<Scheme, Palette>;
-  /** The site's dark mode settings; null when it never had them. */
-  darkMode: DarkMode | null;
+  /** The site's dark mode settings. */
+  darkMode: DarkMode;
   motion: MotionLevel;
   /** Address of the open page, for marking it in menus. */
   path: string;
@@ -154,7 +154,7 @@ export function SiteRoot({
   const scope = live ? "live" : id;
   const [portal, setPortal] = useState<HTMLElement | null>(null);
   const root = useRef<HTMLDivElement>(null);
-  const mode = live ? (theme.darkMode?.enabled ? "auto" : "light") : scheme;
+  const mode = live ? (theme.darkMode.enabled ? "auto" : "light") : scheme;
   const palettes = { light: theme.palette, dark: darkPalette(theme.palette) };
   const at = `[data-site="${scope}"]`;
   const css =
@@ -180,7 +180,7 @@ export function SiteRoot({
         palette: palettes[mode === "dark" ? "dark" : "light"],
         scheme: mode,
         palettes,
-        darkMode: theme.darkMode ?? null,
+        darkMode: theme.darkMode,
         motion: theme.motion,
         path,
         live,

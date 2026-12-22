@@ -102,7 +102,7 @@ export function SiteLogo({
   // The letter people recognise: the clinic's own name, not "مركز" / "عيادة".
   const words = name.split(" ");
   const letter = (words.length > 1 && locale === "ar" ? words[1] : words[0])[0];
-  const darkLogo = darkMode?.logoUrl;
+  const darkLogo = darkMode.logoUrl;
   const mark = (src: string | null | undefined, only?: string) =>
     src ? (
       // eslint-disable-next-line @next/next/no-img-element
@@ -287,7 +287,7 @@ export function LocaleLink({ className }: { className?: string }) {
  */
 export function SchemeToggle({ className }: { className?: string }) {
   const { locale, scheme, darkMode } = useSite();
-  if (!darkMode?.enabled) return null;
+  if (!darkMode.enabled) return null;
   const flip = (e: MouseEvent<HTMLButtonElement>) => {
     // In the studio the editor's own switch decides (the preview passes this on).
     const root = e.currentTarget.closest<HTMLElement>("[data-site]");

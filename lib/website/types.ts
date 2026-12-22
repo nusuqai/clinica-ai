@@ -41,8 +41,8 @@ export interface Palette {
   surface: string;
   foreground: string;
   gradients: Record<GradientSlot, Gradient>;
-  /** The same palette for dark mode. Missing on palettes saved before it existed. */
-  dark?: SchemeColors;
+  /** The same palette for dark mode. */
+  dark: SchemeColors;
 }
 
 /** The colours that change between light and dark mode. */
@@ -107,8 +107,7 @@ export interface SiteTheme {
   palette: Palette;
   type: TypeSettings;
   motion: MotionLevel;
-  /** Absent = off. */
-  darkMode?: DarkMode;
+  darkMode: DarkMode;
 }
 
 // ─── Clinic content ────────────────────────────────────────────────────────────

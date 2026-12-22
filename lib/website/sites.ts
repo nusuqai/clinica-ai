@@ -190,6 +190,7 @@ function toSite(sample: SamplePage): Site {
       palette: PALETTES.find((p) => p.id === sample.paletteId) ?? PALETTES[0],
       type: { ...DEFAULT_TYPE, pairId: sample.fontPairId },
       motion: "subtle",
+      darkMode: { enabled: false, logoUrl: null },
     },
     booking: "page",
     header: { ...header, config: { ...header.config, links } },
