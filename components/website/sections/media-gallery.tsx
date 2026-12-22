@@ -3,7 +3,9 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import type { ActionItem } from "@/lib/website/fields";
 import { t, type L10n } from "@/lib/website/types";
+import type { ImageView } from "@/lib/website/image-view";
 import { cn } from "@/lib/utils";
+import { Frame } from "../frame";
 import { defineDesign, type SectionProps } from "../define";
 import { Marquee, Slider } from "../carousel";
 import { Deck } from "../deck";
@@ -27,6 +29,8 @@ interface GalleryItem {
 }
 
 interface Config extends SectionConfig {
+  /** How the image sits in its frame, on each screen size. */
+  imageView: ImageView;
   items: GalleryItem[];
   layout: "grid" | "mosaic" | "slider" | "deck" | "strip" | "strips";
   shape: "portrait" | "square" | "landscape" | "round";
@@ -98,7 +102,9 @@ function Gallery({ config: c }: SectionProps<Config>) {
     return (
       <figure key={key} className={cn("group", mosaic && "h-full")}>
         {c.zoom ? (
-          <button
+          <Frame
+            as="button"
+            view={c.imageView}
             type="button"
             onClick={() => setOpen(items.indexOf(item))}
             aria-label={`${ar ? "تكبير" : "Enlarge"}: ${caption || (ar ? "صورة" : "Photo")}`}
@@ -106,11 +112,11 @@ function Gallery({ config: c }: SectionProps<Config>) {
             style={style}
           >
             {photo}
-          </button>
+          </Frame>
         ) : (
-          <div className={box} style={style}>
+          <Frame view={c.imageView} className={box} style={style}>
             {photo}
-          </div>
+          </Frame>
         )}
         {c.captions === "below" && caption && !mosaic && (
           <figcaption className={cn("mt-3", c.shape === "round" && "text-center")}>
@@ -264,6 +270,7 @@ export const galleryMedia = defineDesign<Config>({
   Component: Gallery,
   defaults: {
     ...SECTION_DEFAULTS,
+    imageView: {},
     heading: { ar: "داخل العيادة", en: "Inside the clinic" },
     intro: { ar: "", en: "" },
     layout: "mosaic",
@@ -344,6 +351,13 @@ export const galleryMedia = defineDesign<Config>({
     },
   ],
   fields: sectionFields<Config>([
+    {
+      type: "imageView",
+      key: "imageView",
+      label: "عرض الصور",
+      description: "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+      group: "style",
+    },
     {
       type: "items",
       key: "items",

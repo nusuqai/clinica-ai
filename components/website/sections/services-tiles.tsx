@@ -1,7 +1,9 @@
 "use client";
 
 import { t, type Background } from "@/lib/website/types";
+import type { ImageView } from "@/lib/website/image-view";
 import { cn } from "@/lib/utils";
+import { Frame } from "../frame";
 import { defineDesign, type SectionProps } from "../define";
 import { rise, specialtyIcon, useBackground } from "../parts";
 import { useSite, A } from "../site-root";
@@ -15,6 +17,8 @@ import {
 } from "./shared";
 
 interface Config extends SectionConfig {
+  /** How the image sits in its frame, on each screen size. */
+  imageView: ImageView;
   featureFirst: boolean;
   featureImage: string | null;
   featureBackground: Background;
@@ -62,10 +66,10 @@ function TilesServices({ config: c, data }: SectionProps<Config>) {
                 style={{ ...(featured ? feature.style : {}), borderRadius: c.radius }}
               >
                 {featured && c.featureImage && (
-                  <span className="absolute inset-0 -z-10">
+                  <Frame view={c.imageView} as="span" className="absolute inset-0 -z-10">
                     <Photo src={c.featureImage} />
                     <span className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-background/10" />
-                  </span>
+                  </Frame>
                 )}
                 <Icon
                   className={cn("text-brand-ink", featured ? "mb-4 size-12" : "size-8")}
@@ -104,6 +108,7 @@ export const tilesServices = defineDesign<Config>({
   Component: TilesServices,
   defaults: {
     ...SECTION_DEFAULTS,
+    imageView: {},
     heading: { ar: "تخصصاتنا", en: "Our specialties" },
     featureFirst: true,
     featureImage: "/landing/hero-suite.jpg",
@@ -111,6 +116,15 @@ export const tilesServices = defineDesign<Config>({
     showDescriptions: true,
   },
   fields: sectionFields<Config>([
+    {
+      type: "imageView",
+      key: "imageView",
+      label: "عرض صورة البطاقة البارزة",
+      description: "ملاءمة الصورة ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+      group: "style",
+      sizing: false,
+      image: "featureImage",
+    },
     {
       type: "boolean",
       key: "featureFirst",

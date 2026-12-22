@@ -1,7 +1,9 @@
 "use client";
 
 import { t } from "@/lib/website/types";
+import type { ImageView } from "@/lib/website/image-view";
 import { cn } from "@/lib/utils";
+import { Frame } from "../frame";
 import { defineDesign, type SectionProps } from "../define";
 import { Slider } from "../carousel";
 import { rise } from "../parts";
@@ -19,6 +21,8 @@ import {
 import { Photo, Section } from "./shared";
 
 interface Config extends PartsConfig {
+  /** How the image sits in its frame, on each screen size. */
+  imageView: ImageView;
   resultIds: string[];
   compare: CompareMode;
   tall: boolean;
@@ -38,9 +42,9 @@ function CaseHero({ config: c, data }: SectionProps<Config>) {
     <div className="relative isolate">
       <Section config={c}>
         {c.backdrop && (
-          <div aria-hidden className="absolute inset-0 -z-10 opacity-15">
+          <Frame view={c.imageView} aria-hidden className="absolute inset-0 -z-10 opacity-15">
             <Photo src={c.backdrop} />
-          </div>
+          </Frame>
         )}
         <div
           className={cn(
@@ -98,6 +102,7 @@ export const caseHero = defineDesign<Config>({
   Component: CaseHero,
   defaults: {
     ...PARTS_DEFAULTS,
+    imageView: {},
     heading: { ar: "ابتسامة جديدة،\nبخطة واضحة", en: "A new smile,\nwith a clear plan" },
     text: {
       ar: "قارن بنفسك، ثم احجز كشفًا تعرف فيه ما يناسبك وكم سيكلفك.",
@@ -135,6 +140,15 @@ export const caseHero = defineDesign<Config>({
     },
   ],
   fields: partsFields<Config>([
+    {
+      type: "imageView",
+      key: "imageView",
+      label: "عرض صورة الخلفية",
+      description: "ملاءمة الصورة ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+      group: "style",
+      sizing: false,
+      image: "backdrop",
+    },
     {
       type: "records",
       key: "resultIds",

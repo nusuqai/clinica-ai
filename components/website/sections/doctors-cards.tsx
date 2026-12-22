@@ -3,9 +3,11 @@
 import { bookLink } from "@/lib/website/links";
 import { Fragment, type CSSProperties } from "react";
 import { t, type SiteDoctor } from "@/lib/website/types";
+import type { ImageView } from "@/lib/website/image-view";
 import { cn } from "@/lib/utils";
 import { Slider } from "../carousel";
 import { Deck } from "../deck";
+import { Frame } from "../frame";
 import { defineDesign, type SectionProps } from "../define";
 import { BUTTON_LOOKS, SiteButton, rise, type ButtonLook } from "../parts";
 import { useSite } from "../site-root";
@@ -24,6 +26,8 @@ import {
 } from "./shared";
 
 interface Config extends SectionConfig, PanelConfig {
+  /** How the image sits in its frame, on each screen size. */
+  imageView: ImageView;
   layout: "grid" | "slider" | "deck";
   columns: number;
   showExpertise: boolean;
@@ -46,6 +50,7 @@ function CardsDoctors({ config: c, data }: SectionProps<Config>) {
       style={deck ? { borderRadius: c.radius * 1.4 } : undefined}
     >
       <DoctorPhoto
+        view={c.imageView}
         doctor={d}
         className={cn(deck ? "aspect-[5/4]" : "aspect-[4/5]", !slider && "self-start sm:self-auto")}
         style={{ borderRadius: c.radius }}
@@ -126,6 +131,7 @@ export const cardsDoctors = defineDesign<Config>({
   Component: CardsDoctors,
   defaults: {
     ...SECTION_DEFAULTS,
+    imageView: {},
     ...PANEL_DEFAULTS,
     layout: "grid",
     heading: { ar: "أطباؤنا", en: "Our doctors" },
@@ -144,6 +150,13 @@ export const cardsDoctors = defineDesign<Config>({
     { id: "deck", name: "كروت متراكبة", config: { layout: "deck" } },
   ],
   fields: sectionFields<Config>([
+    {
+      type: "imageView",
+      key: "imageView",
+      label: "عرض صور الأطباء",
+      description: "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+      group: "style",
+    },
     ...PANEL_FIELDS,
     {
       type: "select",

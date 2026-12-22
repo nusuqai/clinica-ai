@@ -3,7 +3,9 @@
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { t, type Background, type L10n } from "@/lib/website/types";
+import type { ImageView } from "@/lib/website/image-view";
 import { cn } from "@/lib/utils";
+import { Frame } from "../frame";
 import { defineDesign, type SectionProps } from "../define";
 import { SiteButton, rise, useBackground } from "../parts";
 import { useSite } from "../site-root";
@@ -12,6 +14,8 @@ import { HERO_DEFAULTS, HeroHeading, Photo, Section, heroFields, type HeroConfig
 const LISTS = { specialty: "specialties", doctor: "doctors", branch: "branches" } as const;
 
 interface Config extends HeroConfig {
+  /** How the image sits in its frame, on each screen size. */
+  imageView: ImageView;
   image: string | null;
   imageHeight: number;
   barBackground: Background;
@@ -73,12 +77,13 @@ function FinderHero({ config: c, data }: SectionProps<Config>) {
       </div>
 
       {c.image && (
-        <div
+        <Frame
+          view={c.imageView}
           className="site-rise mt-10 overflow-hidden lg:mt-14"
           style={{ ...rise(2), borderRadius: c.radius, height: `min(${c.imageHeight}px, 64vw)` }}
         >
           <Photo src={c.image} />
-        </div>
+        </Frame>
       )}
 
       {shown.length > 0 ? (
@@ -140,6 +145,7 @@ export const finderHero = defineDesign<Config>({
   Component: FinderHero,
   defaults: {
     ...HERO_DEFAULTS,
+    imageView: {},
     heading: { ar: "طبيبك المناسب،\nفي أقرب موعد", en: "The right doctor,\nat the nearest time" },
     text: {
       ar: "اختر التخصص والفرع، وسنعرض لك المواعيد المتاحة فعلًا اليوم وهذا الأسبوع.",
@@ -151,6 +157,14 @@ export const finderHero = defineDesign<Config>({
     barBackground: { type: "tone", tone: "surface" },
   },
   fields: heroFields<Config>([
+    {
+      type: "imageView",
+      key: "imageView",
+      label: "عرض الصورة",
+      description: "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+      group: "style",
+      image: "image",
+    },
     { type: "image", key: "image", label: "الصورة", group: "content" },
     { type: "background", key: "barBackground", label: "خلفية شريط البحث", group: "style" },
     {

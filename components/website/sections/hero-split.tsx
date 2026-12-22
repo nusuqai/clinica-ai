@@ -1,7 +1,9 @@
 "use client";
 
 import { t } from "@/lib/website/types";
+import type { ImageView } from "@/lib/website/image-view";
 import { cn } from "@/lib/utils";
+import { Frame } from "../frame";
 import { defineDesign, type SectionProps } from "../define";
 import { SiteButton, WORDS, rise, waHref } from "../parts";
 import { useSite } from "../site-root";
@@ -18,6 +20,8 @@ import {
 type Shape = "rounded" | "arch" | "leaf" | "circle";
 
 interface Config extends HeroConfig {
+  /** How the image sits in its frame, on each screen size. */
+  imageView: ImageView;
   image: string | null;
   shape: Shape;
   imageSide: "start" | "end";
@@ -75,7 +79,8 @@ function SplitHero({ config: c, data }: SectionProps<Config>) {
             )}
             style={rise(1)}
           >
-            <div
+            <Frame
+              view={c.imageView}
               className={cn(
                 "overflow-hidden bg-secondary",
                 c.shape === "circle" ? "aspect-square" : "aspect-[4/5]"
@@ -83,7 +88,7 @@ function SplitHero({ config: c, data }: SectionProps<Config>) {
               style={shapeRadius(c.shape, c.radius)}
             >
               <Photo src={c.image} position="55% 20%" />
-            </div>
+            </Frame>
             {c.showNextVisit && soonest && (
               <div
                 className="absolute -bottom-6 bg-surface px-6 py-4 shadow-[0_16px_40px_-16px_rgb(var(--ink)/0.4)] [inset-inline-end:0] lg:[inset-inline-end:-28px]"
@@ -109,6 +114,7 @@ export const splitHero = defineDesign<Config>({
   Component: SplitHero,
   defaults: {
     ...HERO_DEFAULTS,
+    imageView: {},
     background: { type: "tone", tone: "gradient-soft" },
     heading: {
       ar: "ابتسامة ترتاح لها\nقبل أن يراها أحد",
@@ -125,6 +131,14 @@ export const splitHero = defineDesign<Config>({
     showWhatsapp: true,
   },
   fields: heroFields<Config>([
+    {
+      type: "imageView",
+      key: "imageView",
+      label: "عرض الصورة",
+      description: "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+      group: "style",
+      image: "image",
+    },
     { type: "image", key: "image", label: "الصورة", group: "content" },
     {
       type: "boolean",

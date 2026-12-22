@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { ActionItem } from "@/lib/website/fields";
 import { t, type L10n } from "@/lib/website/types";
+import type { ImageView } from "@/lib/website/image-view";
 import { cn } from "@/lib/utils";
+import { Frame } from "../frame";
 import { defineDesign, type SectionProps } from "../define";
 import { Slider } from "../carousel";
 import { rise } from "../parts";
@@ -27,6 +29,8 @@ interface Step {
 }
 
 interface Config extends SectionConfig {
+  /** How the image sits in its frame, on each screen size. */
+  imageView: ImageView;
   items: Step[];
   layout: "line" | "zigzag" | "stages" | "slider" | "blocks";
   numbered: boolean;
@@ -69,12 +73,13 @@ function FlowSteps({ config: c }: SectionProps<Config>) {
                 <div className={cn(s.image && "grid gap-6 md:grid-cols-[1fr_260px] md:gap-12")}>
                   <div>{words(s, true)}</div>
                   {s.image && (
-                    <div
+                    <Frame
+                      view={c.imageView}
                       className="aspect-[4/3] overflow-hidden"
                       style={{ borderRadius: c.radius }}
                     >
                       <Photo src={s.image} position="50% 25%" />
-                    </div>
+                    </Frame>
                   )}
                 </div>
               </li>
@@ -97,12 +102,13 @@ function FlowSteps({ config: c }: SectionProps<Config>) {
                   {words(s, true)}
                 </div>
                 {s.image ? (
-                  <div
+                  <Frame
+                    view={c.imageView}
                     className="aspect-[16/10] overflow-hidden"
                     style={{ borderRadius: c.radius }}
                   >
                     <Photo src={s.image} position="50% 25%" />
-                  </div>
+                  </Frame>
                 ) : (
                   <span className="hidden lg:block" />
                 )}
@@ -149,9 +155,13 @@ function FlowSteps({ config: c }: SectionProps<Config>) {
           >
             <div>{words(c.items[at], true)}</div>
             {c.items[at].image && (
-              <div className="aspect-[16/10] overflow-hidden" style={{ borderRadius: c.radius }}>
+              <Frame
+                view={c.imageView}
+                className="aspect-[16/10] overflow-hidden"
+                style={{ borderRadius: c.radius }}
+              >
                 <Photo src={c.items[at].image} position="50% 25%" />
-              </div>
+              </Frame>
             )}
           </div>
         </div>
@@ -162,12 +172,13 @@ function FlowSteps({ config: c }: SectionProps<Config>) {
           {c.items.map((s, i) => (
             <div key={i}>
               {s.image && (
-                <div
+                <Frame
+                  view={c.imageView}
                   className="mb-5 aspect-[4/3] overflow-hidden"
                   style={{ borderRadius: c.radius }}
                 >
                   <Photo src={s.image} position="50% 25%" />
-                </div>
+                </Frame>
               )}
               <p className="site-heading mb-1 text-[length:var(--step-4)] text-brand-ink">
                 {marker(s, i)}
@@ -320,6 +331,7 @@ export const flowSteps = defineDesign<Config>({
   Component: FlowSteps,
   defaults: {
     ...SECTION_DEFAULTS,
+    imageView: {},
     heading: { ar: "قصتنا", en: "Our story" },
     intro: { ar: "كيف وصلنا إلى هنا.", en: "How we got here." },
     items: STORY,
@@ -384,6 +396,13 @@ export const flowSteps = defineDesign<Config>({
     },
   ],
   fields: sectionFields<Config>([
+    {
+      type: "imageView",
+      key: "imageView",
+      label: "عرض صور الخطوات",
+      description: "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+      group: "style",
+    },
     {
       type: "items",
       key: "items",

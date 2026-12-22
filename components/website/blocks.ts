@@ -91,8 +91,21 @@ export const BLOCK_TYPES: BlockType[] = [
           { value: "21 / 9", label: "بانوراما" },
         ],
       },
+      {
+        type: "imageView",
+        key: "imageView",
+        label: "عرض الصورة",
+        description: "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+        group: "style",
+        image: "image",
+      },
     ],
-    defaults: { image: "/landing/hero-suite.jpg", caption: { ar: "", en: "" }, ratio: "4 / 3" },
+    defaults: {
+      image: "/landing/hero-suite.jpg",
+      caption: { ar: "", en: "" },
+      ratio: "4 / 3",
+      imageView: {},
+    },
   },
   {
     type: "video",

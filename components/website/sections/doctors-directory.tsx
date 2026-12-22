@@ -3,7 +3,9 @@
 import { bookLink } from "@/lib/website/links";
 import { useState } from "react";
 import { t } from "@/lib/website/types";
+import type { ImageView } from "@/lib/website/image-view";
 import { cn } from "@/lib/utils";
+import { Frame } from "../frame";
 import { defineDesign, type SectionProps } from "../define";
 import { SiteButton, rise } from "../parts";
 import { useSite } from "../site-root";
@@ -20,6 +22,8 @@ import {
 } from "./shared";
 
 interface Config extends SectionConfig {
+  /** How the image sits in its frame, on each screen size. */
+  imageView: ImageView;
   showFilter: boolean;
   showPhotos: boolean;
 }
@@ -75,6 +79,7 @@ function DirectoryDoctors({ config: c, data }: SectionProps<Config>) {
           >
             {c.showPhotos ? (
               <DoctorPhoto
+                view={c.imageView}
                 doctor={d}
                 className="size-20 lg:size-24"
                 style={{ borderRadius: c.radius }}
@@ -126,12 +131,20 @@ export const directoryDoctors = defineDesign<Config>({
   Component: DirectoryDoctors,
   defaults: {
     ...SECTION_DEFAULTS,
+    imageView: {},
     heading: { ar: "دليل الأطباء", en: "Find a doctor" },
     showFilter: true,
     showPhotos: true,
     radius: 12,
   },
   fields: sectionFields<Config>([
+    {
+      type: "imageView",
+      key: "imageView",
+      label: "عرض صور الأطباء",
+      description: "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+      group: "style",
+    },
     { type: "boolean", key: "showPhotos", label: "صور الأطباء", group: "content" },
     { type: "boolean", key: "showFilter", label: "اختيار الفرع", group: "content" },
   ]),

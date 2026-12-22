@@ -4,10 +4,12 @@ import { useState, type ReactNode } from "react";
 import type { ActionItem } from "@/lib/website/fields";
 import { resolveHref } from "@/lib/website/links";
 import { t, type L10n } from "@/lib/website/types";
+import type { ImageView } from "@/lib/website/image-view";
 import { cn } from "@/lib/utils";
 import { ALIGN_ROW } from "../align";
 import { Marquee, Slider } from "../carousel";
 import { Deck } from "../deck";
+import { Frame } from "../frame";
 import { defineDesign, type SectionProps } from "../define";
 import { rise } from "../parts";
 import { useSite, A } from "../site-root";
@@ -33,6 +35,8 @@ interface Row {
 }
 
 interface Config extends SectionConfig, PanelConfig {
+  /** How the image sits in its frame, on each screen size. */
+  imageView: ImageView;
   items: Row[];
   layout:
     | "logos"
@@ -132,14 +136,15 @@ function DataList({ config: c, data }: SectionProps<Config>) {
       )}
     >
       {x.image && (
-        <div
+        <Frame
+          view={c.imageView}
           className={cn(
             "overflow-hidden bg-secondary",
             logo ? "flex h-36 items-center justify-center p-8" : "aspect-[4/3]"
           )}
         >
           <Photo src={x.image} position="50% 25%" className={fit} />
-        </div>
+        </Frame>
       )}
       <div className="flex flex-1 flex-col gap-2 p-5 md:p-6">
         <h3 className="site-heading text-[length:var(--step-2)] text-heading">{x.title}</h3>
@@ -569,6 +574,7 @@ export const dataList = defineDesign<Config>({
   Component: DataList,
   defaults: {
     ...SECTION_DEFAULTS,
+    imageView: {},
     ...PANEL_DEFAULTS,
     heading: { ar: "نتعامل مع تأمينك", en: "We work with your insurance" },
     paddingY: 80,
@@ -606,6 +612,13 @@ export const dataList = defineDesign<Config>({
     },
   ],
   fields: sectionFields<Config>([
+    {
+      type: "imageView",
+      key: "imageView",
+      label: "عرض صور البطاقات",
+      description: "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+      group: "style",
+    },
     {
       type: "items",
       key: "items",

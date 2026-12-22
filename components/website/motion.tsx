@@ -6,6 +6,7 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react
 import { cn } from "@/lib/utils";
 import { WORDS, useInView } from "./parts";
 import { useSite } from "./site-root";
+import { useSwipe } from "./swipe";
 
 const REDUCED = "(prefers-reduced-motion: reduce)";
 const onReducedChange = (notify: () => void) => {
@@ -123,6 +124,16 @@ export function Arrows({
 
 // ─── Full-screen view ──────────────────────────────────────────────────────────
 
+/** The viewer's content, dragged by mouse or finger to the next or previous item. */
+function Swipeable({ onMove, children }: { onMove?: (by: -1 | 1) => void; children: ReactNode }) {
+  const swipe = useSwipe((by) => onMove?.(by), !!onMove);
+  return (
+    <div {...swipe} className={cn("flex w-full justify-center", swipe.className)}>
+      {children}
+    </div>
+  );
+}
+
 /** Opens over the page, keeping the site's colours. Arrow keys move through it. */
 export function Lightbox({
   open,
@@ -164,7 +175,7 @@ export function Lightbox({
               <X className="size-5" />
             </DialogPrimitive.Close>
           </div>
-          {children}
+          <Swipeable onMove={onMove}>{children}</Swipeable>
           {onMove && (
             <div className="rounded-full bg-surface p-1">
               <Arrows onMove={onMove} />

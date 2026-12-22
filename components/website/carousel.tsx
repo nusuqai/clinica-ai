@@ -134,6 +134,116 @@ export function Slider({
 }
 
 /**
+ * One item at a time, filling its frame: photos of one place, for instance.
+ * Dragged by mouse or finger, the next item slides in under the cursor; dots
+ * pick one. With `autoplay` it moves on by itself, waiting under the pointer
+ * and while something inside has focus, and never when calm is asked for.
+ * The frame's size comes from `className`.
+ */
+export function Slides({
+  children,
+  label,
+  autoplay = false,
+  delay = 5000,
+  className,
+}: {
+  children: ReactNode;
+  label: string;
+  autoplay?: boolean;
+  delay?: number;
+  className?: string;
+}) {
+  const { locale } = useSite();
+  const ar = locale === "ar";
+  const calm = useCalm();
+  const slides = Children.toArray(children);
+  const many = slides.length > 1;
+  const playing = autoplay && many && !calm;
+  const plugins = useMemo(
+    () => [
+      WheelGesturesPlugin(),
+      ...(playing
+        ? [
+            Autoplay({
+              delay,
+              stopOnInteraction: false,
+              stopOnMouseEnter: true,
+              stopOnFocusIn: true,
+            }),
+          ]
+        : []),
+    ],
+    [playing, delay]
+  );
+  const [ref, api] = useEmblaCarousel(
+    { direction: ar ? "rtl" : "ltr", loop: many, watchDrag: many ? swipeable : false },
+    plugins
+  );
+  const [at, setAt] = useState(0);
+
+  useEffect(() => {
+    if (!api) return;
+    const read = () => setAt(api.selectedScrollSnap());
+    read();
+    api.on("select", read).on("reInit", read);
+    return () => void api.off("select", read).off("reInit", read);
+  }, [api]);
+
+  return (
+    <div
+      role={many ? "group" : undefined}
+      aria-roledescription={many ? (ar ? "صور متتابعة" : "carousel") : undefined}
+      aria-label={many ? label : undefined}
+      className={cn("relative overflow-hidden", className)}
+    >
+      <div ref={ref} className="absolute inset-0 overflow-hidden">
+        <ul
+          className={cn(
+            "flex h-full touch-pan-y [&_img]:pointer-events-none [&_img]:select-none",
+            many && "cursor-grab active:cursor-grabbing"
+          )}
+        >
+          {slides.map((slide, i) => (
+            <li
+              key={i}
+              aria-hidden={many && i !== at ? true : undefined}
+              className="relative h-full min-w-0 shrink-0 grow-0 basis-full"
+            >
+              {slide}
+            </li>
+          ))}
+        </ul>
+      </div>
+      {many && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
+          <div className="pointer-events-auto flex rounded-full bg-foreground/45 px-1.5 backdrop-blur-sm">
+            {slides.map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                aria-label={
+                  ar ? `الصورة ${i + 1} من ${slides.length}` : `Photo ${i + 1} of ${slides.length}`
+                }
+                aria-current={i === at || undefined}
+                onClick={() => api?.scrollTo(i, calm)}
+                className="group flex h-7 items-center px-1 focus-visible:outline-none"
+              >
+                <span
+                  className={cn(
+                    "block h-1.5 rounded-full bg-background transition-[width,opacity] [transition-duration:var(--motion-fast)] group-focus-visible:ring-2 group-focus-visible:ring-background group-focus-visible:ring-offset-1 group-focus-visible:ring-offset-foreground",
+                    i === at ? "w-5 opacity-100" : "w-1.5 opacity-60 group-hover:opacity-90"
+                  )}
+                />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
  * Content that drifts sideways for ever. It can be swiped like a slider, waits
  * under the pointer, and stops by button.
  */

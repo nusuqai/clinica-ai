@@ -13,6 +13,7 @@ import {
 import { cn } from "@/lib/utils";
 import { blockType } from "../blocks";
 import { ALIGN_ROW, ALIGN_TEXT, type Align } from "../align";
+import { Frame } from "../frame";
 import { defineDesign, type SectionProps } from "../define";
 import { EmbedContext, rise } from "../parts";
 import { useNestedSection, useSite } from "../site-root";
@@ -138,12 +139,13 @@ function Piece({ block, data, radius }: { block: Block; data: SiteData; radius: 
     case "image":
       return v.image ? (
         <figure>
-          <div
+          <Frame
+            view={v.imageView}
             className="overflow-hidden"
             style={{ borderRadius: radius, aspectRatio: v.ratio as string }}
           >
             <Photo src={v.image as string} alt={text("caption")} position="50% 25%" />
-          </div>
+          </Frame>
           {text("caption") && <figcaption className="mt-3">{text("caption")}</figcaption>}
         </figure>
       ) : null;

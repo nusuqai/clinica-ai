@@ -348,6 +348,7 @@ function BlockEditor({ block, onChange }: { block: Block; onChange: (block: Bloc
               key={f.key}
               field={f}
               value={values[f.key]}
+              values={values}
               onChange={(next) =>
                 onChange({ ...block, config: { ...block.config, [f.key]: next } })
               }
@@ -406,6 +407,7 @@ function EmbeddedEditor({
             key={f.key}
             field={f}
             value={config[f.key]}
+            values={config}
             onChange={(next) =>
               onChange(withConfig(component, section, { ...config, [f.key]: next }))
             }

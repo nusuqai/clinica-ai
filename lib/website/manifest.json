@@ -5438,6 +5438,7 @@
     "maxWidth": 1240,
     "paddingY": 72,
     "radius": 20,
+    "imageView": {},
     "composition": "arch",
     "image": "/landing/doctor-female.jpg",
     "imagePosition": "top",
@@ -5606,6 +5607,14 @@
      "label": "لون هذا القسم",
      "description": "يغيّر الأزرار والعلامات داخل القسم فقط.",
      "group": "style"
+    },
+    {
+     "type": "imageView",
+     "key": "imageView",
+     "label": "عرض الصورة",
+     "description": "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+     "group": "style",
+     "image": "image"
     },
     {
      "type": "select",
@@ -5877,6 +5886,7 @@
     "maxWidth": 1240,
     "paddingY": 72,
     "radius": 20,
+    "imageView": {},
     "resultIds": [],
     "compare": "drag",
     "tall": false,
@@ -6018,6 +6028,15 @@
      "label": "لون هذا القسم",
      "description": "يغيّر الأزرار والعلامات داخل القسم فقط.",
      "group": "style"
+    },
+    {
+     "type": "imageView",
+     "key": "imageView",
+     "label": "عرض صورة الخلفية",
+     "description": "ملاءمة الصورة ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+     "group": "style",
+     "sizing": false,
+     "image": "backdrop"
     },
     {
      "type": "records",
@@ -6512,6 +6531,7 @@
     "maxWidth": 1240,
     "paddingY": 72,
     "radius": 20,
+    "imageView": {},
     "image": "/landing/hero-suite.jpg",
     "imageHeight": 440,
     "barBackground": {
@@ -6582,6 +6602,14 @@
      "label": "لون هذا القسم",
      "description": "يغيّر الأزرار والعلامات داخل القسم فقط.",
      "group": "style"
+    },
+    {
+     "type": "imageView",
+     "key": "imageView",
+     "label": "عرض الصورة",
+     "description": "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+     "group": "style",
+     "image": "image"
     },
     {
      "type": "image",
@@ -6673,6 +6701,7 @@
     "maxWidth": 1240,
     "paddingY": 80,
     "radius": 14,
+    "imageView": {},
     "image": "/landing/hero-suite.jpg",
     "textPosition": "start",
     "showPhone": true,
@@ -6742,6 +6771,15 @@
      "label": "لون هذا القسم",
      "description": "يغيّر الأزرار والعلامات داخل القسم فقط.",
      "group": "style"
+    },
+    {
+     "type": "imageView",
+     "key": "imageView",
+     "label": "عرض صورة الخلفية",
+     "description": "ملاءمة الصورة ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+     "group": "style",
+     "sizing": false,
+     "image": "image"
     },
     {
      "type": "image",
@@ -6861,6 +6899,7 @@
     "maxWidth": 1240,
     "paddingY": 72,
     "radius": 20,
+    "imageView": {},
     "image": "/landing/doctor-female.jpg",
     "shape": "arch",
     "imageSide": "end",
@@ -6930,6 +6969,14 @@
      "label": "لون هذا القسم",
      "description": "يغيّر الأزرار والعلامات داخل القسم فقط.",
      "group": "style"
+    },
+    {
+     "type": "imageView",
+     "key": "imageView",
+     "label": "عرض الصورة",
+     "description": "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+     "group": "style",
+     "image": "image"
     },
     {
      "type": "image",
@@ -7058,6 +7105,7 @@
     "maxWidth": 1240,
     "paddingY": 72,
     "radius": 12,
+    "imageView": {},
     "photoHeight": 620,
     "showFacts": true
    },
@@ -7125,6 +7173,13 @@
      "key": "accentColor",
      "label": "لون هذا القسم",
      "description": "يغيّر الأزرار والعلامات داخل القسم فقط.",
+     "group": "style"
+    },
+    {
+     "type": "imageView",
+     "key": "imageView",
+     "label": "عرض صورة الطبيب",
+     "description": "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
      "group": "style"
     },
     {
@@ -7277,6 +7332,7 @@
     "maxWidth": 1240,
     "paddingY": 96,
     "radius": 20,
+    "imageView": {},
     "image": "/landing/doctor-male.jpg",
     "secondImage": null,
     "frame": "arch",
@@ -7438,6 +7494,14 @@
      "group": "style"
     },
     {
+     "type": "imageView",
+     "key": "imageView",
+     "label": "عرض الصورة",
+     "description": "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+     "group": "style",
+     "image": "image"
+    },
+    {
      "type": "items",
      "key": "credentials",
      "label": "الشهادات والعضويات",
@@ -7547,6 +7611,7 @@
     "maxWidth": 1240,
     "paddingY": 96,
     "radius": 16,
+    "imageView": {},
     "image": "/landing/doctor-male.jpg",
     "imageSide": "start",
     "signature": {
@@ -7604,6 +7669,14 @@
      "label": "لون هذا القسم",
      "description": "يغيّر الأزرار والعلامات داخل القسم فقط.",
      "group": "style"
+    },
+    {
+     "type": "imageView",
+     "key": "imageView",
+     "label": "عرض الصورة",
+     "description": "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+     "group": "style",
+     "image": "image"
     },
     {
      "type": "text",
@@ -7698,6 +7771,7 @@
     "maxWidth": 1240,
     "paddingY": 96,
     "radius": 16,
+    "imageView": {},
     "items": [
      {
       "marker": {
@@ -7795,6 +7869,13 @@
      "key": "accentColor",
      "label": "لون هذا القسم",
      "description": "يغيّر الأزرار والعلامات داخل القسم فقط.",
+     "group": "style"
+    },
+    {
+     "type": "imageView",
+     "key": "imageView",
+     "label": "عرض صور الخطوات",
+     "description": "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
      "group": "style"
     },
     {
@@ -8112,6 +8193,7 @@
     "maxWidth": 1240,
     "paddingY": 96,
     "radius": 16,
+    "imageView": {},
     "layout": "row",
     "images": [],
     "items": [
@@ -8219,6 +8301,13 @@
      "key": "accentColor",
      "label": "لون هذا القسم",
      "description": "يغيّر الأزرار والعلامات داخل القسم فقط.",
+     "group": "style"
+    },
+    {
+     "type": "imageView",
+     "key": "imageView",
+     "label": "عرض الصور",
+     "description": "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
      "group": "style"
     },
     {
@@ -8490,6 +8579,7 @@
     "maxWidth": 1240,
     "paddingY": 96,
     "radius": 16,
+    "imageView": {},
     "layout": "mosaic",
     "shape": "portrait",
     "columns": "4",
@@ -8612,6 +8702,13 @@
      "key": "accentColor",
      "label": "لون هذا القسم",
      "description": "يغيّر الأزرار والعلامات داخل القسم فقط.",
+     "group": "style"
+    },
+    {
+     "type": "imageView",
+     "key": "imageView",
+     "label": "عرض الصور",
+     "description": "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
      "group": "style"
     },
     {
@@ -8838,6 +8935,7 @@
     "maxWidth": 1240,
     "paddingY": 96,
     "radius": 16,
+    "imageView": {},
     "layout": "fan",
     "actions": [
      {
@@ -8934,6 +9032,13 @@
      "key": "accentColor",
      "label": "لون هذا القسم",
      "description": "يغيّر الأزرار والعلامات داخل القسم فقط.",
+     "group": "style"
+    },
+    {
+     "type": "imageView",
+     "key": "imageView",
+     "label": "عرض أغلفة الفيديوهات",
+     "description": "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
      "group": "style"
     },
     {
@@ -9521,6 +9626,7 @@
     "maxWidth": 1240,
     "paddingY": 96,
     "radius": 16,
+    "imageView": {},
     "featureFirst": true,
     "featureImage": "/landing/hero-suite.jpg",
     "featureBackground": {
@@ -9576,6 +9682,15 @@
      "label": "لون هذا القسم",
      "description": "يغيّر الأزرار والعلامات داخل القسم فقط.",
      "group": "style"
+    },
+    {
+     "type": "imageView",
+     "key": "imageView",
+     "label": "عرض صورة البطاقة البارزة",
+     "description": "ملاءمة الصورة ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+     "group": "style",
+     "sizing": false,
+     "image": "featureImage"
     },
     {
      "type": "boolean",
@@ -10357,6 +10472,7 @@
     "maxWidth": 1240,
     "paddingY": 96,
     "radius": 16,
+    "imageView": {},
     "showPanel": true,
     "panelImage": "/landing/summary-bg.jpg",
     "layout": "grid",
@@ -10411,6 +10527,13 @@
      "key": "accentColor",
      "label": "لون هذا القسم",
      "description": "يغيّر الأزرار والعلامات داخل القسم فقط.",
+     "group": "style"
+    },
+    {
+     "type": "imageView",
+     "key": "imageView",
+     "label": "عرض صور الأطباء",
+     "description": "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
      "group": "style"
     },
     {
@@ -10574,6 +10697,7 @@
     "maxWidth": 1240,
     "paddingY": 96,
     "radius": 12,
+    "imageView": {},
     "showFilter": true,
     "showPhotos": true
    },
@@ -10623,6 +10747,13 @@
      "key": "accentColor",
      "label": "لون هذا القسم",
      "description": "يغيّر الأزرار والعلامات داخل القسم فقط.",
+     "group": "style"
+    },
+    {
+     "type": "imageView",
+     "key": "imageView",
+     "label": "عرض صور الأطباء",
+     "description": "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
      "group": "style"
     },
     {
@@ -10700,6 +10831,7 @@
     "maxWidth": 1240,
     "paddingY": 96,
     "radius": 16,
+    "imageView": {},
     "photoSide": "end",
     "showBio": true
    },
@@ -10749,6 +10881,13 @@
      "key": "accentColor",
      "label": "لون هذا القسم",
      "description": "يغيّر الأزرار والعلامات داخل القسم فقط.",
+     "group": "style"
+    },
+    {
+     "type": "imageView",
+     "key": "imageView",
+     "label": "عرض صور الأطباء",
+     "description": "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
      "group": "style"
     },
     {
@@ -10973,6 +11112,7 @@
     "maxWidth": 1240,
     "paddingY": 56,
     "radius": 20,
+    "imageView": {},
     "layout": "portrait",
     "bandBackground": {
      "type": "tone",
@@ -10982,6 +11122,13 @@
     "showBranches": true
    },
    "fields": [
+    {
+     "type": "imageView",
+     "key": "imageView",
+     "label": "عرض صورة الطبيب",
+     "description": "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+     "group": "style"
+    },
     {
      "type": "select",
      "key": "layout",
@@ -12327,6 +12474,7 @@
     "maxWidth": 1240,
     "paddingY": 80,
     "radius": 16,
+    "imageView": {},
     "showPanel": true,
     "panelImage": "/landing/summary-bg.jpg",
     "items": [
@@ -12501,6 +12649,13 @@
      "key": "accentColor",
      "label": "لون هذا القسم",
      "description": "يغيّر الأزرار والعلامات داخل القسم فقط.",
+     "group": "style"
+    },
+    {
+     "type": "imageView",
+     "key": "imageView",
+     "label": "عرض صور البطاقات",
+     "description": "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
      "group": "style"
     },
     {
@@ -13335,6 +13490,7 @@
     "radius": 16,
     "layout": "picker",
     "photos": "all",
+    "imageView": {},
     "image": "/landing/hero-suite.jpg",
     "showHours": true
    },
@@ -13425,6 +13581,14 @@
      ]
     },
     {
+     "type": "imageView",
+     "key": "imageView",
+     "label": "عرض الصور",
+     "description": "حجم إطار الصور وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+     "group": "style",
+     "image": "image"
+    },
+    {
      "type": "image",
      "key": "image",
      "label": "صورة الفرع الذي ليس له صورة",
@@ -13499,6 +13663,7 @@
     "maxWidth": 1240,
     "paddingY": 64,
     "radius": 24,
+    "imageView": {},
     "buttonLabel": {
      "ar": "احجز موعدك",
      "en": "Book a visit"
@@ -13558,6 +13723,14 @@
      "label": "لون هذا القسم",
      "description": "يغيّر الأزرار والعلامات داخل القسم فقط.",
      "group": "style"
+    },
+    {
+     "type": "imageView",
+     "key": "imageView",
+     "label": "عرض الصورة",
+     "description": "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+     "group": "style",
+     "image": "image"
     },
     {
      "type": "text",

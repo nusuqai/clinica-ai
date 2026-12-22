@@ -5,8 +5,10 @@ import { useState } from "react";
 import type { ActionItem } from "@/lib/website/fields";
 import { resolveHref } from "@/lib/website/links";
 import { t, type L10n } from "@/lib/website/types";
+import type { ImageView } from "@/lib/website/image-view";
 import { cn } from "@/lib/utils";
 import { ALIGN_ROW } from "../align";
+import { Frame } from "../frame";
 import { defineDesign, type SectionProps } from "../define";
 import { Slider } from "../carousel";
 import { Deck } from "../deck";
@@ -32,6 +34,8 @@ interface Reel {
 }
 
 interface Config extends SectionConfig {
+  /** How the image sits in its frame, on each screen size. */
+  imageView: ImageView;
   items: Reel[];
   layout: "fan" | "slider" | "deck" | "center" | "row";
   actions: ActionItem[];
@@ -76,7 +80,9 @@ function Reels({ config: c, data }: SectionProps<Config>) {
     // A video we hold plays here; otherwise the card opens the original post.
     if (r.video)
       return (
-        <button
+        <Frame
+          as="button"
+          view={c.imageView}
           key={i}
           type="button"
           onClick={() => setOpen(r)}
@@ -85,11 +91,13 @@ function Reels({ config: c, data }: SectionProps<Config>) {
           style={style}
         >
           {face}
-        </button>
+        </Frame>
       );
     const href = r.link ? resolveHref(r.link, data) : null;
     return href ? (
-      <A
+      <Frame
+        as={A}
+        view={c.imageView}
         key={i}
         href={href}
         aria-label={`${ar ? "شاهد على إنستجرام" : "Watch on Instagram"}: ${title}`}
@@ -101,7 +109,7 @@ function Reels({ config: c, data }: SectionProps<Config>) {
           aria-hidden
           className="absolute end-3 top-3 size-5 text-[rgb(255_255_255)] drop-shadow"
         />
-      </A>
+      </Frame>
     ) : null;
   };
 
@@ -188,6 +196,7 @@ export const reelsMedia = defineDesign<Config>({
   Component: Reels,
   defaults: {
     ...SECTION_DEFAULTS,
+    imageView: {},
     heading: { ar: "يوم في العيادة", en: "A day at the clinic" },
     intro: {
       ar: "نصائح الأطباء وما يحدث خلف الأبواب، في أقل من دقيقة.",
@@ -237,6 +246,13 @@ export const reelsMedia = defineDesign<Config>({
     },
   ],
   fields: sectionFields<Config>([
+    {
+      type: "imageView",
+      key: "imageView",
+      label: "عرض أغلفة الفيديوهات",
+      description: "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+      group: "style",
+    },
     {
       type: "items",
       key: "items",

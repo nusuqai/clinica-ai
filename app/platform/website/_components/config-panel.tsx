@@ -63,6 +63,7 @@ export function ConfigPanel({
       key={field.key}
       field={field}
       value={config[field.key]}
+      values={config}
       onChange={(value) =>
         onChange(withConfig(component, section, { ...config, [field.key]: value }))
       }

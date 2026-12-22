@@ -15,6 +15,7 @@ import {
 import { cn } from "@/lib/utils";
 import { accentVars } from "@/lib/website/colors";
 import { ALIGN_COLUMN, ALIGN_OPTIONS, type Align } from "../align";
+import { Frame } from "../frame";
 import {
   BUTTON_LOOKS,
   Container,
@@ -389,17 +390,20 @@ export function Photo({
 /** The doctor's photo; without one, the first letter of their name. */
 export function DoctorPhoto({
   doctor,
+  view,
   className,
   style,
 }: {
   doctor: SiteDoctor;
+  /** The section's `imageView`: how the photo sits, on each screen size. */
+  view?: unknown;
   className?: string;
   style?: CSSProperties;
 }) {
   const { locale } = useSite();
   const name = t(doctor.name, locale);
   return (
-    <div className={cn("overflow-hidden bg-secondary", className)} style={style}>
+    <Frame view={view} className={cn("overflow-hidden bg-secondary", className)} style={style}>
       {doctor.photoUrl ? (
         <Photo src={doctor.photoUrl} alt={name} position="55% 15%" />
       ) : (
@@ -415,7 +419,7 @@ export function DoctorPhoto({
           </svg>
         </div>
       )}
-    </div>
+    </Frame>
   );
 }
 

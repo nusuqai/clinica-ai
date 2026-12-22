@@ -1,11 +1,13 @@
 "use client";
 
 import { MapPin, MessageCircle, Phone as PhoneIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import type { ImageView } from "@/lib/website/image-view";
 import { t, type SiteBranch } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
 import { defineDesign, type SectionProps } from "../define";
-import { useCalm } from "../motion";
+import { Slides } from "../carousel";
+import { Frame } from "../frame";
 import { Phone, SiteButton, WORDS, rise } from "../parts";
 import { useSite } from "../site-root";
 import {
@@ -21,125 +23,45 @@ interface Config extends SectionConfig {
   layout: "picker" | "cards" | "showcase";
   /** Every photo of a branch, taking turns, or only its first. */
   photos: "all" | "one";
+  /** How the photos sit in their frame, on each screen size. */
+  imageView: ImageView;
   image: string | null;
   showHours: boolean;
 }
-
-/** How long each photo stays before the next one fades in. */
-const PHOTO_MS = 5000;
 
 /** A branch's photos in order; older records carry a single one. */
 const photosOf = (b: SiteBranch) => (b.images?.length ? b.images : b.imageUrl ? [b.imageUrl] : []);
 
 /**
- * A branch's photos in one frame. With several, they fade into one another on
- * their own, wait under the pointer or keyboard focus, and can be swiped or
- * picked by their dots. Nothing moves when the visitor or the site asks for calm.
+ * A branch's photos in one frame. With several, they take turns on their own
+ * and can be dragged by mouse or finger, or picked by their dots. The frame
+ * follows the section's image view, size by size.
  */
 function BranchPhotos({
   photos,
   name,
+  view,
   className,
 }: {
   photos: string[];
   /** The branch's name, for the photos' description; empty for a stand-in. */
   name: string;
+  view: ImageView;
   className?: string;
 }) {
   const { locale } = useSite();
-  const ar = locale === "ar";
-  const calm = useCalm();
-  const [at, setAt] = useState(0);
-  /** The furthest photo reached: later ones load only when their turn comes. */
-  const [reach, setReach] = useState(0);
-  const [held, setHeld] = useState(false);
-  const swipe = useRef<number | null>(null);
-  const count = photos.length;
-  const many = count > 1;
-
-  const go = (i: number) => {
-    const next = (i + count) % count;
-    setAt(next);
-    setReach((r) => Math.max(r, next));
-  };
-
-  useEffect(() => {
-    if (!many || calm || held) return;
-    const timer = setInterval(() => {
-      setAt((i) => {
-        const next = (i + 1) % count;
-        setReach((r) => Math.max(r, next));
-        return next;
-      });
-    }, PHOTO_MS);
-    return () => clearInterval(timer);
-  }, [many, calm, held, count]);
-
-  if (!many)
-    return (
-      <div className={cn("relative", className)}>
-        {count === 1 && <Photo src={photos[0]} alt={name} className="absolute inset-0" />}
-      </div>
-    );
-
   return (
-    <div
-      role="group"
-      aria-roledescription={ar ? "صور متتابعة" : "carousel"}
-      aria-label={name ? (ar ? `صور فرع ${name}` : `Photos of the ${name} branch`) : undefined}
-      className={cn("relative touch-pan-y overflow-hidden", className)}
-      onPointerEnter={(e) => e.pointerType === "mouse" && setHeld(true)}
-      onPointerLeave={() => setHeld(false)}
-      onFocus={() => setHeld(true)}
-      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setHeld(false)}
-      onPointerDown={(e) => (swipe.current = e.clientX)}
-      onPointerUp={(e) => {
-        if (swipe.current === null) return;
-        const moved = e.clientX - swipe.current;
-        swipe.current = null;
-        if (Math.abs(moved) < 40) return;
-        // A swipe toward the end of the line brings the previous photo back.
-        const towardEnd = ar ? moved < 0 : moved > 0;
-        go(at + (towardEnd ? -1 : 1));
-      }}
-    >
-      {photos.map(
-        (src, i) =>
-          i <= reach + 1 && (
-            <div
-              key={src}
-              aria-hidden={i !== at}
-              className={cn(
-                "absolute inset-0 transition-opacity ease-out [transition-duration:var(--motion-slow)]",
-                i === at ? "opacity-100" : "opacity-0"
-              )}
-            >
-              <Photo src={src} alt={i === at ? name : ""} />
-            </div>
-          )
-      )}
-      <div className="absolute inset-x-0 bottom-3 flex justify-center">
-        <div className="flex rounded-full bg-foreground/45 px-1.5 backdrop-blur-sm">
-          {photos.map((_, i) => (
-            <button
-              key={i}
-              type="button"
-              aria-label={ar ? `الصورة ${i + 1} من ${count}` : `Photo ${i + 1} of ${count}`}
-              aria-current={i === at || undefined}
-              onClick={() => go(i)}
-              className="group flex h-7 items-center px-1 focus-visible:outline-none"
-            >
-              <span
-                className={cn(
-                  "block h-1.5 rounded-full bg-background transition-[width,opacity] [transition-duration:var(--motion-fast)] group-focus-visible:ring-2 group-focus-visible:ring-background group-focus-visible:ring-offset-1 group-focus-visible:ring-offset-foreground",
-                  i === at ? "w-5 opacity-100" : "w-1.5 opacity-60 group-hover:opacity-90"
-                )}
-              />
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
+    <Frame view={view} className={cn("relative overflow-hidden", className)}>
+      <Slides
+        autoplay
+        label={name ? (locale === "ar" ? `صور فرع ${name}` : `Photos of the ${name} branch`) : ""}
+        className="absolute inset-0"
+      >
+        {photos.map((src, i) => (
+          <Photo key={src} src={src} alt={i === 0 ? name : ""} />
+        ))}
+      </Slides>
+    </Frame>
   );
 }
 
@@ -224,6 +146,7 @@ function BranchesContact({ config: c, data }: SectionProps<Config>) {
               >
                 {list.length > 0 && (
                   <BranchPhotos
+                    view={c.imageView}
                     photos={list}
                     name={nameIf(b)}
                     className={cn(
@@ -259,7 +182,12 @@ function BranchesContact({ config: c, data }: SectionProps<Config>) {
                 style={{ ...rise(i), borderRadius: c.radius }}
               >
                 {list.length > 0 && (
-                  <BranchPhotos photos={list} name={nameIf(b)} className="aspect-[3/2]" />
+                  <BranchPhotos
+                    view={c.imageView}
+                    photos={list}
+                    name={nameIf(b)}
+                    className="aspect-[3/2]"
+                  />
                 )}
                 <div className="p-6 lg:p-8">
                   <h3 className="site-heading mb-4 text-[length:var(--step-2)] text-heading">
@@ -304,6 +232,7 @@ function BranchesContact({ config: c, data }: SectionProps<Config>) {
               // A new branch starts again from its own first photo.
               <BranchPhotos
                 key={shown.id}
+                view={c.imageView}
                 photos={shownPhotos}
                 name={nameIf(shown)}
                 className="site-fade h-52 md:h-auto md:min-h-80"
@@ -335,6 +264,7 @@ export const branchesContact = defineDesign<Config>({
     heading: { ar: "أقرب فرع إليك", en: "Your nearest branch" },
     layout: "picker",
     photos: "all",
+    imageView: {},
     image: "/landing/hero-suite.jpg",
     showHours: true,
   },
@@ -374,6 +304,14 @@ export const branchesContact = defineDesign<Config>({
         { value: "all", label: "كل الصور تتبدل تلقائيًا" },
         { value: "one", label: "صورة واحدة" },
       ],
+    },
+    {
+      type: "imageView",
+      key: "imageView",
+      label: "عرض الصور",
+      description: "حجم إطار الصور وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+      group: "style",
+      image: "image",
     },
     {
       type: "image",

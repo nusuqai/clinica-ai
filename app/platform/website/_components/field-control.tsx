@@ -28,6 +28,7 @@ import { BackgroundControl } from "./background-control";
 import type { Channel } from "@/lib/website/channels";
 import { ChannelsControl } from "./channels-control";
 import { ColorInput } from "./color-input";
+import { ImageViewControl } from "./image-view-control";
 import { LinkControl } from "./link-control";
 import {
   ActionsControl,
@@ -48,10 +49,12 @@ interface Props {
   onChange: (value: FieldValue) => void;
   /** Present only when the value differs from the component's default. */
   onReset?: () => void;
+  /** The other options of the same section, for a control that shows one of them. */
+  values?: Record<string, unknown>;
 }
 
 /** One option: label, its control, and a way back to the default. */
-export function FieldControl({ field, value, onChange, onReset }: Props) {
+export function FieldControl({ field, value, onChange, onReset, values }: Props) {
   const id = useId();
   const { locale, theme } = useStudio();
   const localized = [
@@ -176,6 +179,18 @@ export function FieldControl({ field, value, onChange, onReset }: Props) {
           kind={field.type}
           label={field.label}
           value={value as string | null}
+          onChange={onChange}
+        />
+      );
+      break;
+    case "imageView":
+      control = (
+        <ImageViewControl
+          id={id}
+          label={field.label}
+          value={value}
+          sizing={field.sizing}
+          image={field.image ? ((values?.[field.image] as string | null) ?? null) : null}
           onChange={onChange}
         />
       );

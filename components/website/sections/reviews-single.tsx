@@ -6,6 +6,7 @@ import { t } from "@/lib/website/types";
 import { cn } from "@/lib/utils";
 import { ALIGN_COLUMN } from "../align";
 import { defineDesign, type SectionProps } from "../define";
+import { useSwipe } from "../swipe";
 import { useSite } from "../site-root";
 import {
   Rating,
@@ -24,13 +25,14 @@ function SingleReviews({ config: c, data }: SectionProps<Config>) {
   const { locale } = useSite();
   const [index, setIndex] = useState(0);
   const total = data.reviews.length;
+  const step = (by: number) => setIndex((i) => (i + by + total) % total);
+  const swipe = useSwipe(step, total > 1);
   const review = data.reviews[index % total];
   if (!review) return null;
 
   const ar = locale === "ar";
   const arrow =
     "flex size-12 items-center justify-center border border-border transition-colors [transition-duration:var(--motion-fast)] hover:bg-secondary";
-  const step = (by: number) => setIndex((i) => (i + by + total) % total);
 
   return (
     <Section id="reviews" config={c}>
@@ -40,7 +42,11 @@ function SingleReviews({ config: c, data }: SectionProps<Config>) {
         </h2>
         {t(c.intro, locale) && <p className="mt-1">{t(c.intro, locale)}</p>}
         {/* Reserves room for a long review, so the page does not jump. */}
-        <div aria-live="polite" className="mt-6 min-h-[230px] lg:min-h-[260px]">
+        <div
+          aria-live="polite"
+          {...swipe}
+          className={cn("mt-6 min-h-[230px] w-full lg:min-h-[260px]", swipe.className)}
+        >
           <blockquote
             key={review.id}
             className="site-heading max-w-4xl text-[length:var(--step-4)] text-heading duration-300 animate-in fade-in"

@@ -1,7 +1,9 @@
 "use client";
 
 import { t, type Background } from "@/lib/website/types";
+import type { ImageView } from "@/lib/website/image-view";
 import { cn } from "@/lib/utils";
+import { Frame } from "../frame";
 import { defineDesign, type SectionProps } from "../define";
 import { useBackground } from "../parts";
 import { useSite } from "../site-root";
@@ -18,6 +20,8 @@ import {
 import { DoctorPhoto, Section, branchNames, formatUnit, specialtyOf } from "./shared";
 
 interface Config extends RecordConfig {
+  /** How the image sits in its frame, on each screen size. */
+  imageView: ImageView;
   layout: "portrait" | "band" | "card";
   bandBackground: Background;
   showYears: boolean;
@@ -95,6 +99,7 @@ function DoctorRecord({ config: c, data }: SectionProps<Config>) {
             {actions()}
           </div>
           <DoctorPhoto
+            view={c.imageView}
             doctor={doctor}
             className="aspect-[4/5] w-full max-w-[380px] self-end justify-self-center md:order-last"
             style={{ borderRadius: `${c.radius}px ${c.radius}px 0 0` }}
@@ -112,7 +117,11 @@ function DoctorRecord({ config: c, data }: SectionProps<Config>) {
       <Section id="doctor" config={c}>
         <Crumbs kind="doctor" className="mb-4" />
         <div className="mx-auto flex max-w-3xl flex-col items-center gap-7 text-center">
-          <DoctorPhoto doctor={doctor} className="size-48 rounded-full sm:size-60" />
+          <DoctorPhoto
+            view={c.imageView}
+            doctor={doctor}
+            className="size-48 rounded-full sm:size-60"
+          />
           {name("text-[length:var(--step-5)]")}
           {actions("justify-center")}
           <div className="w-full">{facts}</div>
@@ -126,6 +135,7 @@ function DoctorRecord({ config: c, data }: SectionProps<Config>) {
       <Crumbs kind="doctor" className="mb-4" />
       <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16">
         <DoctorPhoto
+          view={c.imageView}
           doctor={doctor}
           className="aspect-[4/5] max-h-[680px] w-full"
           style={{ borderRadius: c.radius }}
@@ -150,6 +160,7 @@ export const doctorRecord = defineDesign<Config>({
   Component: DoctorRecord,
   defaults: {
     ...RECORD_DEFAULTS,
+    imageView: {},
     buttonLabel: { ar: "احجز مع الطبيب", en: "Book this doctor" },
     layout: "portrait",
     bandBackground: { type: "tone", tone: "gradient-brand" },
@@ -162,6 +173,13 @@ export const doctorRecord = defineDesign<Config>({
     { id: "card", name: "صورة دائرية في المنتصف", config: { layout: "card" } },
   ],
   fields: recordFields<Config>([
+    {
+      type: "imageView",
+      key: "imageView",
+      label: "عرض صورة الطبيب",
+      description: "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+      group: "style",
+    },
     {
       type: "select",
       key: "layout",

@@ -3,7 +3,9 @@
 import type { CSSProperties } from "react";
 import type { ListItem } from "@/lib/website/fields";
 import { t, type L10n } from "@/lib/website/types";
+import type { ImageView } from "@/lib/website/image-view";
 import { cn } from "@/lib/utils";
+import { Frame } from "../frame";
 import { defineDesign, type SectionProps } from "../define";
 import { rise, useBackground } from "../parts";
 import { useSite, useSiteData, A } from "../site-root";
@@ -21,6 +23,8 @@ import { Photo, Section } from "./shared";
 type Composition = "arch" | "offset" | "edge" | "card" | "portrait";
 
 interface Config extends PartsConfig {
+  /** How the image sits in its frame, on each screen size. */
+  imageView: ImageView;
   composition: Composition;
   image: string | null;
   imagePosition: "top" | "center" | "bottom";
@@ -59,12 +63,13 @@ function StageHero({ config: c, data }: SectionProps<Config>) {
               className="absolute -inset-x-6 bottom-0 top-10 border border-border"
               style={{ borderRadius: `999px 999px ${c.radius}px ${c.radius}px` }}
             />
-            <div
+            <Frame
+              view={c.imageView}
               className="relative aspect-[4/5] overflow-hidden bg-secondary"
               style={{ borderRadius: `999px 999px ${c.radius}px ${c.radius}px` }}
             >
               <Media config={c} position={pos} />
-            </div>
+            </Frame>
             {c.secondImage && (
               <div className="absolute end-0 top-2 size-24 overflow-hidden rounded-full border-4 border-background shadow-lg md:-end-4 md:size-28">
                 <Photo src={c.secondImage} position="50% 20%" />
@@ -84,12 +89,13 @@ function StageHero({ config: c, data }: SectionProps<Config>) {
 
         {hasMedia && c.composition === "offset" && (
           <div className="site-rise relative pb-20 md:pb-28" style={rise(2)}>
-            <div
+            <Frame
+              view={c.imageView}
               className="relative ms-auto aspect-[5/6] w-[82%] overflow-hidden bg-secondary"
               style={{ borderRadius: c.radius, borderStartEndRadius: 0 }}
             >
               <Media config={c} position={pos} />
-            </div>
+            </Frame>
             {c.secondImage && (
               <div
                 className="absolute bottom-0 start-0 aspect-[4/3] w-[54%] overflow-hidden border-[6px] border-background bg-secondary"
@@ -104,7 +110,8 @@ function StageHero({ config: c, data }: SectionProps<Config>) {
         )}
 
         {hasMedia && c.composition === "card" && (
-          <div
+          <Frame
+            view={c.imageView}
             className="site-rise relative aspect-[4/5] max-h-[640px] w-full overflow-hidden bg-secondary shadow-xl"
             style={{ ...rise(2), borderRadius: c.radius * 1.6 }}
           >
@@ -114,7 +121,7 @@ function StageHero({ config: c, data }: SectionProps<Config>) {
                 <NoteText item={notes[0]} inherit />
               </div>
             )}
-          </div>
+          </Frame>
         )}
       </div>
     </Section>
@@ -146,9 +153,9 @@ function EdgeHero({ config: c, data }: SectionProps<Config>) {
         </div>
         {(c.image || c.video) && (
           <div className="relative min-h-[60vw] overflow-hidden lg:min-h-0">
-            <div className="absolute inset-0">
+            <Frame view={c.imageView} className="absolute inset-0">
               <Media config={c} position={POSITION[c.imagePosition]} />
-            </div>
+            </Frame>
             {c.notes[0] && (
               <Note item={c.notes[0]} radius={c.radius} className="bottom-6 start-6" />
             )}
@@ -185,12 +192,13 @@ function PortraitHero({ config: c, data }: SectionProps<Config>) {
                 aria-hidden
                 className="absolute inset-x-[6%] bottom-0 top-[8%] rounded-t-full bg-primary opacity-40"
               />
-              <div
+              <Frame
+                view={c.imageView}
                 className="relative aspect-[5/6] overflow-hidden"
                 style={{ borderRadius: "999px 999px 0 0" }}
               >
                 <Photo src={c.image} position={POSITION[c.imagePosition]} />
-              </div>
+              </Frame>
               {c.notes[0] && (
                 <Note
                   item={c.notes[0]}
@@ -271,6 +279,7 @@ export const stageHero = defineDesign<Config>({
   Component: StageHero,
   defaults: {
     ...PARTS_DEFAULTS,
+    imageView: {},
     composition: "arch",
     image: "/landing/doctor-female.jpg",
     imagePosition: "top",
@@ -363,6 +372,14 @@ export const stageHero = defineDesign<Config>({
     },
   ],
   fields: partsFields<Config>([
+    {
+      type: "imageView",
+      key: "imageView",
+      label: "عرض الصورة",
+      description: "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+      group: "style",
+      image: "image",
+    },
     {
       type: "select",
       key: "composition",

@@ -4,6 +4,7 @@ import type { Block, ConfigValues, Field } from "./fields";
 import { isHex } from "./colors";
 import { CHANNELS } from "./channels";
 import manifestJson from "./manifest.json";
+import { VIEW_LIMITS, VIEW_SHAPES } from "./image-view";
 import { ensureRequiredPages, SCHEMA_VERSION } from "./sites";
 import { FONT_PAIRS } from "./typography";
 import type { DataKey, SiteData, SiteDesign, SiteSection } from "./types";
@@ -83,6 +84,21 @@ const background = z.discriminatedUnion("type", [
 ]);
 const id = z.string().max(200);
 const link = z.object({ label: text, href: url });
+const viewSet = z
+  .object({
+    shape: z.enum(VIEW_SHAPES).optional(),
+    height: z.number().min(VIEW_LIMITS.height.min).max(VIEW_LIMITS.height.max).optional(),
+    width: z.number().min(VIEW_LIMITS.width.min).max(VIEW_LIMITS.width.max).optional(),
+    align: z.enum(["start", "center", "end"]).optional(),
+    fit: z.enum(["cover", "contain"]).optional(),
+    x: z.number().min(0).max(100).optional(),
+    y: z.number().min(0).max(100).optional(),
+    zoom: z.number().min(VIEW_LIMITS.zoom.min).max(VIEW_LIMITS.zoom.max).optional(),
+  })
+  .strict();
+const imageView = z
+  .object({ desktop: viewSet.optional(), tablet: viewSet.optional(), phone: viewSet.optional() })
+  .strict();
 
 /** What a value of each kind of option must look like. */
 function valueSchema(field: Field): z.ZodType {
@@ -104,6 +120,8 @@ function valueSchema(field: Field): z.ZodType {
     case "image":
     case "video":
       return url.nullable();
+    case "imageView":
+      return imageView;
     case "link":
       return url;
     case "actions":

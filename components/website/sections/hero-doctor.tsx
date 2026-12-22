@@ -1,6 +1,8 @@
 "use client";
 
+import type { ImageView } from "@/lib/website/image-view";
 import { t } from "@/lib/website/types";
+import { Frame } from "../frame";
 import { defineDesign, type SectionProps } from "../define";
 import { Container, SiteButton, rise, useBackground, useInView } from "../parts";
 import { useSite } from "../site-root";
@@ -14,6 +16,8 @@ import {
 } from "./shared";
 
 interface Config extends HeroConfig {
+  /** How the image sits in its frame, on each screen size. */
+  imageView: ImageView;
   photoHeight: number;
   showFacts: boolean;
 }
@@ -67,6 +71,7 @@ function DoctorHero({ config: c, data }: SectionProps<Config>) {
           </div>
           {/* Bleeds off the screen edge on phones and off the top on large screens. */}
           <DoctorPhoto
+            view={c.imageView}
             doctor={doctor}
             className="-mx-5 md:mx-0 lg:h-full"
             style={{ height: `min(${c.photoHeight}px, 110vw)` }}
@@ -104,12 +109,20 @@ export const doctorHero = defineDesign<Config>({
   Component: DoctorHero,
   defaults: {
     ...HERO_DEFAULTS,
+    imageView: {},
     background: { type: "tone", tone: "primary" },
     photoHeight: 620,
     showFacts: true,
     radius: 12,
   },
   fields: heroFields<Config>([
+    {
+      type: "imageView",
+      key: "imageView",
+      label: "عرض صورة الطبيب",
+      description: "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+      group: "style",
+    },
     { type: "boolean", key: "showFacts", label: "صف المعلومات أسفل الصورة", group: "content" },
     {
       type: "number",

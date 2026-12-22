@@ -1,13 +1,17 @@
 "use client";
 
 import { t } from "@/lib/website/types";
+import type { ImageView } from "@/lib/website/image-view";
 import { cn } from "@/lib/utils";
+import { Frame } from "../frame";
 import { defineDesign, type SectionProps } from "../define";
 import { Container, Phone, SiteButton, rise, useBackground, useInView } from "../parts";
 import { useSite } from "../site-root";
 import { HERO_DEFAULTS, HeroHeading, Photo, heroFields, type HeroConfig } from "./shared";
 
 interface Config extends HeroConfig {
+  /** How the image sits in its frame, on each screen size. */
+  imageView: ImageView;
   image: string | null;
   textPosition: "start" | "center";
   showPhone: boolean;
@@ -28,12 +32,12 @@ function PhotoHero({ config: c, data }: SectionProps<Config>) {
       style={{ ...band.style, minHeight: `min(${c.height}px, 170vw)` }}
     >
       {c.image && (
-        <div className="absolute inset-0 -z-10">
+        <Frame view={c.imageView} className="absolute inset-0 -z-10">
           <Photo src={c.image} />
           {/* Two layers of the band's own colour: an even veil, and a solid foot under the text. */}
           <div className="absolute inset-0 bg-background" style={{ opacity: c.shade / 100 }} />
           <div className="absolute inset-x-0 bottom-0 h-4/5 bg-gradient-to-t from-background via-background/75 to-transparent" />
-        </div>
+        </Frame>
       )}
       <Container maxWidth={c.maxWidth}>
         <div
@@ -67,6 +71,7 @@ export const photoHero = defineDesign<Config>({
   Component: PhotoHero,
   defaults: {
     ...HERO_DEFAULTS,
+    imageView: {},
     background: { type: "tone", tone: "gradient-deep" },
     heading: { ar: "مكان هادئ\nيأخذ وقته معك", en: "A calm place\nthat takes its time with you" },
     text: {
@@ -82,6 +87,15 @@ export const photoHero = defineDesign<Config>({
     radius: 14,
   },
   fields: heroFields<Config>([
+    {
+      type: "imageView",
+      key: "imageView",
+      label: "عرض صورة الخلفية",
+      description: "ملاءمة الصورة ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+      group: "style",
+      sizing: false,
+      image: "image",
+    },
     { type: "image", key: "image", label: "الصورة", group: "content" },
     { type: "boolean", key: "showPhone", label: "رقم الهاتف بجوار الزر", group: "content" },
     {

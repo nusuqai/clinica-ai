@@ -2,8 +2,10 @@
 
 import type { ListItem } from "@/lib/website/fields";
 import { t } from "@/lib/website/types";
+import type { ImageView } from "@/lib/website/image-view";
 import { cn } from "@/lib/utils";
 import { ALIGN_TEXT } from "../align";
+import { Frame } from "../frame";
 import { defineDesign, type SectionProps } from "../define";
 import { CountUp, useCalm } from "../motion";
 import { rise, useInView } from "../parts";
@@ -19,6 +21,8 @@ import {
 } from "./shared";
 
 interface Config extends SectionConfig {
+  /** How the image sits in its frame, on each screen size. */
+  imageView: ImageView;
   items: ListItem[];
   layout: "row" | "cards" | "tiles" | "rings" | "lead";
   images: { image: string | null }[];
@@ -87,7 +91,8 @@ function NumbersStats({ config: c }: SectionProps<Config>) {
                       <div>{label(s)}</div>
                     </div>
                     {image && (
-                      <div
+                      <Frame
+                        view={c.imageView}
                         className={cn(
                           "site-rise overflow-hidden",
                           // Photos swap sides row by row, like a chessboard.
@@ -96,7 +101,7 @@ function NumbersStats({ config: c }: SectionProps<Config>) {
                         style={{ ...rise(i), borderRadius: c.radius }}
                       >
                         <Photo src={image} position="50% 20%" />
-                      </div>
+                      </Frame>
                     )}
                   </li>
                 );
@@ -171,6 +176,7 @@ export const numbersStats = defineDesign<Config>({
   Component: NumbersStats,
   defaults: {
     ...SECTION_DEFAULTS,
+    imageView: {},
     heading: { ar: "", en: "" },
     layout: "row",
     images: [],
@@ -234,6 +240,13 @@ export const numbersStats = defineDesign<Config>({
     },
   ],
   fields: sectionFields<Config>([
+    {
+      type: "imageView",
+      key: "imageView",
+      label: "عرض الصور",
+      description: "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+      group: "style",
+    },
     {
       type: "items",
       key: "items",

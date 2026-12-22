@@ -3,7 +3,9 @@
 import { bookLink } from "@/lib/website/links";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { t } from "@/lib/website/types";
+import type { ImageView } from "@/lib/website/image-view";
 import { cn } from "@/lib/utils";
+import { Frame } from "../frame";
 import { defineDesign, type SectionProps } from "../define";
 import { SiteButton, rise, tabIds } from "../parts";
 import { useSite } from "../site-root";
@@ -19,6 +21,8 @@ import {
 } from "./shared";
 
 interface Config extends SectionConfig {
+  /** How the image sits in its frame, on each screen size. */
+  imageView: ImageView;
   photoSide: "start" | "end";
   showBio: boolean;
 }
@@ -66,7 +70,12 @@ function SpotlightDoctors({ config: c, data }: SectionProps<Config>) {
             {...tabIds("spotlight", d.id).panel}
             className="min-w-0"
           >
-            <DoctorPhoto doctor={d} className="aspect-[4/3]" style={{ borderRadius: c.radius }} />
+            <DoctorPhoto
+              view={c.imageView}
+              doctor={d}
+              className="aspect-[4/3]"
+              style={{ borderRadius: c.radius }}
+            />
             {c.showBio && <p className="mt-6 text-[length:var(--step-1)]">{t(d.bio, locale)}</p>}
             <div className="mt-5 flex flex-wrap items-center justify-between gap-5">
               <div>
@@ -94,12 +103,20 @@ export const spotlightDoctors = defineDesign<Config>({
   Component: SpotlightDoctors,
   defaults: {
     ...SECTION_DEFAULTS,
+    imageView: {},
     background: { type: "tone", tone: "gradient-deep" },
     heading: { ar: "من سيعالجك", en: "Who will treat you" },
     photoSide: "end",
     showBio: true,
   },
   fields: sectionFields<Config>([
+    {
+      type: "imageView",
+      key: "imageView",
+      label: "عرض صور الأطباء",
+      description: "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+      group: "style",
+    },
     { type: "boolean", key: "showBio", label: "نبذة الطبيب", group: "content" },
     {
       type: "select",

@@ -1,3 +1,4 @@
+import type { ImageView } from "./image-view";
 import type { Background, L10n, SiteData } from "./types";
 
 /**
@@ -91,6 +92,12 @@ export type Field = BaseField &
     | { type: "links"; max: number }
     /** Address of an image, or null for none. */
     | { type: "image" }
+    /**
+     * How an image shows on each screen size. `sizing: false` for a picture
+     * that is the whole section's background: only fit, focus and zoom apply.
+     * `image` names the option whose picture the focus is picked on.
+     */
+    | { type: "imageView"; sizing?: boolean; image?: string }
     | { type: "video" }
     | { type: "link" }
     | { type: "actions"; max: number }
@@ -108,7 +115,8 @@ export type Field = BaseField &
   );
 
 export type FieldType = Field["type"];
-export type FieldValue = L10n | boolean | string | number | null | Background | object[] | string[];
+export type FieldValue =
+  L10n | boolean | string | number | null | Background | ImageView | object[] | string[];
 export type ConfigValues = Record<string, FieldValue>;
 
 export const isFieldVisible = (field: Field, values: ConfigValues) =>

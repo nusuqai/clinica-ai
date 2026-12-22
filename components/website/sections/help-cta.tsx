@@ -1,14 +1,18 @@
 "use client";
 
 import { t, type Background, type L10n } from "@/lib/website/types";
+import type { ImageView } from "@/lib/website/image-view";
 import { cn } from "@/lib/utils";
 import { ALIGN_COLUMN, ALIGN_ROW } from "../align";
+import { Frame } from "../frame";
 import { defineDesign, type SectionProps } from "../define";
 import { Phone, SiteButton, WORDS, useBackground, waHref } from "../parts";
 import { useSite } from "../site-root";
 import { Photo, SECTION_DEFAULTS, Section, sectionFields, type SectionConfig } from "./shared";
 
 interface Config extends SectionConfig {
+  /** How the image sits in its frame, on each screen size. */
+  imageView: ImageView;
   buttonLabel: L10n;
   showWhatsapp: boolean;
   showPhone: boolean;
@@ -56,9 +60,9 @@ function CtaHelp({ config: c, data }: SectionProps<Config>) {
           </div>
         </div>
         {c.image && (
-          <div className="relative min-h-[220px]">
+          <Frame view={c.imageView} className="relative min-h-[220px]">
             <Photo src={c.image} className="absolute inset-0" />
-          </div>
+          </Frame>
         )}
       </div>
     </Section>
@@ -74,6 +78,7 @@ export const ctaHelp = defineDesign<Config>({
   Component: CtaHelp,
   defaults: {
     ...SECTION_DEFAULTS,
+    imageView: {},
     heading: { ar: "لست متأكدًا أي طبيب تحتاج؟", en: "Not sure which doctor you need?" },
     intro: {
       ar: "اكتب لنا شكواك على واتساب، ونرد عليك بالطبيب المناسب وموعده.",
@@ -101,6 +106,14 @@ export const ctaHelp = defineDesign<Config>({
     },
   ],
   fields: sectionFields<Config>([
+    {
+      type: "imageView",
+      key: "imageView",
+      label: "عرض الصورة",
+      description: "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+      group: "style",
+      image: "image",
+    },
     { type: "text", key: "buttonLabel", label: "نص زر الحجز", group: "content" },
     { type: "boolean", key: "showWhatsapp", label: "زر واتساب", group: "content" },
     { type: "boolean", key: "showPhone", label: "رقم الهاتف", group: "content" },

@@ -3,7 +3,9 @@
 import { Check } from "lucide-react";
 import type { ListItem } from "@/lib/website/fields";
 import { t } from "@/lib/website/types";
+import type { ImageView } from "@/lib/website/image-view";
 import { cn } from "@/lib/utils";
+import { Frame } from "../frame";
 import { defineDesign, type SectionProps } from "../define";
 import { rise } from "../parts";
 import { useSite } from "../site-root";
@@ -11,6 +13,8 @@ import { PARTS_DEFAULTS, Parts, StatRow, partsFields, type PartsConfig } from ".
 import { Photo, Section } from "./shared";
 
 interface Config extends PartsConfig {
+  /** How the image sits in its frame, on each screen size. */
+  imageView: ImageView;
   image: string | null;
   secondImage: string | null;
   frame: "arch" | "circle" | "plain";
@@ -51,7 +55,8 @@ function ProfileAbout({ config: c, data }: SectionProps<Config>) {
                 style={{ borderRadius: shape }}
               />
             )}
-            <div
+            <Frame
+              view={c.imageView}
               className={cn(
                 "relative overflow-hidden",
                 c.frame === "circle" ? "aspect-square" : "aspect-[4/5]",
@@ -60,7 +65,7 @@ function ProfileAbout({ config: c, data }: SectionProps<Config>) {
               style={{ borderRadius: shape }}
             >
               <Photo src={c.image} position="50% 12%" />
-            </div>
+            </Frame>
             {c.secondImage && (
               <div
                 className="absolute -bottom-6 end-0 size-32 overflow-hidden border-4 border-background shadow-lg md:-end-8 md:size-40"
@@ -101,6 +106,7 @@ export const profileAbout = defineDesign<Config>({
   Component: ProfileAbout,
   defaults: {
     ...PARTS_DEFAULTS,
+    imageView: {},
     parts: ["badge", "heading", "text", "stats", "actions"],
     headingSize: "medium",
     paddingY: 96,
@@ -168,6 +174,14 @@ export const profileAbout = defineDesign<Config>({
     },
   ],
   fields: partsFields<Config>([
+    {
+      type: "imageView",
+      key: "imageView",
+      label: "عرض الصورة",
+      description: "حجم إطار الصورة وملاءمتها ونقطة التركيز والتكبير، لكل مقاس شاشة.",
+      group: "style",
+      image: "image",
+    },
     {
       type: "items",
       key: "credentials",
