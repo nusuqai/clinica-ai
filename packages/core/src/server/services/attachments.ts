@@ -3,7 +3,7 @@ import { prisma } from "../../lib/prisma";
 
 // Visit attachments — files (lab results, x-rays, documents) staff attach to an
 // appointment from its detail page. The bytes live in the private patient-media
-// bucket (see lib/supabase/storage.ts); these rows are pointers + metadata read
+// bucket (see lib/storage.ts); these rows are pointers + metadata read
 // back through short-lived signed URLs. Every query here is clinic-scoped.
 
 export type AttachmentKind = "image" | "pdf" | "document";

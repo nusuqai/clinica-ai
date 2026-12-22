@@ -13,7 +13,7 @@ import {
 import { getClinicAiStatus } from "../aiCredit";
 import { transcribeAudio } from "../transcription";
 import { synthesizeSpeech } from "../tts";
-import { uploadPatientMedia } from "../../../lib/supabase/storage";
+import { uploadPatientMedia } from "../../../lib/storage";
 import { getOrCreateStaffWebConversation } from "../staff/link";
 import {
   generateAgentReply,

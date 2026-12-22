@@ -3,7 +3,7 @@ import { Role } from "@prisma/client";
 import { prisma } from "@clinica/core/lib/prisma";
 import { can, getClinicContext } from "@/lib/auth";
 import { inboxNumberScope, messageScopeWhere } from "@clinica/core/lib/inbox-scope";
-import { getPatientMediaSignedUrl } from "@clinica/core/lib/supabase/storage";
+import { getPatientMediaSignedUrl } from "@clinica/core/lib/storage";
 import type { AgentMessageMetadata } from "@clinica/core/agent/types";
 
 export const runtime = "nodejs";

@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { ImageUp, Palette, Trash2 } from "lucide-react";
 import { clinicLogoUploadAction } from "@/server/actions/clinics";
-import { createClient } from "@/lib/supabase/client";
+import { uploadToTarget } from "@/lib/upload";
 import { ClinicLogo } from "@/components/general/clinic-logo";
 import { Button } from "@/components/ui/button";
 import { extractBrandColors } from "@/lib/brand-colors-client";
@@ -76,10 +76,7 @@ export function LogoUploadField({
       }
       if (!("data" in res) || !res.data) return;
       const up = res.data;
-      const { error: upErr } = await createClient()
-        .storage.from(up.bucket)
-        .uploadToSignedUrl(up.path, up.token, file, { contentType: mimeType });
-      if (upErr) {
+      if (!(await uploadToTarget(up, file))) {
         setError("تعذّر رفع الشعار، حاول مرة أخرى.");
         return;
       }

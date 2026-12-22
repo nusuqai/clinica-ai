@@ -20,10 +20,7 @@ import {
   createClinicAdminSchema,
 } from "@clinica/core/lib/validations/platform";
 import { registerClinicDomain } from "@clinica/core/lib/vercel/domains";
-import {
-  createClinicLogoUploadUrl,
-  CLINIC_LOGO_MAX_BYTES,
-} from "@clinica/core/lib/supabase/storage";
+import { createClinicLogoUploadUrl, CLINIC_LOGO_MAX_BYTES } from "@clinica/core/lib/storage";
 import {
   sendClinicApprovedInvite,
   sendClinicCreatedInvite,
@@ -420,7 +417,11 @@ export async function clinicLogoUploadAction(args: {
   }
   try {
     const scope = args.clinicId && /^[0-9a-f-]{36}$/i.test(args.clinicId) ? args.clinicId : "new";
-    const data = await createClinicLogoUploadUrl({ scope, mimeType: args.mimeType });
+    const data = await createClinicLogoUploadUrl({
+      scope,
+      mimeType: args.mimeType,
+      size: args.size,
+    });
     return { data };
   } catch (e) {
     return { error: e instanceof Error ? e.message : "تعذّر رفع الشعار" };

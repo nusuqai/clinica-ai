@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { can, getClinicContext } from "@/lib/auth";
-import { getPatientMediaSignedUrl } from "@clinica/core/lib/supabase/storage";
+import { getPatientMediaSignedUrl } from "@clinica/core/lib/storage";
 import { getOperationAttachment, operationInScope } from "@clinica/core/server/services/operations";
 
 export const runtime = "nodejs";

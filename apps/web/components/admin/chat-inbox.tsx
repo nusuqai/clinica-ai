@@ -28,7 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
-import { createClient } from "@/lib/supabase/client";
+import { uploadToTarget } from "@/lib/upload";
 import { cn } from "@/lib/utils";
 import {
   sendAdminReply,
@@ -1021,17 +1021,13 @@ export default function ChatInbox({
 
   /** Uploads a browser file straight to Storage (signed URL) → its path. */
   const uploadToStorage = async (conversationId: string, file: File, mimeType: string) => {
-    const up = await createStaffMediaUpload(conversationId, mimeType, sendFromRef.current);
+    const up = await createStaffMediaUpload(
+      conversationId,
+      { mimeType, size: file.size },
+      sendFromRef.current
+    );
     if (!up.ok) return null;
-    const supabase = createClient();
-    const { error } = await supabase.storage
-      .from(up.bucket)
-      .uploadToSignedUrl(up.path, up.token, file, { contentType: mimeType || undefined });
-    if (error) {
-      console.error("Storage upload failed:", error);
-      return null;
-    }
-    return up.path;
+    return (await uploadToTarget(up.target, file)) ? up.target.path : null;
   };
 
   /** Uploads a staged file, then persists + relays it. */

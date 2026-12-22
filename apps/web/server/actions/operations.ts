@@ -6,9 +6,12 @@ import { OperationStatus, Role } from "@prisma/client";
 import { pageRequest } from "@clinica/core/lib/pagination";
 import { getPermittedContext } from "@/lib/auth";
 import {
+  ATTACHMENT_MAX_BYTES,
   createOperationAttachmentUploadUrl,
   deletePatientMediaObject,
-} from "@clinica/core/lib/supabase/storage";
+  statPatientMedia,
+  type UploadTarget,
+} from "@clinica/core/lib/storage";
 import * as Operations from "@clinica/core/server/services/operations";
 import * as UserService from "@clinica/core/server/services/users";
 
@@ -358,31 +361,30 @@ const ALLOWED_MIME = new Set<string>([
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   "text/plain",
 ]);
-const MAX_SIZE = 25 * 1024 * 1024;
 
 const baseMime = (m: string) => m.split(";")[0].trim().toLowerCase();
 
 export async function createOperationAttachmentUploadAction(
   operationId: string,
-  fileName: string,
-  mimeType: string
-): Promise<
-  { ok: true; path: string; token: string; bucket: string } | { ok: false; error: string }
-> {
+  file: { fileName: string; mimeType: string; size: number }
+): Promise<{ ok: true; target: UploadTarget } | { ok: false; error: string }> {
   const a = await auth();
   if (!a) return { ok: false, error: "غير مصرح" };
-  const mime = baseMime(mimeType);
+  const mime = baseMime(file.mimeType);
   if (!ALLOWED_MIME.has(mime)) return { ok: false, error: "نوع الملف غير مدعوم" };
+  if (!(file.size > 0) || file.size > ATTACHMENT_MAX_BYTES)
+    return { ok: false, error: "حجم الملف غير صالح" };
   const op = await Operations.getOperation(a.clinicId, a.scope, operationId);
   if (!op) return { ok: false, error: "العملية غير موجودة" };
   try {
-    const t = await createOperationAttachmentUploadUrl({
+    const target = await createOperationAttachmentUploadUrl({
       clinicId: a.clinicId,
       operationId,
-      fileName: fileName || "attachment",
+      fileName: file.fileName || "attachment",
       mimeType: mime,
+      size: file.size,
     });
-    return { ok: true, ...t };
+    return { ok: true, target };
   } catch (e) {
     console.error("operation attachment upload url failed", e);
     return { ok: false, error: "تعذّر تجهيز الرفع" };
@@ -391,19 +393,24 @@ export async function createOperationAttachmentUploadAction(
 
 export async function confirmOperationAttachmentAction(
   operationId: string,
-  media: { path: string; fileName: string; contentType: string; size: number }
+  media: { path: string; fileName: string; contentType: string }
 ): Promise<OperationActionResult> {
   const a = await auth();
   if (!a) return UNAUTHORIZED;
   const mime = baseMime(media.contentType);
   if (!ALLOWED_MIME.has(mime)) return { ok: false, error: "نوع الملف غير مدعوم" };
-  if (!Number.isFinite(media.size) || media.size <= 0 || media.size > MAX_SIZE)
-    return { ok: false, error: "حجم الملف غير صالح" };
   // The path must be the one minted for this clinic + case.
   if (!media.path.startsWith(`${a.clinicId}/operations/${operationId}/`))
     return { ok: false, error: "مسار غير صالح" };
   const op = await Operations.getOperation(a.clinicId, a.scope, operationId);
   if (!op) return { ok: false, error: "العملية غير موجودة" };
+  // The size comes from storage, not the browser.
+  const stored = await statPatientMedia(media.path);
+  if (!stored) return { ok: false, error: "لم يكتمل رفع الملف" };
+  if (stored.size > ATTACHMENT_MAX_BYTES) {
+    await deletePatientMediaObject(media.path);
+    return { ok: false, error: "حجم الملف غير صالح" };
+  }
   const fileName =
     (media.fileName ?? "")
       .replace(/[/\\\r\n\t]/g, " ")
@@ -416,7 +423,7 @@ export async function confirmOperationAttachmentAction(
     storagePath: media.path,
     fileName,
     contentType: mime,
-    size: Math.floor(media.size),
+    size: stored.size,
   });
   refresh(operationId);
   return { ok: true };

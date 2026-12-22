@@ -28,7 +28,8 @@ import {
   downloadPatientMedia,
   outboundMediaKind,
   uploadPatientMedia,
-} from "@clinica/core/lib/supabase/storage";
+  type UploadTarget,
+} from "@clinica/core/lib/storage";
 import { resolveActiveSession } from "@clinica/core/server/services/agentSession";
 import { resolveMyEscalationAlerts } from "@clinica/core/server/services/inbox";
 import { transcribeAudio } from "@clinica/core/server/services/transcription";
@@ -267,12 +268,11 @@ export async function sendAdminReply(
  * returned path. Rejected before the upload if the WhatsApp window has closed.
  */
 export type CreateUploadResult =
-  | { ok: true; path: string; token: string; bucket: string }
-  | { ok: false; reason: SendAdminReplyFailure };
+  { ok: true; target: UploadTarget } | { ok: false; reason: SendAdminReplyFailure };
 
 export async function createStaffMediaUpload(
   conversationId: string,
-  mimeType: string,
+  file: { mimeType: string; size: number },
   /** The clinic number it will be sent from (picked in the inbox). */
   whatsappConfigId?: string | null
 ): Promise<CreateUploadResult> {
@@ -299,9 +299,10 @@ export async function createStaffMediaUpload(
     const target = await createPatientMediaUploadUrl({
       clinicId: ctx.clinic.id,
       conversationId,
-      mimeType: mimeType || "application/octet-stream",
+      mimeType: file.mimeType || "application/octet-stream",
+      size: file.size,
     });
-    return { ok: true, path: target.path, token: target.token, bucket: target.bucket };
+    return { ok: true, target };
   } catch (err) {
     console.error("Failed to create staff media upload url:", err);
     return { ok: false, reason: "server_error" };

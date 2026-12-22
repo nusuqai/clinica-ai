@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getClinicContext } from "@/lib/auth";
-import { getPatientMediaSignedUrl } from "@clinica/core/lib/supabase/storage";
+import { getPatientMediaSignedUrl } from "@clinica/core/lib/storage";
 import { getAttachment } from "@clinica/core/server/services/attachments";
 import { authorizeAppointmentView } from "@/server/services/appointmentAccess";
 

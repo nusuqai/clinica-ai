@@ -6,7 +6,7 @@ import { markdownToWhatsApp } from "../../lib/meta/whatsapp";
 import type { InboundWhatsAppMessage } from "../../lib/meta/whatsapp-inbound";
 import { downloadMessageMedia, findChatMessages } from "../../lib/evolution/client";
 import { parseEvolutionRecord, type EvolutionRecord } from "../../lib/evolution/inbound";
-import { outboundMediaKind, uploadPatientMedia } from "../../lib/supabase/storage";
+import { outboundMediaKind, uploadPatientMedia } from "../../lib/storage";
 import { resolveActiveSession } from "./agentSession";
 import { resolveConversation } from "./whatsappIngest";
 import type { MediaAttachmentMetadata } from "../../agent/types";

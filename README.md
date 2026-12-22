@@ -6,7 +6,8 @@ AI agent (LangChain/LangGraph) that handles WhatsApp-based patient interactions.
 ## Stack
 
 - **Framework:** Next.js 15 (App Router) + React 19
-- **Database:** Supabase (Postgres, Auth, Storage, Realtime) via Prisma ORM
+- **Database:** Supabase (Postgres, Auth) via Prisma ORM
+- **Files:** any S3-compatible storage ([docs/storage.md](docs/storage.md))
 - **AI Agent:** LangChain + LangGraph, traced with LangSmith
 - **Messaging:** WhatsApp via Evolution API
 - **UI:** Tailwind CSS, Framer Motion, GSAP

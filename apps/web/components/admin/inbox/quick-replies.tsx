@@ -27,7 +27,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Hint } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { createClient } from "@/lib/supabase/client";
+import { uploadToTarget } from "@/lib/upload";
 import {
   createQuickReply,
   createQuickReplyMediaUpload,
@@ -110,16 +110,12 @@ function QuickReplyEditor({
     startTransition(async () => {
       let media: { path: string; mimeType: string; width?: number; height?: number } | null = null;
       if (file) {
-        const up = await createQuickReplyMediaUpload(file.type);
+        const up = await createQuickReplyMediaUpload(file.type, file.size);
         if (!up.ok) {
           toast.error(up.error === "forbidden" ? "غير مسموح" : up.error);
           return;
         }
-        const supabase = createClient();
-        const { error } = await supabase.storage
-          .from(up.data.bucket)
-          .uploadToSignedUrl(up.data.path, up.data.token, file, { contentType: file.type });
-        if (error) {
+        if (!(await uploadToTarget(up.data, file))) {
           toast.error("تعذّر رفع الصورة");
           return;
         }

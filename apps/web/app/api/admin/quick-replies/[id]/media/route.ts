@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@clinica/core/lib/prisma";
 import { can, getClinicContext } from "@/lib/auth";
-import { getPatientMediaSignedUrl } from "@clinica/core/lib/supabase/storage";
+import { getPatientMediaSignedUrl } from "@clinica/core/lib/storage";
 
 export const runtime = "nodejs";
 

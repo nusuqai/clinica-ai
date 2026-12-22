@@ -3,7 +3,7 @@ import crypto from "crypto";
 import { WhatsappProvider } from "@prisma/client";
 import { prisma } from "../prisma";
 import { encryptSecret, decryptSecret } from "../crypto/secret-box";
-import { deletePatientMediaObject } from "../supabase/storage";
+import { deletePatientMediaObject } from "../storage";
 import { fetchDisplayPhoneNumber } from "./whatsapp";
 
 /**

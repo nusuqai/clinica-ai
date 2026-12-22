@@ -17,7 +17,7 @@ import type {
 } from "../../lib/meta/whatsapp-inbound";
 import { MEDIA_NOTICES } from "../../lib/meta/inbound";
 import { quoteKindOf, quoteSnippet } from "../../lib/message-quote";
-import { uploadPatientMedia } from "../../lib/supabase/storage";
+import { uploadPatientMedia } from "../../lib/storage";
 import { transcribeAudio } from "./transcription";
 import { synthesizeSpeech } from "./tts";
 import { describeImage } from "./vision";

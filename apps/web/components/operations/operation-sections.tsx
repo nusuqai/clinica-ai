@@ -13,7 +13,7 @@ import {
   Upload,
 } from "lucide-react";
 import { toast } from "sonner";
-import { createClient } from "@/lib/supabase/client";
+import { uploadToTarget } from "@/lib/upload";
 import Modal from "@/components/admin/modal";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -449,17 +449,17 @@ export function OperationAttachments({ op, editable }: { op: OperationDetail; ed
     setBusy(true);
     try {
       const mime = file.type || "application/octet-stream";
-      const up = await createOperationAttachmentUploadAction(op.id, file.name, mime);
+      const up = await createOperationAttachmentUploadAction(op.id, {
+        fileName: file.name,
+        mimeType: mime,
+        size: file.size,
+      });
       if (!up.ok) return setError(up.error);
-      const { error: upErr } = await createClient()
-        .storage.from(up.bucket)
-        .uploadToSignedUrl(up.path, up.token, file, { contentType: mime });
-      if (upErr) return setError("تعذّر رفع الملف");
+      if (!(await uploadToTarget(up.target, file))) return setError("تعذّر رفع الملف");
       const res = await confirmOperationAttachmentAction(op.id, {
-        path: up.path,
+        path: up.target.path,
         fileName: file.name,
         contentType: mime,
-        size: file.size,
       });
       if (!res.ok) return setError(res.error);
       router.refresh();

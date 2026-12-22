@@ -1517,7 +1517,7 @@ model AppointmentItem {
 
 // A file attached to a visit — lab result, x-ray, scanned document. Uploaded by
 // clinic staff (doctor/admin) from the appointment page. The bytes live in the
-// private `patient-media` bucket (see lib/supabase/storage.ts); this row holds
+// private `patient-media` bucket (see lib/storage.ts); this row holds
 // only a pointer (`storagePath`) plus metadata, read back via short-lived signed
 // URLs. Cascades with its appointment so deleting a visit drops its files' rows.
 model AppointmentAttachment {

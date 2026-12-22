@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Paperclip, FileText, Trash2, Upload, Download, Pencil, Check, X } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { uploadToTarget } from "@/lib/upload";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -94,25 +94,23 @@ export default function AppointmentAttachments({ appointmentId, attachments, can
     setBusy(true);
     try {
       const mime = file.type || "application/octet-stream";
-      const up = await createAppointmentAttachmentUploadAction(appointmentId, fileName, mime);
+      const up = await createAppointmentAttachmentUploadAction(appointmentId, {
+        fileName,
+        mimeType: mime,
+        size: file.size,
+      });
       if (!up.ok) {
         setError(up.error);
         return;
       }
-      const supabase = createClient();
-      const { error: upErr } = await supabase.storage
-        .from(up.bucket)
-        .uploadToSignedUrl(up.path, up.token, file, { contentType: mime });
-      if (upErr) {
-        console.error("attachment upload failed:", upErr);
+      if (!(await uploadToTarget(up.target, file))) {
         setError("تعذّر رفع الملف");
         return;
       }
       const res = await confirmAppointmentAttachmentAction(appointmentId, {
-        path: up.path,
+        path: up.target.path,
         fileName,
         contentType: mime,
-        size: file.size,
       });
       if (!res.ok) {
         setError(res.error);

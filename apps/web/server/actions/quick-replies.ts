@@ -5,8 +5,9 @@ import { can, getClinicContext, getPermittedContext } from "@/lib/auth";
 import {
   createPatientMediaUploadUrl,
   deletePatientMediaObject,
-  downloadPatientMedia,
-} from "@clinica/core/lib/supabase/storage";
+  statPatientMedia,
+  type UploadTarget,
+} from "@clinica/core/lib/storage";
 import { listQuickReplies, type QuickReplyItem } from "@clinica/core/server/services/inbox";
 
 // The clinic's pool of saved replies. Anyone with `messages` can browse + use
@@ -38,8 +39,9 @@ async function managerContext() {
 
 /** Signed upload slot for a quick-reply image (browser uploads directly). */
 export async function createQuickReplyMediaUpload(
-  mimeType: string
-): Promise<QuickReplyResult<{ path: string; token: string; bucket: string }>> {
+  mimeType: string,
+  size: number
+): Promise<QuickReplyResult<UploadTarget>> {
   const ctx = await managerContext();
   if (!ctx) return fail("forbidden");
   if (!mimeType.toLowerCase().startsWith("image/")) return fail("الصور فقط مدعومة");
@@ -48,6 +50,7 @@ export async function createQuickReplyMediaUpload(
       clinicId: ctx.clinic.id,
       conversationId: FOLDER,
       mimeType,
+      size,
     });
     return { ok: true, data: target };
   } catch (err) {
@@ -80,7 +83,7 @@ export async function createQuickReply(input: QuickReplyInput): Promise<QuickRep
   if (!ctx) return fail("forbidden");
   const error = validate(input, ctx.clinic.id);
   if (error) return fail(error);
-  if (input.media && !(await downloadPatientMedia(input.media.path))) {
+  if (input.media && !(await statPatientMedia(input.media.path))) {
     return fail("لم يكتمل رفع الصورة");
   }
 
@@ -112,7 +115,7 @@ export async function updateQuickReply(
   const keepsOldMedia = !!existing.mediaPath && !input.removeMedia && !input.media;
   const error = validate(input, ctx.clinic.id);
   if (error && !(error === "نص الرد مطلوب" && keepsOldMedia)) return fail(error);
-  if (input.media && !(await downloadPatientMedia(input.media.path))) {
+  if (input.media && !(await statPatientMedia(input.media.path))) {
     return fail("لم يكتمل رفع الصورة");
   }
 

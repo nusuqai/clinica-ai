@@ -3,9 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { getClinicContext } from "@/lib/auth";
 import {
+  ATTACHMENT_MAX_BYTES,
   createAppointmentAttachmentUploadUrl,
   deletePatientMediaObject,
-} from "@clinica/core/lib/supabase/storage";
+  statPatientMedia,
+  type UploadTarget,
+} from "@clinica/core/lib/storage";
 import { authorizeAppointmentStaffWrite } from "@/server/services/appointmentAccess";
 import {
   createAttachment,
@@ -37,10 +40,6 @@ const ALLOWED_MIME = new Set<string>([
   "text/plain",
   "text/csv",
 ]);
-
-// Hard ceiling mirrored from the bucket cap, enforced again server-side so a
-// crafted confirm can't record a bogus size.
-const MAX_SIZE = 25 * 1024 * 1024; // 25 MB
 
 function baseMime(mime: string): string {
   return mime.split(";")[0].trim().toLowerCase();
@@ -77,30 +76,33 @@ function revalidateAppointment(appointmentId: string) {
 }
 
 export type CreateAttachmentUploadResult =
-  { ok: true; path: string; token: string; bucket: string } | { ok: false; error: string };
+  { ok: true; target: UploadTarget } | { ok: false; error: string };
 
 /** Mints the signed upload URL for a new visit attachment (staff only). */
 export async function createAppointmentAttachmentUploadAction(
   appointmentId: string,
-  fileName: string,
-  mimeType: string
+  file: { fileName: string; mimeType: string; size: number }
 ): Promise<CreateAttachmentUploadResult> {
   const auth = await authorizeAppointmentStaffWrite(appointmentId);
   if (!auth.ok) return { ok: false, error: auth.error };
 
-  const mime = baseMime(mimeType);
+  const mime = baseMime(file.mimeType);
   if (!ALLOWED_MIME.has(mime)) {
     return { ok: false, error: "نوع الملف غير مدعوم" };
+  }
+  if (!(file.size > 0) || file.size > ATTACHMENT_MAX_BYTES) {
+    return { ok: false, error: "حجم الملف غير صالح" };
   }
 
   try {
     const target = await createAppointmentAttachmentUploadUrl({
       clinicId: auth.clinicId,
       appointmentId,
-      fileName: fileName || "attachment",
+      fileName: file.fileName || "attachment",
       mimeType: mime,
+      size: file.size,
     });
-    return { ok: true, path: target.path, token: target.token, bucket: target.bucket };
+    return { ok: true, target };
   } catch (err) {
     console.error("Failed to create attachment upload url:", err);
     return { ok: false, error: "تعذّر تجهيز الرفع" };
@@ -112,20 +114,24 @@ export type ConfirmAttachmentResult = { ok: true; id: string } | { ok: false; er
 /** Persists the attachment row after the browser upload lands (staff only). */
 export async function confirmAppointmentAttachmentAction(
   appointmentId: string,
-  media: { path: string; fileName: string; contentType: string; size: number }
+  media: { path: string; fileName: string; contentType: string }
 ): Promise<ConfirmAttachmentResult> {
   const auth = await authorizeAppointmentStaffWrite(appointmentId);
   if (!auth.ok) return { ok: false, error: auth.error };
 
   const mime = baseMime(media.contentType);
   if (!ALLOWED_MIME.has(mime)) return { ok: false, error: "نوع الملف غير مدعوم" };
-  if (!Number.isFinite(media.size) || media.size <= 0 || media.size > MAX_SIZE) {
-    return { ok: false, error: "حجم الملف غير صالح" };
-  }
   // Never trust a client-supplied path: it must live under this clinic +
   // appointment's prefix (the same prefix the signed URL was minted for).
   const prefix = `${auth.clinicId}/appointments/${appointmentId}/`;
   if (!media.path.startsWith(prefix)) return { ok: false, error: "مسار غير صالح" };
+  // The size comes from storage, not the browser.
+  const stored = await statPatientMedia(media.path);
+  if (!stored) return { ok: false, error: "لم يكتمل رفع الملف" };
+  if (stored.size > ATTACHMENT_MAX_BYTES) {
+    await deletePatientMediaObject(media.path);
+    return { ok: false, error: "حجم الملف غير صالح" };
+  }
 
   const row = await createAttachment({
     clinicId: auth.clinicId,
@@ -135,7 +141,7 @@ export async function confirmAppointmentAttachmentAction(
     fileName: sanitizeFileName(media.fileName ?? "", media.fileName ?? "") || "attachment",
     storagePath: media.path,
     contentType: mime,
-    size: Math.floor(media.size),
+    size: stored.size,
   });
 
   revalidateAppointment(appointmentId);
