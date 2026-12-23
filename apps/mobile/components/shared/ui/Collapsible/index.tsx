@@ -37,6 +37,6 @@ const styles = StyleSheet.create({
   },
   content: {
     marginTop: 6,
-    marginLeft: 24,
+    marginStart: 24,
   },
 });

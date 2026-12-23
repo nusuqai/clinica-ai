@@ -25,7 +25,7 @@ const styles = StyleSheet.create({
   itemText: {
     fontSize: moderateScale(15),
     color: COLORS[theme].text.heading,
-    marginRight: Spacing.x3,
+    marginEnd: Spacing.x3,
     ...GLOBAL_STYLES.font500,
   },
 });

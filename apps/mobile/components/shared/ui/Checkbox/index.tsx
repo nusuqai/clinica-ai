@@ -67,9 +67,9 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   labelLeft: {
-    marginLeft: 8,
+    marginStart: 8,
   },
   labelRight: {
-    marginRight: 8,
+    marginEnd: 8,
   },
 });
