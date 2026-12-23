@@ -1,0 +1,17 @@
+import React from "react";
+import { View } from "react-native";
+import ScreenWrapper from "@/components/shared/layout/ScreenWrapper";
+import { Text } from "@/components/shared/ui";
+import styles from "./styles";
+
+const {{pascalCase name}} = () => {
+  return (
+    <ScreenWrapper{{#eq screenType "main"}} variant="main"{{/eq}}>
+      <View style={styles.container}>
+        <Text>{{pascalCase name}} Screen</Text>
+      </View>
+    </ScreenWrapper>
+  );
+};
+
+export default {{pascalCase name}};
