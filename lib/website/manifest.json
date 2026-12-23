@@ -1654,6 +1654,7 @@
       "items": [
        {
         "image": "/landing/hero-suite.jpg",
+        "imageDark": null,
         "title": {
          "ar": "استقبال هادئ",
          "en": "A calm reception"
@@ -1670,6 +1671,7 @@
        },
        {
         "image": "/landing/doctor-female.jpg",
+        "imageDark": null,
         "title": {
          "ar": "وقت كافٍ للشرح",
          "en": "Time to explain"
@@ -1686,6 +1688,7 @@
        },
        {
         "image": "/landing/doctor-male.jpg",
+        "imageDark": null,
         "title": {
          "ar": "متابعة بعد الزيارة",
          "en": "Follow-up after the visit"
@@ -1702,6 +1705,7 @@
        },
        {
         "image": "/landing/summary-bg.jpg",
+        "imageDark": null,
         "title": {
          "ar": "غرف علاج منفصلة",
          "en": "Private treatment rooms"
@@ -1735,6 +1739,7 @@
       "items": [
        {
         "image": "/landing/hero-suite.jpg",
+        "imageDark": null,
         "title": {
          "ar": "استقبال هادئ",
          "en": "A calm reception"
@@ -1751,6 +1756,7 @@
        },
        {
         "image": "/landing/doctor-female.jpg",
+        "imageDark": null,
         "title": {
          "ar": "وقت كافٍ للشرح",
          "en": "Time to explain"
@@ -1767,6 +1773,7 @@
        },
        {
         "image": "/landing/doctor-male.jpg",
+        "imageDark": null,
         "title": {
          "ar": "متابعة بعد الزيارة",
          "en": "Follow-up after the visit"
@@ -1783,6 +1790,7 @@
        },
        {
         "image": "/landing/summary-bg.jpg",
+        "imageDark": null,
         "title": {
          "ar": "غرف علاج منفصلة",
          "en": "Private treatment rooms"
@@ -1815,6 +1823,7 @@
       "items": [
        {
         "image": "/landing/hero-suite.jpg",
+        "imageDark": null,
         "title": {
          "ar": "استقبال هادئ",
          "en": "A calm reception"
@@ -1831,6 +1840,7 @@
        },
        {
         "image": "/landing/doctor-female.jpg",
+        "imageDark": null,
         "title": {
          "ar": "وقت كافٍ للشرح",
          "en": "Time to explain"
@@ -1847,6 +1857,7 @@
        },
        {
         "image": "/landing/doctor-male.jpg",
+        "imageDark": null,
         "title": {
          "ar": "متابعة بعد الزيارة",
          "en": "Follow-up after the visit"
@@ -1863,6 +1874,7 @@
        },
        {
         "image": "/landing/summary-bg.jpg",
+        "imageDark": null,
         "title": {
          "ar": "غرف علاج منفصلة",
          "en": "Private treatment rooms"
@@ -1895,6 +1907,7 @@
       "items": [
        {
         "image": "/landing/hero-suite.jpg",
+        "imageDark": null,
         "title": {
          "ar": "استقبال هادئ",
          "en": "A calm reception"
@@ -1911,6 +1924,7 @@
        },
        {
         "image": "/landing/doctor-female.jpg",
+        "imageDark": null,
         "title": {
          "ar": "وقت كافٍ للشرح",
          "en": "Time to explain"
@@ -1927,6 +1941,7 @@
        },
        {
         "image": "/landing/doctor-male.jpg",
+        "imageDark": null,
         "title": {
          "ar": "متابعة بعد الزيارة",
          "en": "Follow-up after the visit"
@@ -1943,6 +1958,7 @@
        },
        {
         "image": "/landing/summary-bg.jpg",
+        "imageDark": null,
         "title": {
          "ar": "غرف علاج منفصلة",
          "en": "Private treatment rooms"
@@ -12563,6 +12579,7 @@
     "items": [
      {
       "image": "/website-samples/logo-1.svg",
+      "imageDark": null,
       "title": {
        "ar": "الوادي للتأمين",
        "en": "Wadi Insurance"
@@ -12579,6 +12596,7 @@
      },
      {
       "image": "/website-samples/logo-2.svg",
+      "imageDark": null,
       "title": {
        "ar": "نقابة المهن",
        "en": "Trades Syndicate"
@@ -12595,6 +12613,7 @@
      },
      {
       "image": "/website-samples/logo-3.svg",
+      "imageDark": null,
       "title": {
        "ar": "رعاية بلس",
        "en": "Reaya Plus"
@@ -12611,6 +12630,7 @@
      },
      {
       "image": "/website-samples/logo-4.svg",
+      "imageDark": null,
       "title": {
        "ar": "الدلتا الطبية",
        "en": "Delta Medical"
@@ -12627,6 +12647,7 @@
      },
      {
       "image": "/website-samples/logo-5.svg",
+      "imageDark": null,
       "title": {
        "ar": "أمان كير",
        "en": "Aman Care"
@@ -12643,6 +12664,7 @@
      },
      {
       "image": "/website-samples/logo-6.svg",
+      "imageDark": null,
       "title": {
        "ar": "النيل للرعاية",
        "en": "Nile Health"
@@ -12752,6 +12774,11 @@
       {
        "key": "image",
        "label": "الصورة أو الشعار",
+       "type": "image"
+      },
+      {
+       "key": "imageDark",
+       "label": "الشعار للوضع الداكن",
        "type": "image"
       },
       {

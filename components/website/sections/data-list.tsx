@@ -28,6 +28,8 @@ import {
 
 interface Row {
   image: string | null;
+  /** The same logo drawn for a dark background, where the site can be dark. */
+  imageDark: string | null;
   title: L10n;
   text: L10n;
   note: L10n;
@@ -86,12 +88,41 @@ function Linked({
   );
 }
 
+/**
+ * An item's picture. A logo with dark letters can have a copy for a dark
+ * background: drawn alone in dark mode, and beside the first where the visitor's
+ * mode decides (CSS shows the one that fits).
+ */
+function ItemPhoto({
+  image,
+  dark,
+  className,
+  ...rest
+}: {
+  image: string;
+  dark: string | null;
+  alt?: string;
+  position?: string;
+  className?: string;
+}) {
+  const { scheme } = useSite();
+  if (!dark || scheme === "light") return <Photo src={image} className={className} {...rest} />;
+  if (scheme === "dark") return <Photo src={dark} className={className} {...rest} />;
+  return (
+    <>
+      <Photo src={image} className={cn(className, "site-light-only")} {...rest} />
+      <Photo src={dark} className={cn(className, "site-dark-only")} {...rest} />
+    </>
+  );
+}
+
 function DataList({ config: c, data }: SectionProps<Config>) {
   const { locale } = useSite();
   const [picked, setPicked] = useState(0);
   const rows = c.items
     .map((x) => ({
       image: x.image,
+      imageDark: x.imageDark,
       title: t(x.title, locale),
       text: t(x.text, locale),
       note: t(x.note, locale),
@@ -109,8 +140,9 @@ function DataList({ config: c, data }: SectionProps<Config>) {
   const mark = (x: Shown, size: string) =>
     x.image ? (
       <>
-        <Photo
-          src={x.image}
+        <ItemPhoto
+          image={x.image}
+          dark={x.imageDark}
           alt={c.showTitle ? "" : x.title}
           className={cn("w-auto max-w-full", size, fit)}
         />
@@ -143,7 +175,7 @@ function DataList({ config: c, data }: SectionProps<Config>) {
             logo ? "flex h-36 items-center justify-center p-8" : "aspect-[4/3]"
           )}
         >
-          <Photo src={x.image} position="50% 25%" className={fit} />
+          <ItemPhoto image={x.image} dark={x.imageDark} position="50% 25%" className={fit} />
         </Frame>
       )}
       <div className="flex flex-1 flex-col gap-2 p-5 md:p-6">
@@ -236,7 +268,12 @@ function DataList({ config: c, data }: SectionProps<Config>) {
                       logo && "p-2"
                     )}
                   >
-                    <Photo src={x.image} position="50% 20%" className={fit} />
+                    <ItemPhoto
+                      image={x.image}
+                      dark={x.imageDark}
+                      position="50% 20%"
+                      className={fit}
+                    />
                   </span>
                 )}
                 {x.title}
@@ -299,7 +336,12 @@ function DataList({ config: c, data }: SectionProps<Config>) {
                     )}
                     style={{ borderRadius: c.radius * 0.8 }}
                   >
-                    <Photo src={x.image} position="50% 20%" className={fit} />
+                    <ItemPhoto
+                      image={x.image}
+                      dark={x.imageDark}
+                      position="50% 20%"
+                      className={fit}
+                    />
                   </div>
                 )}
                 <div className="flex min-w-0 flex-1 flex-col gap-x-8 gap-y-2 md:flex-row md:items-center">
@@ -331,7 +373,14 @@ function DataList({ config: c, data }: SectionProps<Config>) {
 
 interface RowProps {
   config: Config;
-  rows: { image: string | null; title: string; text: string; note: string; href: string | null }[];
+  rows: {
+    image: string | null;
+    imageDark: string | null;
+    title: string;
+    text: string;
+    note: string;
+    href: string | null;
+  }[];
 }
 
 /** A real table on wide screens; each row becomes a block on a phone. */
@@ -372,7 +421,7 @@ function Table({ config: c, rows, fit }: RowProps & { fit: string }) {
                 >
                   {x.image && (
                     <span className="size-10 shrink-0 overflow-hidden">
-                      <Photo src={x.image} className={fit} />
+                      <ItemPhoto image={x.image} dark={x.imageDark} className={fit} />
                     </span>
                   )}
                   {x.title}
@@ -420,8 +469,9 @@ function Showcase({
             )}
           >
             {x.image ? (
-              <Photo
-                src={x.image}
+              <ItemPhoto
+                image={x.image}
+                dark={x.imageDark}
                 alt={x.title}
                 position="50% 25%"
                 className={logo ? "object-contain" : undefined}
@@ -483,6 +533,7 @@ const row = (
   note: [string, string] = ["", ""]
 ): Row => ({
   image,
+  imageDark: null,
   title: { ar: title[0], en: title[1] },
   text: { ar: text[0], en: text[1] },
   note: { ar: note[0], en: note[1] },
@@ -628,6 +679,7 @@ export const dataList = defineDesign<Config>({
       max: 60,
       itemFields: [
         { key: "image", label: "الصورة أو الشعار", type: "image" },
+        { key: "imageDark", label: "الشعار للوضع الداكن", type: "image" },
         { key: "title", label: "العنوان" },
         { key: "text", label: "النص", multiline: true },
         { key: "note", label: "ملاحظة قصيرة" },
