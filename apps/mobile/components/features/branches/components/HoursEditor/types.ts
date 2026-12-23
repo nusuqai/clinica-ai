@@ -1,4 +1,4 @@
-import { BranchHour } from '@/apis/@types/branches';
+import { BranchHour } from '@/apis/services/branches/types';
 
 export interface HoursEditorProps {
   /** Only the days that are set; a missing day is "not set". */

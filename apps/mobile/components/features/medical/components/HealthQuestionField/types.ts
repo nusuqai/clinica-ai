@@ -1,4 +1,4 @@
-import { HealthQuestion } from '@/apis/@types/medical';
+import { HealthQuestion } from '@/apis/services/medical/types';
 import { AnswerDraft } from '../../constants';
 
 export interface HealthQuestionFieldProps {

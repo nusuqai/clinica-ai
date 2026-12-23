@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { t } from 'i18next';
-import { HealthProfileSection, HealthQuestion } from '@/apis/@types/medical';
+import { HealthProfileSection, HealthQuestion } from '@/apis/services/medical/types';
 import { useGetHealthProfileQuery } from '@/apis/services/medical';
 import { Badge, EmptyState, ErrorState, ListSkeleton, Text } from '@/components/shared/ui';
 import { SectionCard } from '@/components/shared/wrappers';

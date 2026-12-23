@@ -1,5 +1,9 @@
 import { AppointmentTemplatePurpose } from '@/apis/@types/common';
-import { AppointmentTemplate, ApprovedTemplate, PlaceholderToken } from '@/apis/@types/whatsapp';
+import {
+  AppointmentTemplate,
+  ApprovedTemplate,
+  PlaceholderToken,
+} from '@/apis/services/whatsapp/types';
 import { AutomationMode } from '../../hooks/usePurposeTemplateForm';
 
 export interface PurposeCardProps {

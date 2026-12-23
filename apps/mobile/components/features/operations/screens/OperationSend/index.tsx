@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { t } from 'i18next';
-import { OperationMessageKind } from '@/apis/@types/operations';
+import { OperationMessageKind } from '@/apis/services/operations/types';
 import {
   useGetOperationMessagePreviewQuery,
   useGetOperationQuery,

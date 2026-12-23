@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { t } from 'i18next';
-import { OperationDetail } from '@/apis/@types/operations';
+import { OperationDetail } from '@/apis/services/operations/types';
 import { useChangeOperationStatusMutation } from '@/apis/services/operations';
 import { showConfirm } from '@/components/shared/wrappers';
 import showSuccessMsg from '@/utils/showSuccessMsg';

@@ -1,4 +1,4 @@
-import { InboxLabel } from '@/apis/@types/inbox';
+import { InboxLabel } from '@/apis/services/inbox/types';
 
 export interface LabelFormProps {
   /** Called with the new label after it was created. */

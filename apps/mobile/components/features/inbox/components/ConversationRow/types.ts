@@ -1,4 +1,4 @@
-import { ConversationListItem } from '@/apis/@types/inbox';
+import { ConversationListItem } from '@/apis/services/inbox/types';
 
 export interface ConversationRowProps {
   conversation: ConversationListItem;

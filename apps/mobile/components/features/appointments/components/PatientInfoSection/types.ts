@@ -1,4 +1,4 @@
-import { AppointmentPatient } from '@/apis/@types/appointments';
+import { AppointmentPatient } from '@/apis/services/appointments/types';
 
 export interface PatientInfoSectionProps {
   patient: AppointmentPatient;

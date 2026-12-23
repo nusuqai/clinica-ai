@@ -5,7 +5,7 @@ import {
   DEBOUNCE_SECONDS_MAX,
   DEBOUNCE_SECONDS_MIN,
   UpdateAiSettingsBody,
-} from '@/apis/@types/ai';
+} from '@/apis/services/ai/types';
 import { useGetAiSettingsQuery, useUpdateAiSettingsMutation } from '@/apis/services/ai';
 import showSuccessMsg from '@/utils/showSuccessMsg';
 

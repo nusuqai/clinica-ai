@@ -1,4 +1,4 @@
-import { TreatmentRecord } from '@/apis/@types/medical';
+import { TreatmentRecord } from '@/apis/services/medical/types';
 
 export interface TreatmentRecordCardProps {
   record: TreatmentRecord;

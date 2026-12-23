@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { useRouter } from 'expo-router';
 import { t } from 'i18next';
 import { ID } from '@/apis/@types/common';
-import { WhatsappNumber } from '@/apis/@types/whatsapp';
+import { WhatsappNumber } from '@/apis/services/whatsapp/types';
 import { useGetBranchOptionsQuery } from '@/apis/services/lookups';
 import {
   useCreateWhatsappNumberMutation,

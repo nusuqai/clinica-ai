@@ -1,5 +1,5 @@
 import { Control } from 'react-hook-form';
-import { AvailableDay, DayAvailability } from '@/apis/@types/appointments';
+import { AvailableDay, DayAvailability } from '@/apis/services/appointments/types';
 import { BookingFormValues } from '../../hooks/useBookingFlow';
 
 interface QueryStatus<T> {

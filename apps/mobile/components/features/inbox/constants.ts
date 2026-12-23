@@ -1,5 +1,5 @@
 import { iconsListType } from '@/@types/mainTypes';
-import { InboxQuickFilter, LabelColor, MessageType } from '@/apis/@types/inbox';
+import { InboxQuickFilter, LabelColor, MessageType } from '@/apis/services/inbox/types';
 
 /**
  * Label colours. The colour is user data (each member picks one per label), so

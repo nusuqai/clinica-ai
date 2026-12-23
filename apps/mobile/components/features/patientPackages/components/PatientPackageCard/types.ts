@@ -1,4 +1,4 @@
-import { PatientPackage } from '@/apis/@types/patientPackages';
+import { PatientPackage } from '@/apis/services/patientPackages/types';
 
 export interface PatientPackageCardProps {
   pkg: PatientPackage;

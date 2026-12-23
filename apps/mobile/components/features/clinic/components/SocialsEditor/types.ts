@@ -1,4 +1,4 @@
-import { ClinicSocial } from '@/apis/@types/clinic';
+import { ClinicSocial } from '@/apis/services/clinic/types';
 
 export interface SocialsEditorProps {
   value: ClinicSocial[];

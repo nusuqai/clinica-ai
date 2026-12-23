@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { t } from 'i18next';
 import { DataReportCoverage, ID } from '@/apis/@types/common';
-import { DataReportSettings } from '@/apis/@types/reports';
+import { DataReportSettings } from '@/apis/services/reports/types';
 import {
   useGetDataReportSettingsQuery,
   useUpdateDataReportSettingsMutation,

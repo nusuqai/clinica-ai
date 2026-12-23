@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { t } from 'i18next';
 import { AppointmentTemplatePurpose } from '@/apis/@types/common';
-import { AppointmentTemplate, ApprovedTemplate } from '@/apis/@types/whatsapp';
+import { AppointmentTemplate, ApprovedTemplate } from '@/apis/services/whatsapp/types';
 import {
   useDeleteAppointmentTemplateMutation,
   useSaveAppointmentTemplateMutation,

@@ -1,4 +1,4 @@
-import { KnowledgeDocListItem } from '@/apis/@types/knowledge';
+import { KnowledgeDocListItem } from '@/apis/services/knowledge/types';
 
 export interface KnowledgeDocRowProps {
   doc: KnowledgeDocListItem;

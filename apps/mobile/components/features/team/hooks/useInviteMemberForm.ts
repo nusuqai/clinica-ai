@@ -2,7 +2,7 @@ import { useForm } from 'react-hook-form';
 import { useRouter } from 'expo-router';
 import { t } from 'i18next';
 import { ID } from '@/apis/@types/common';
-import { AssignableRole } from '@/apis/@types/team';
+import { AssignableRole } from '@/apis/services/team/types';
 import { useInviteTeamMemberMutation } from '@/apis/services/team';
 import showSuccessMsg from '@/utils/showSuccessMsg';
 

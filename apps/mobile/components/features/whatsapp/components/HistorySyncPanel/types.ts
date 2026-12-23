@@ -1,5 +1,5 @@
 import { ID } from '@/apis/@types/common';
-import { HistorySync } from '@/apis/@types/whatsapp';
+import { HistorySync } from '@/apis/services/whatsapp/types';
 
 export interface HistorySyncPanelProps {
   numberId: ID;

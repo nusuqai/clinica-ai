@@ -1,6 +1,6 @@
 import { t } from 'i18next';
-import { BranchOption } from '@/apis/@types/lookups';
-import { ClinicMember } from '@/apis/@types/team';
+import { BranchOption } from '@/apis/services/lookups/types';
+import { ClinicMember } from '@/apis/services/team/types';
 
 /** "مدير العيادة" for admins, the custom role name for staff, "طبيب" for doctors. */
 export function getMemberRoleLabel(member: ClinicMember) {

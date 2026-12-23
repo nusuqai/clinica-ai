@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { InboxQuickFilter } from '@/apis/@types/inbox';
+import { InboxQuickFilter } from '@/apis/services/inbox/types';
 import { useGetConversationsInfiniteQuery, useGetInboxCountsQuery } from '@/apis/services/inbox';
 import { ListScreen, TabScreenHeader, TAB_LIST_CONTENT_STYLE } from '@/components/shared/layout';
 import {

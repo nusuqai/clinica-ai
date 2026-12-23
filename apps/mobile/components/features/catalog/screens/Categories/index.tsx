@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { t } from 'i18next';
-import { Category } from '@/apis/@types/catalog';
+import { Category } from '@/apis/services/catalog/types';
 import {
   useCreateCategoryMutation,
   useDeleteCategoryMutation,

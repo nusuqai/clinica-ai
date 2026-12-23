@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { BranchHour } from '@/apis/@types/branches';
+import { BranchHour } from '@/apis/services/branches/types';
 import { DAYS_OF_WEEK, DayOfWeek } from '@/apis/@types/common';
 import { ChipGroup, DateField, Text } from '@/components/shared/ui';
 import { HoursEditorProps } from './types';

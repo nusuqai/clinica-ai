@@ -44,8 +44,10 @@ app/                      expo-router routes — thin re-exports of feature scre
   (main)/<feature>/       stacks pushed from the tabs (patients/[id], operations, catalog…)
 apis/
   index.ts                RTK Query base: Bearer auth, refresh on 401, Accept-Language
-  @types/<feature>.ts     request/response types (shaped from prisma/schema.prisma)
-  services/<feature>.ts   endpoints injected into the base api + generated hooks
+  @types/                 types shared by every feature (ids, dates, money, enums, pagination)
+  services/<feature>/
+    index.ts              endpoints injected into the base api + generated hooks
+    types.ts              that feature's request/response types
 components/
   features/<feature>/     screens/, components/, hooks/ and a barrel per feature
   shared/ui|layout|wrappers  the design kit (Text, Button, ListRow, Badge, QueryState, sheets…)
@@ -71,4 +73,4 @@ The client expects:
 - Paginated lists return `{ count, next, previous, pages_number, results }` and take `?page=`.
 - Errors as Nest's `{ message: string | string[] }` (also handles `detail` / field maps) — shown as toasts for mutations only.
 
-Endpoint paths in `apis/services/*` are the proposed contract; adjust them to the Nest controllers as they land. The screens only use the generated hooks, so they shouldn't need to change.
+Endpoint paths in `apis/services/*/index.ts` are the proposed contract; adjust them to the Nest controllers as they land. The screens only use the generated hooks, so they shouldn't need to change.

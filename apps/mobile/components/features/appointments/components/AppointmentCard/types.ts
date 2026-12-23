@@ -1,4 +1,4 @@
-import { AppointmentListItem } from '@/apis/@types/appointments';
+import { AppointmentListItem } from '@/apis/services/appointments/types';
 
 export interface AppointmentCardProps {
   appointment: AppointmentListItem;

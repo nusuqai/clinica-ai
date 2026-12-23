@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import { t } from 'i18next';
-import { AlertVariable } from '@/apis/@types/assistant';
+import { AlertVariable } from '@/apis/services/assistant/types';
 import { Button, DropDown, Icon, IconButton, Input, Text } from '@/components/shared/ui';
 import { VARIABLE_SOURCES } from '../../constants';
 import { AlertVariablesFieldProps } from './types';

@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { t } from 'i18next';
-import { DEBOUNCE_SECONDS_MAX, DEBOUNCE_SECONDS_MIN } from '@/apis/@types/ai';
+import { DEBOUNCE_SECONDS_MAX, DEBOUNCE_SECONDS_MIN } from '@/apis/services/ai/types';
 import ScreenWrapper from '@/components/shared/layout/ScreenWrapper';
 import {
   Button,

@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import dayjs from 'dayjs';
 import { t } from 'i18next';
 import { ID, ProcedureKind } from '@/apis/@types/common';
-import { TreatmentRecord, TreatmentRecordBody } from '@/apis/@types/medical';
+import { TreatmentRecord, TreatmentRecordBody } from '@/apis/services/medical/types';
 import {
   useCreateTreatmentRecordMutation,
   useUpdateTreatmentRecordMutation,

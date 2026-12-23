@@ -1,4 +1,4 @@
-import { Slot } from '@/apis/@types/doctors';
+import { Slot } from '@/apis/services/doctors/types';
 
 export interface SlotChipProps {
   slot: Slot;

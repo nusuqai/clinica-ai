@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { View } from 'react-native';
 import { Controller, useForm } from 'react-hook-form';
 import { t } from 'i18next';
-import { BalanceAdjustDirection } from '@/apis/@types/patientPackages';
+import { BalanceAdjustDirection } from '@/apis/services/patientPackages/types';
 import { useAdjustPackageBalanceMutation } from '@/apis/services/patientPackages';
 import { Button, FormDropDown, FormInput, SegmentedControl } from '@/components/shared/ui';
 import { SectionCard } from '@/components/shared/wrappers';

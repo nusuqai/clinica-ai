@@ -1,4 +1,4 @@
-import { Category } from '@/apis/@types/catalog';
+import { Category } from '@/apis/services/catalog/types';
 
 export interface CategoryRowProps {
   category: Category;

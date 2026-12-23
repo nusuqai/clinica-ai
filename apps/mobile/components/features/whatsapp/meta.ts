@@ -1,6 +1,6 @@
 import { iconsListType } from '@/@types/mainTypes';
 import { AppointmentTemplatePurpose, HistorySyncStatus } from '@/apis/@types/common';
-import { WhatsappConnectionStatus } from '@/apis/@types/whatsapp';
+import { WhatsappConnectionStatus } from '@/apis/services/whatsapp/types';
 import { BadgeTone } from '@/components/shared/ui';
 
 export const CONNECTION_STATUS_META: Record<

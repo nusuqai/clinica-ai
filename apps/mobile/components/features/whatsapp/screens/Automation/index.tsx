@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { APPOINTMENT_TEMPLATE_PURPOSES } from '@/apis/@types/whatsapp';
+import { APPOINTMENT_TEMPLATE_PURPOSES } from '@/apis/services/whatsapp/types';
 import {
   useGetApprovedTemplatesQuery,
   useGetWhatsappAutomationQuery,

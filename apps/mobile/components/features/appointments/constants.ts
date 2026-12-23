@@ -1,5 +1,5 @@
 import { t } from 'i18next';
-import { AppointmentListItem } from '@/apis/@types/appointments';
+import { AppointmentListItem } from '@/apis/services/appointments/types';
 import { AppointmentStatus } from '@/apis/@types/common';
 import { iconsListType } from '@/@types/mainTypes';
 import { formatTime, formatTimeRange } from '@/utils/format';

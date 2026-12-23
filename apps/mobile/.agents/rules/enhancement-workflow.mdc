@@ -12,7 +12,7 @@ Use this for non-breaking feature enhancement and UX improvements.
 - New screen/flow UI -> `components/features/<flow>/screens/<ScreenName>/...` + barrel export in `components/features/<flow>/index.ts` + thin route in `app/...`
 - Shared UI enhancement -> `components/shared/ui|layout|wrappers`
 - Feature-only enhancement -> `components/features/<feature>`
-- API enhancement -> `apis/services/**` + `apis/@types/**`
+- API enhancement -> `apis/services/<feature>/` (`index.ts` + `types.ts`)
 
 ## 1) Define enhancement scope
 

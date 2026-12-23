@@ -2,7 +2,11 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { t } from 'i18next';
 import { ID } from '@/apis/@types/common';
-import { HealthAnswerBody, HealthQuestion, PatientHealthProfile } from '@/apis/@types/medical';
+import {
+  HealthAnswerBody,
+  HealthQuestion,
+  PatientHealthProfile,
+} from '@/apis/services/medical/types';
 import { useSaveHealthProfileMutation } from '@/apis/services/medical';
 import showSuccessMsg from '@/utils/showSuccessMsg';
 import { AnswerDraft, answerToDraft, isQuestionVisible } from '../constants';

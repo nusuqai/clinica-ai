@@ -1,4 +1,4 @@
-import { QuickReply } from '@/apis/@types/inbox';
+import { QuickReply } from '@/apis/services/inbox/types';
 
 export interface QuickReplyRowProps {
   quickReply: QuickReply;

@@ -5,7 +5,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { t } from 'i18next';
 import { ID } from '@/apis/@types/common';
-import { ThreadMessage } from '@/apis/@types/inbox';
+import { ThreadMessage } from '@/apis/services/inbox/types';
 import {
   useCompleteReminderMutation,
   useGetConversationQuery,

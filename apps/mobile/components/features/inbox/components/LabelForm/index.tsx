@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { TouchableOpacity, View } from 'react-native';
 import { t } from 'i18next';
-import { LabelColor } from '@/apis/@types/inbox';
+import { LabelColor } from '@/apis/services/inbox/types';
 import { useCreateLabelMutation } from '@/apis/services/inbox';
 import { Button, Input, Text } from '@/components/shared/ui';
 import showSuccessMsg from '@/utils/showSuccessMsg';

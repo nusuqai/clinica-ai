@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import dayjs from 'dayjs';
 import { ID } from '@/apis/@types/common';
-import { ScheduleDaySummary } from '@/apis/@types/doctors';
+import { ScheduleDaySummary } from '@/apis/services/doctors/types';
 import { useGetScheduleDaysQuery } from '@/apis/services/doctors';
 import { SCHEDULE_DAYS_AHEAD } from '../constants';
 

@@ -1,4 +1,4 @@
-import { StaffAssistantMember } from '@/apis/@types/assistant';
+import { StaffAssistantMember } from '@/apis/services/assistant/types';
 
 export interface MemberAssistantRowProps {
   member: StaffAssistantMember;

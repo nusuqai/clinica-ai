@@ -1,5 +1,5 @@
 import { t } from 'i18next';
-import { CatalogBranchPrice, Offer, Service } from '@/apis/@types/catalog';
+import { CatalogBranchPrice, Offer, Service } from '@/apis/services/catalog/types';
 import { Money } from '@/apis/@types/common';
 import { formatDate, formatMoney, formatNumber } from '@/utils/format';
 

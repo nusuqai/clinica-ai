@@ -3,7 +3,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { t } from 'i18next';
 import { ID, UploadFile } from '@/apis/@types/common';
-import { ConversationDetail, QuickReply, ThreadMessage } from '@/apis/@types/inbox';
+import { ConversationDetail, QuickReply, ThreadMessage } from '@/apis/services/inbox/types';
 import { useAddInternalNoteMutation, useSendMessageMutation } from '@/apis/services/inbox';
 import HandleErrors from '@/utils/handleErrors';
 import useVoiceRecorder from './useVoiceRecorder';

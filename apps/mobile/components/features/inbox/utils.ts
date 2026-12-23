@@ -1,6 +1,6 @@
 import dayjs from 'dayjs';
 import { t } from 'i18next';
-import { ConversationLastMessage, ConversationListItem } from '@/apis/@types/inbox';
+import { ConversationLastMessage, ConversationListItem } from '@/apis/services/inbox/types';
 import { MESSAGE_TYPE_PREVIEW } from './constants';
 
 /** WhatsApp name, then the website user's name, then the phone number. */

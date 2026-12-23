@@ -11,7 +11,7 @@ Use this for any defect fix (UI bug, logic bug, API bug, state bug).
 
 - Screen bug -> `components/features/<flow>/screens/<ScreenName>/...`
 - UI component bug -> `components/shared/ui|layout|wrappers/...` or `components/features/<feature>/...`
-- API bug -> `apis/**` + `apis/@types/**`
+- API bug -> `apis/services/<feature>/` (`index.ts` + `types.ts`)
 - State bug -> `redux/**` + related hooks/components
 
 ## 1) Reproduce first

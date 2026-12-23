@@ -1,4 +1,4 @@
-import { PlaceholderToken } from '@/apis/@types/whatsapp';
+import { PlaceholderToken } from '@/apis/services/whatsapp/types';
 
 export interface TokenChipsProps {
   tokens: PlaceholderToken[];

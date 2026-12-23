@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { t } from 'i18next';
-import { Specialty } from '@/apis/@types/specialties';
+import { Specialty } from '@/apis/services/specialties/types';
 import {
   useCreateSpecialtyMutation,
   useDeleteSpecialtyMutation,

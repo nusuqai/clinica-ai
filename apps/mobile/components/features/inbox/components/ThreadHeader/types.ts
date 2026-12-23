@@ -1,4 +1,4 @@
-import { ConversationDetail } from '@/apis/@types/inbox';
+import { ConversationDetail } from '@/apis/services/inbox/types';
 
 export interface ThreadHeaderProps {
   /** Undefined while loading. */

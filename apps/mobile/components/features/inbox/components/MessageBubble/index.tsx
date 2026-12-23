@@ -1,7 +1,7 @@
 import { Image, Linking, Pressable, TouchableOpacity, View } from 'react-native';
 import { t } from 'i18next';
 import { SenderType } from '@/apis/@types/common';
-import { ThreadMessage } from '@/apis/@types/inbox';
+import { ThreadMessage } from '@/apis/services/inbox/types';
 import { Icon, Text } from '@/components/shared/ui';
 import { formatTime } from '@/utils/format';
 import { ltrIsolate } from '../../utils';

@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useRouter } from 'expo-router';
 import { t } from 'i18next';
-import { ClinicMember } from '@/apis/@types/team';
+import { ClinicMember } from '@/apis/services/team/types';
 import { useRemoveTeamMemberMutation, useResendTeamInviteMutation } from '@/apis/services/team';
 import { SheetAction, showActions, showConfirm } from '@/components/shared/wrappers';
 import showSuccessMsg from '@/utils/showSuccessMsg';

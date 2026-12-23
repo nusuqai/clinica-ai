@@ -1,4 +1,4 @@
-import { QueueBooking } from '@/apis/@types/doctors';
+import { QueueBooking } from '@/apis/services/doctors/types';
 
 export interface QueueBookingRowProps {
   booking: QueueBooking;

@@ -20,8 +20,9 @@ API hooks must be:
 ## Source of truth layout
 
 - Base API: `apis/index.ts`
-- Feature endpoints: `apis/services/<feature>.ts`
-- Transport contracts: `apis/@types/<feature>.ts`
+- Feature endpoints: `apis/services/<feature>/index.ts`
+- Transport contracts: `apis/services/<feature>/types.ts` (next to the service)
+- Types shared across features: `apis/@types/common.ts`, `apis/@types/general.ts`
 - Shared app-level types (non-transport): `@types/**`
 - Screen orchestration hooks (optional): `hooks/use<Feature>*.ts`
 
@@ -140,7 +141,7 @@ interface UseUsersListReturn {
 
 For any API hook/service change:
 - Endpoint types compile with no `any` regression.
-- Updated `apis/@types/**` if contract changed.
+- Updated `apis/services/<feature>/types.ts` if contract changed.
 - All consumers updated in same change.
 - Lint passes on touched files.
 - One happy path + one edge path verified (empty/error/pagination end).

@@ -1,7 +1,12 @@
 import { useMemo } from 'react';
 import dayjs from 'dayjs';
 import { t } from 'i18next';
-import { ChatSession, ThreadEntry, ThreadInternalNote, ThreadMessage } from '@/apis/@types/inbox';
+import {
+  ChatSession,
+  ThreadEntry,
+  ThreadInternalNote,
+  ThreadMessage,
+} from '@/apis/services/inbox/types';
 import { formatDateTime } from '@/utils/format';
 import { formatDayLabel } from '../utils';
 

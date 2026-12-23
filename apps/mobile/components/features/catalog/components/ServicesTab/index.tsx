@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Category, Service } from '@/apis/@types/catalog';
+import { Category, Service } from '@/apis/services/catalog/types';
 import { useGetCategoriesQuery, useGetServicesQuery } from '@/apis/services/catalog';
 import { LIST_CONTENT_STYLE } from '@/components/shared/layout';
 import {

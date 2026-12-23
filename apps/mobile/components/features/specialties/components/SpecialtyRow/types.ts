@@ -1,4 +1,4 @@
-import { Specialty } from '@/apis/@types/specialties';
+import { Specialty } from '@/apis/services/specialties/types';
 
 export interface SpecialtyRowProps {
   specialty: Specialty;

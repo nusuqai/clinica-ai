@@ -1,4 +1,4 @@
-import { OperationDetail } from '@/apis/@types/operations';
+import { OperationDetail } from '@/apis/services/operations/types';
 
 export interface OperationPaymentsProps {
   operation: OperationDetail;

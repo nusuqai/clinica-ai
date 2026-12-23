@@ -1,5 +1,5 @@
 import { ID } from '@/apis/@types/common';
-import { AssignableRole } from '@/apis/@types/team';
+import { AssignableRole } from '@/apis/services/team/types';
 
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

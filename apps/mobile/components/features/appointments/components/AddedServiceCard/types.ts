@@ -1,4 +1,4 @@
-import { AddableService } from '@/apis/@types/appointments';
+import { AddableService } from '@/apis/services/appointments/types';
 import { AddedServiceState } from '../../hooks/useCompleteVisit';
 
 export interface AddedServiceCardProps {

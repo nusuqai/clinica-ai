@@ -1,4 +1,4 @@
-import { AiUnitsSummary } from '@/apis/@types/dashboard';
+import { AiUnitsSummary } from '@/apis/services/dashboard/types';
 
 export interface AiUnitsCardProps {
   units: AiUnitsSummary;

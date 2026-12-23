@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import { t } from 'i18next';
-import { ClinicSocial } from '@/apis/@types/clinic';
+import { ClinicSocial } from '@/apis/services/clinic/types';
 import { SocialPlatform } from '@/apis/@types/common';
 import { Button, DropDown, Icon, IconButton, Input, Text } from '@/components/shared/ui';
 import { SocialsEditorProps } from './types';

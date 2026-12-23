@@ -1,4 +1,4 @@
-import { CompletionLine } from '@/apis/@types/appointments';
+import { CompletionLine } from '@/apis/services/appointments/types';
 import { CompletionLineState } from '../../hooks/useCompleteVisit';
 
 export interface CompletionLineCardProps {

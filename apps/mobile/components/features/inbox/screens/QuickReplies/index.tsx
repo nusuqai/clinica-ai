@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { t } from 'i18next';
-import { QuickReply } from '@/apis/@types/inbox';
+import { QuickReply } from '@/apis/services/inbox/types';
 import { useDeleteQuickReplyMutation, useGetQuickRepliesQuery } from '@/apis/services/inbox';
 import { ListScreen, LIST_CONTENT_STYLE } from '@/components/shared/layout';
 import { EmptyState, ErrorState, FAB, ListSkeleton, SearchBar } from '@/components/shared/ui';

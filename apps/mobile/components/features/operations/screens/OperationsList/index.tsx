@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { OperationListFilter } from '@/apis/@types/operations';
+import { OperationListFilter } from '@/apis/services/operations/types';
 import {
   useGetOperationCountsQuery,
   useGetOperationsInfiniteQuery,

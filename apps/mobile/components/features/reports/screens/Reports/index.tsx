@@ -2,7 +2,7 @@ import { Fragment, useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { t } from 'i18next';
-import { ReportPeriodDays, ReportsOverview } from '@/apis/@types/reports';
+import { ReportPeriodDays, ReportsOverview } from '@/apis/services/reports/types';
 import { useGetReportsOverviewQuery } from '@/apis/services/reports';
 import ScreenWrapper from '@/components/shared/layout/ScreenWrapper';
 import {

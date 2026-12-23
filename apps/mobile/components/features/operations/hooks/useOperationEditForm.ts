@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { useRouter } from 'expo-router';
 import { t } from 'i18next';
-import { OperationDetail } from '@/apis/@types/operations';
+import { OperationDetail } from '@/apis/services/operations/types';
 import { useUpdateOperationMutation } from '@/apis/services/operations';
 import showSuccessMsg from '@/utils/showSuccessMsg';
 import { OperationPlaceType } from '../constants';

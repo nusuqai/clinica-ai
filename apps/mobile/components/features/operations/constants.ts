@@ -1,6 +1,6 @@
 import { iconsListType } from '@/@types/mainTypes';
 import { OperationStatus, PaymentMethod } from '@/apis/@types/common';
-import { OperationListFilter, OperationMessageKind } from '@/apis/@types/operations';
+import { OperationListFilter, OperationMessageKind } from '@/apis/services/operations/types';
 
 /** List tabs: open cases first (default), one per status, then everything. */
 export const LIST_FILTERS: { value: OperationListFilter; label: string }[] = [

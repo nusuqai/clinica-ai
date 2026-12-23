@@ -1,4 +1,4 @@
-import { BranchOption } from '@/apis/@types/lookups';
+import { BranchOption } from '@/apis/services/lookups/types';
 import { BookingFormValues } from '../../hooks/useBookingFlow';
 
 export interface BookingDoctorStepProps {

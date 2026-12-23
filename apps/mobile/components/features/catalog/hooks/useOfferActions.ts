@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useRouter } from 'expo-router';
 import { t } from 'i18next';
-import { Offer } from '@/apis/@types/catalog';
+import { Offer } from '@/apis/services/catalog/types';
 import {
   useDeleteOfferMutation,
   useDuplicateOfferMutation,

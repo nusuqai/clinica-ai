@@ -1,5 +1,5 @@
 import { ID } from '@/apis/@types/common';
-import { SenderNumber } from '@/apis/@types/inbox';
+import { SenderNumber } from '@/apis/services/inbox/types';
 
 export interface SenderNumberSheetProps {
   isVisible: boolean;

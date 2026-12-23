@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import { View } from 'react-native';
 import { t } from 'i18next';
-import { AppointmentItem } from '@/apis/@types/appointments';
+import { AppointmentItem } from '@/apis/services/appointments/types';
 import { useUpdateItemPriceMutation } from '@/apis/services/appointments';
 import { Badge, Button, EmptyState, Text } from '@/components/shared/ui';
 import { SectionCard, showInput } from '@/components/shared/wrappers';

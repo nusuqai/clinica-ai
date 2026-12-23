@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { t } from 'i18next';
-import { ClinicInfo, ClinicSocial } from '@/apis/@types/clinic';
+import { ClinicInfo, ClinicSocial } from '@/apis/services/clinic/types';
 import { PhoneEntry } from '@/apis/@types/common';
 import { useUpdateClinicInfoMutation } from '@/apis/services/clinic';
 import { cleanPhones } from '@/components/features/branches';

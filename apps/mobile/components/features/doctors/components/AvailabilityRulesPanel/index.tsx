@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { t } from 'i18next';
 import { DAYS_OF_WEEK, ID } from '@/apis/@types/common';
-import { AvailabilityRule } from '@/apis/@types/doctors';
+import { AvailabilityRule } from '@/apis/services/doctors/types';
 import {
   useDeleteAvailabilityRuleMutation,
   useGenerateRuleSlotsMutation,

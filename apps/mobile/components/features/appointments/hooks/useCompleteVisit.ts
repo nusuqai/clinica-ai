@@ -1,7 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { t } from 'i18next';
-import { AddableService, CompletionDraft, CompletionLine } from '@/apis/@types/appointments';
+import {
+  AddableService,
+  CompletionDraft,
+  CompletionLine,
+} from '@/apis/services/appointments/types';
 import { ID } from '@/apis/@types/common';
 import { useCompleteVisitMutation, useGetCompletionDraftQuery } from '@/apis/services/appointments';
 import showSuccessMsg from '@/utils/showSuccessMsg';

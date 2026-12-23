@@ -1,5 +1,5 @@
 import { Control, UseFieldArrayReturn } from 'react-hook-form';
-import { DoctorOption } from '@/apis/@types/lookups';
+import { DoctorOption } from '@/apis/services/lookups/types';
 import { ServiceFormValues } from '../../hooks/useServiceForm';
 
 export interface ServiceProvidersFieldsProps {

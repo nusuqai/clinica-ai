@@ -1,4 +1,4 @@
-import { AppointmentFeedback } from '@/apis/@types/appointments';
+import { AppointmentFeedback } from '@/apis/services/appointments/types';
 
 export interface FeedbackSectionProps {
   feedback: AppointmentFeedback;

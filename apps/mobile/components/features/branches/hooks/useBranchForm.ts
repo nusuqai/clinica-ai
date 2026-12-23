@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { useRouter } from 'expo-router';
 import { t } from 'i18next';
-import { Branch, BranchBody, BranchHour } from '@/apis/@types/branches';
+import { Branch, BranchBody, BranchHour } from '@/apis/services/branches/types';
 import { PhoneEntry } from '@/apis/@types/common';
 import { useCreateBranchMutation, useUpdateBranchMutation } from '@/apis/services/branches';
 import showSuccessMsg from '@/utils/showSuccessMsg';

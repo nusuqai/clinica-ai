@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { useRouter } from 'expo-router';
 import { t } from 'i18next';
-import { Service, ServiceBody } from '@/apis/@types/catalog';
+import { Service, ServiceBody } from '@/apis/services/catalog/types';
 import { PricingType, ServiceKind } from '@/apis/@types/common';
 import { useCreateServiceMutation, useUpdateServiceMutation } from '@/apis/services/catalog';
 import showSuccessMsg from '@/utils/showSuccessMsg';

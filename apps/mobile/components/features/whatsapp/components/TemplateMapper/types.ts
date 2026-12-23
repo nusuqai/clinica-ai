@@ -1,4 +1,4 @@
-import { ApprovedTemplate, PlaceholderToken } from '@/apis/@types/whatsapp';
+import { ApprovedTemplate, PlaceholderToken } from '@/apis/services/whatsapp/types';
 
 export interface TemplateMapperProps {
   templates: ApprovedTemplate[];

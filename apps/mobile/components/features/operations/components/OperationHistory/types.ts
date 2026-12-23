@@ -1,4 +1,4 @@
-import { OperationEvent } from '@/apis/@types/operations';
+import { OperationEvent } from '@/apis/services/operations/types';
 
 export interface OperationHistoryProps {
   events: OperationEvent[];

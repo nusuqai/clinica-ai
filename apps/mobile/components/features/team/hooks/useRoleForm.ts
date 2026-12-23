@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { useRouter } from 'expo-router';
 import { t } from 'i18next';
-import { ClinicRole } from '@/apis/@types/team';
+import { ClinicRole } from '@/apis/services/team/types';
 import { PermissionKey } from '@/apis/services/auth/types';
 import {
   useCreateClinicRoleMutation,

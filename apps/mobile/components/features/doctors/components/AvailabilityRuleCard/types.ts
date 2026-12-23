@@ -1,4 +1,4 @@
-import { AvailabilityRule } from '@/apis/@types/doctors';
+import { AvailabilityRule } from '@/apis/services/doctors/types';
 
 export interface AvailabilityRuleCardProps {
   rule: AvailabilityRule;

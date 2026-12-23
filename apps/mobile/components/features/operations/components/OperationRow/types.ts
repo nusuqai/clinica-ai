@@ -1,4 +1,4 @@
-import { OperationListItem } from '@/apis/@types/operations';
+import { OperationListItem } from '@/apis/services/operations/types';
 
 export interface OperationRowProps {
   operation: OperationListItem;

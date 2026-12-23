@@ -12,17 +12,19 @@ Use this for any change touching API calls, payload types, adapters, or mappers.
 
 - Base API is centralized in:
   - `apis/index.ts`
-- Feature endpoints are added in:
-  - `apis/services/<feature>.ts` (using `api.injectEndpoints`)
-- API transport/payload types are kept in:
-  - `apis/@types/*.ts` (preferred for service contracts in this project)
+- Each feature has one folder, `apis/services/<feature>/`:
+  - `index.ts` — endpoints (using `api.injectEndpoints`) and the exported hooks
+  - `types.ts` — that feature's request/response types, next to the service
+- Types shared by many features stay in `apis/@types/`:
+  - `common.ts` (ids, dates, money, Prisma enums), `general.ts` (`PaginatedResponse`, `PaginationParams`), `notification.ts`
+  - Another feature's types are imported from its folder: `@/apis/services/<other>/types`.
 - App-level shared types can stay in:
   - `@types/*.ts` when they are cross-layer and not transport-specific.
 
 ## Add a new endpoint (GET/POST) in this project
 
-1. Open (or create) `apis/services/<feature>.ts`.
-2. Add request/response types in `apis/@types/<feature>.ts`.
+1. Open (or create) `apis/services/<feature>/index.ts` (`npm run g` → integration scaffolds the folder).
+2. Add request/response types in `apis/services/<feature>/types.ts`.
 3. Add endpoint with `builder.query` for GET, or `builder.mutation` for POST.
 4. Export generated hooks from the same service file.
 5. Update call sites to use the typed hook.
@@ -31,9 +33,9 @@ Use this for any change touching API calls, payload types, adapters, or mappers.
 ### GET template
 
 ```ts
-// apis/services/example.ts
+// apis/services/example/index.ts
 import api from '@/apis';
-import { GetItemsResponse } from '@/apis/@types/example';
+import { GetItemsResponse } from './types';
 
 export const exampleApi = api.injectEndpoints({
   endpoints: (builder) => ({
@@ -53,9 +55,9 @@ export const { useGetItemsQuery } = exampleApi;
 ### POST template
 
 ```ts
-// apis/services/example.ts
+// apis/services/example/index.ts
 import api from '@/apis';
-import { CreateItemRequest, CreateItemResponse } from '@/apis/@types/example';
+import { CreateItemRequest, CreateItemResponse } from './types';
 
 export const exampleApi = api.injectEndpoints({
   endpoints: (builder) => ({
@@ -75,7 +77,7 @@ export const { useCreateItemMutation } = exampleApi;
 
 ## 1) Define/Update request type first
 
-- Create or update request type in `@types` (or colocated API type file).
+- Create or update the request type in `apis/services/<feature>/types.ts`.
 - Mark required vs optional fields explicitly.
 - Do not use `any`.
 

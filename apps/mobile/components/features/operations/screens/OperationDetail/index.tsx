@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { t } from 'i18next';
-import { OperationMessageKind } from '@/apis/@types/operations';
+import { OperationMessageKind } from '@/apis/services/operations/types';
 import { useGetOperationQuery } from '@/apis/services/operations';
 import ScreenWrapper from '@/components/shared/layout/ScreenWrapper';
 import { Badge, Button, Icon, InfoRow, ListSkeleton, QueryState } from '@/components/shared/ui';

@@ -1,4 +1,4 @@
-import { DoctorListItem } from '@/apis/@types/doctors';
+import { DoctorListItem } from '@/apis/services/doctors/types';
 
 export interface DoctorRowProps {
   doctor: DoctorListItem;

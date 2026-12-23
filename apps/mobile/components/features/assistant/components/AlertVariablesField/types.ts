@@ -1,4 +1,4 @@
-import { AlertVariable } from '@/apis/@types/assistant';
+import { AlertVariable } from '@/apis/services/assistant/types';
 
 export interface AlertVariablesFieldProps {
   value: AlertVariable[];

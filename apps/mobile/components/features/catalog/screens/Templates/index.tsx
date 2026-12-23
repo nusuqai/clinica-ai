@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { t } from 'i18next';
-import { CatalogTemplate } from '@/apis/@types/catalog';
+import { CatalogTemplate } from '@/apis/services/catalog/types';
 import {
   useApplyCatalogTemplateMutation,
   useGetCatalogTemplatesQuery,

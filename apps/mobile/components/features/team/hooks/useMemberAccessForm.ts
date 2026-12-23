@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { useRouter } from 'expo-router';
 import { t } from 'i18next';
 import { ID } from '@/apis/@types/common';
-import { AssignableRole, ClinicMember } from '@/apis/@types/team';
+import { AssignableRole, ClinicMember } from '@/apis/services/team/types';
 import { useUpdateTeamMemberMutation } from '@/apis/services/team';
 import showSuccessMsg from '@/utils/showSuccessMsg';
 

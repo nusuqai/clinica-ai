@@ -1,4 +1,4 @@
-import { PatientPackageDetail } from '@/apis/@types/patientPackages';
+import { PatientPackageDetail } from '@/apis/services/patientPackages/types';
 
 export interface AdjustBalancePanelProps {
   pkg: PatientPackageDetail;

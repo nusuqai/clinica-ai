@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { t } from 'i18next';
 import { ID } from '@/apis/@types/common';
-import { ConversationListItem } from '@/apis/@types/inbox';
+import { ConversationListItem } from '@/apis/services/inbox/types';
 import {
   useAssignConversationMutation,
   useAssignConversationToMeMutation,

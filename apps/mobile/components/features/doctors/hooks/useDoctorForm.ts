@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { useRouter } from 'expo-router';
 import { t } from 'i18next';
 import { DoctorSex, DoctorTitle, ID } from '@/apis/@types/common';
-import { DoctorBody, DoctorDetail } from '@/apis/@types/doctors';
+import { DoctorBody, DoctorDetail } from '@/apis/services/doctors/types';
 import { useCreateDoctorMutation, useUpdateDoctorMutation } from '@/apis/services/doctors';
 import { useCreateSpecialtyMutation } from '@/apis/services/specialties';
 import { showInput } from '@/components/shared/wrappers';

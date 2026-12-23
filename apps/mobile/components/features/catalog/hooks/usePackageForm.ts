@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { useRouter } from 'expo-router';
 import { t } from 'i18next';
-import { Package, PackageBody } from '@/apis/@types/catalog';
+import { Package, PackageBody } from '@/apis/services/catalog/types';
 import { CreditType } from '@/apis/@types/common';
 import { useCreatePackageMutation, useUpdatePackageMutation } from '@/apis/services/catalog';
 import showSuccessMsg from '@/utils/showSuccessMsg';

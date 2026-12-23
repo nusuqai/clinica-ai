@@ -1,4 +1,4 @@
-import { Branch } from '@/apis/@types/branches';
+import { Branch } from '@/apis/services/branches/types';
 
 export interface BranchCardProps {
   branch: Branch;

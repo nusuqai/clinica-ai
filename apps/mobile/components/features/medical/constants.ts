@@ -1,6 +1,6 @@
 import { t } from 'i18next';
 import { ProcedureKind } from '@/apis/@types/common';
-import { HealthAnswer, HealthQuestion } from '@/apis/@types/medical';
+import { HealthAnswer, HealthQuestion } from '@/apis/services/medical/types';
 import { formatNumber } from '@/utils/format';
 
 export const PROCEDURE_KINDS: ProcedureKind[] = [

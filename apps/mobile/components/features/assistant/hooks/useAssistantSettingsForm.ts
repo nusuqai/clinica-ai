@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { t } from 'i18next';
-import { AlertVariable, StaffAssistantSettings } from '@/apis/@types/assistant';
+import { AlertVariable, StaffAssistantSettings } from '@/apis/services/assistant/types';
 import { useUpdateStaffAssistantSettingsMutation } from '@/apis/services/assistant';
 import showSuccessMsg from '@/utils/showSuccessMsg';
 

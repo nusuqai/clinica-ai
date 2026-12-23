@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { useRouter } from 'expo-router';
-import { CreateOperationBody, OperationPatient } from '@/apis/@types/operations';
+import { CreateOperationBody, OperationPatient } from '@/apis/services/operations/types';
 import { useCreateOperationMutation } from '@/apis/services/operations';
 import { OTHER_SERVICE, OperationPlaceType } from '../constants';
 

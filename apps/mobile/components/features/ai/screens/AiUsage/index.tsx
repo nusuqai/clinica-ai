@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import { t } from 'i18next';
-import { AI_USAGE_KINDS, AiUsageKind } from '@/apis/@types/ai';
+import { AI_USAGE_KINDS, AiUsageKind } from '@/apis/services/ai/types';
 import { Channel } from '@/apis/@types/common';
 import { useGetAiUsageQuery } from '@/apis/services/ai';
 import { AiUnitsSummary, BarRow } from '@/components/features/reports';

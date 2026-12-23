@@ -1,5 +1,5 @@
 import { t } from 'i18next';
-import { PatientPackageBalance } from '@/apis/@types/patientPackages';
+import { PatientPackageBalance } from '@/apis/services/patientPackages/types';
 
 export const remainingOf = (balance: PatientPackageBalance) =>
   Math.max(0, balance.total - balance.used);

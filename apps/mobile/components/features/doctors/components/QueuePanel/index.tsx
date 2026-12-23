@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { t } from 'i18next';
-import { QueueBooking } from '@/apis/@types/doctors';
+import { QueueBooking } from '@/apis/services/doctors/types';
 import {
   useAdvanceQueueMutation,
   useCheckInQueueBookingMutation,

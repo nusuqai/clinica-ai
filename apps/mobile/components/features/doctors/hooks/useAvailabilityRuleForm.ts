@@ -3,7 +3,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { useRouter } from 'expo-router';
 import { t } from 'i18next';
 import { AvailabilityMode, DayOfWeek, ID, QueueCapType } from '@/apis/@types/common';
-import { AvailabilityRule, AvailabilityRuleBody } from '@/apis/@types/doctors';
+import { AvailabilityRule, AvailabilityRuleBody } from '@/apis/services/doctors/types';
 import {
   useCreateAvailabilityRuleMutation,
   useUpdateAvailabilityRuleMutation,

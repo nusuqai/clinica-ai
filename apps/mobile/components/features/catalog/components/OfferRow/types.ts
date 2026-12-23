@@ -1,4 +1,4 @@
-import { Offer } from '@/apis/@types/catalog';
+import { Offer } from '@/apis/services/catalog/types';
 
 export interface OfferRowProps {
   offer: Offer;

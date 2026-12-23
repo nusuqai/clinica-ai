@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useRouter } from 'expo-router';
 import { t } from 'i18next';
-import { Service } from '@/apis/@types/catalog';
+import { Service } from '@/apis/services/catalog/types';
 import { useDeleteServiceMutation, useSetServiceActiveMutation } from '@/apis/services/catalog';
 import { showActions, showConfirm } from '@/components/shared/wrappers';
 import showSuccessMsg from '@/utils/showSuccessMsg';

@@ -3,10 +3,10 @@ import { Control, useForm, useWatch } from 'react-hook-form';
 import { usePreventRemove, useRouter } from 'expo-router';
 import dayjs from 'dayjs';
 import { t } from 'i18next';
-import { AvailableDay, DayAvailability } from '@/apis/@types/appointments';
+import { AvailableDay, DayAvailability } from '@/apis/services/appointments/types';
 import { ID } from '@/apis/@types/common';
-import { BranchOption } from '@/apis/@types/lookups';
-import { PatientOption } from '@/apis/@types/patients';
+import { BranchOption } from '@/apis/services/lookups/types';
+import { PatientOption } from '@/apis/services/patients/types';
 import {
   useCreateAppointmentMutation,
   useGetAvailableDaysQuery,

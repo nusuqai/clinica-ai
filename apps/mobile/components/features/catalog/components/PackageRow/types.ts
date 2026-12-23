@@ -1,4 +1,4 @@
-import { Package } from '@/apis/@types/catalog';
+import { Package } from '@/apis/services/catalog/types';
 
 export interface PackageRowProps {
   pkg: Package;

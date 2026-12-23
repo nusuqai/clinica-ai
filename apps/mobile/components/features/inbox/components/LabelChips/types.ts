@@ -1,4 +1,4 @@
-import { InboxLabel } from '@/apis/@types/inbox';
+import { InboxLabel } from '@/apis/services/inbox/types';
 
 export interface LabelChipsProps {
   labels: InboxLabel[];

@@ -1,4 +1,4 @@
-import { ConversationDetail, ThreadMessage } from '@/apis/@types/inbox';
+import { ConversationDetail, ThreadMessage } from '@/apis/services/inbox/types';
 
 export interface ComposerProps {
   conversation: ConversationDetail;

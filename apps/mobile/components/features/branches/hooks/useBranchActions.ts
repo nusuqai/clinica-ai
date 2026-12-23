@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { t } from 'i18next';
-import { Branch } from '@/apis/@types/branches';
+import { Branch } from '@/apis/services/branches/types';
 import {
   useDeleteBranchMutation,
   useSetBranchActiveMutation,

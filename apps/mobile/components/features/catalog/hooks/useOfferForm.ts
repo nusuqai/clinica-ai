@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useRouter } from 'expo-router';
 import { t } from 'i18next';
-import { Offer, OfferBody } from '@/apis/@types/catalog';
+import { Offer, OfferBody } from '@/apis/services/catalog/types';
 import { OfferType } from '@/apis/@types/common';
 import { useCreateOfferMutation, useUpdateOfferMutation } from '@/apis/services/catalog';
 import showSuccessMsg from '@/utils/showSuccessMsg';

@@ -4,7 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { t } from 'i18next';
 import { UploadFile } from '@/apis/@types/common';
-import { QuickReply } from '@/apis/@types/inbox';
+import { QuickReply } from '@/apis/services/inbox/types';
 import { useCreateQuickReplyMutation, useUpdateQuickReplyMutation } from '@/apis/services/inbox';
 import showSuccessMsg from '@/utils/showSuccessMsg';
 

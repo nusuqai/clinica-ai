@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { t } from 'i18next';
-import { StaffAssistantMember } from '@/apis/@types/assistant';
+import { StaffAssistantMember } from '@/apis/services/assistant/types';
 import {
   useSetMemberAssistantEnabledMutation,
   useUnlinkMemberWhatsappMutation,

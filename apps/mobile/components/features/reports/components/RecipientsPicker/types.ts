@@ -1,5 +1,5 @@
 import { ID } from '@/apis/@types/common';
-import { DataReportRecipient } from '@/apis/@types/reports';
+import { DataReportRecipient } from '@/apis/services/reports/types';
 
 export interface RecipientsPickerProps {
   candidates: DataReportRecipient[];

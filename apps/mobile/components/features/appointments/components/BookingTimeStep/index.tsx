@@ -1,7 +1,7 @@
 import { ScrollView, TouchableOpacity, View } from 'react-native';
 import dayjs from 'dayjs';
 import { t } from 'i18next';
-import { DayAvailability } from '@/apis/@types/appointments';
+import { DayAvailability } from '@/apis/services/appointments/types';
 import {
   DateField,
   EmptyState,

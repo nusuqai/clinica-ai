@@ -2,7 +2,7 @@ import { Fragment, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { t } from 'i18next';
-import { Slot } from '@/apis/@types/doctors';
+import { Slot } from '@/apis/services/doctors/types';
 import {
   useGetScheduleDayQuery,
   useSetBookingTimeMutation,

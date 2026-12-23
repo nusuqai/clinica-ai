@@ -1,4 +1,4 @@
-import { DayBooking } from '@/apis/@types/doctors';
+import { DayBooking } from '@/apis/services/doctors/types';
 
 export interface DayBookingRowProps {
   booking: DayBooking;

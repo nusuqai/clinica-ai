@@ -1,4 +1,4 @@
-import { ClinicMember } from '@/apis/@types/team';
+import { ClinicMember } from '@/apis/services/team/types';
 
 export interface MemberRowProps {
   member: ClinicMember;

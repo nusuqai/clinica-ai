@@ -1,4 +1,4 @@
-import { ConversationReminder, Escalation } from '@/apis/@types/inbox';
+import { ConversationReminder, Escalation } from '@/apis/services/inbox/types';
 
 export interface ThreadBannersProps {
   escalations: Escalation[];

@@ -1,4 +1,4 @@
-import { OperationPatient } from '@/apis/@types/operations';
+import { OperationPatient } from '@/apis/services/operations/types';
 
 export interface PatientPickerProps {
   value: OperationPatient | null;

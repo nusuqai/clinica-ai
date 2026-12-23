@@ -1,4 +1,4 @@
-import { WhatsappNumber } from '@/apis/@types/whatsapp';
+import { WhatsappNumber } from '@/apis/services/whatsapp/types';
 
 export interface NumberCardProps {
   number: WhatsappNumber;

@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useRouter } from 'expo-router';
 import { t } from 'i18next';
-import { BranchOption } from '@/apis/@types/lookups';
+import { BranchOption } from '@/apis/services/lookups/types';
 import { useSellPackageMutation } from '@/apis/services/patientPackages';
 import showSuccessMsg from '@/utils/showSuccessMsg';
 

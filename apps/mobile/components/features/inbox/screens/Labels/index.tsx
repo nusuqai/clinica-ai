@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import { t } from 'i18next';
-import { InboxLabel } from '@/apis/@types/inbox';
+import { InboxLabel } from '@/apis/services/inbox/types';
 import { useDeleteLabelMutation, useGetLabelsQuery } from '@/apis/services/inbox';
 import ScreenWrapper from '@/components/shared/layout/ScreenWrapper';
 import { EmptyState, IconButton, ListRow, ListSkeleton, QueryState } from '@/components/shared/ui';

@@ -1,5 +1,5 @@
 import { iconsListType } from '@/@types/mainTypes';
-import { AlertVariableSource, RoutableStaffEvent } from '@/apis/@types/assistant';
+import { AlertVariableSource, RoutableStaffEvent } from '@/apis/services/assistant/types';
 import { StaffEvent } from '@/apis/@types/common';
 
 export const BATCH_MINUTES_MIN = 1;

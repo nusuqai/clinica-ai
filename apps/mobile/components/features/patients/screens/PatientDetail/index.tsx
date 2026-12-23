@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { CreatePatientOutcome } from '@/apis/@types/patients';
+import { CreatePatientOutcome } from '@/apis/services/patients/types';
 import { useGetPatientQuery } from '@/apis/services/patients';
 import ScreenWrapper from '@/components/shared/layout/ScreenWrapper';
 import { Icon, IconButton, ListSkeleton, QueryState, Text } from '@/components/shared/ui';

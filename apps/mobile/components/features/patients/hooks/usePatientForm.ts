@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { useRouter } from 'expo-router';
 import { ID } from '@/apis/@types/common';
-import { PatientDetail } from '@/apis/@types/patients';
+import { PatientDetail } from '@/apis/services/patients/types';
 import { useCreatePatientMutation, useUpdatePatientMutation } from '@/apis/services/patients';
 import showSuccessMsg from '@/utils/showSuccessMsg';
 import { t } from 'i18next';

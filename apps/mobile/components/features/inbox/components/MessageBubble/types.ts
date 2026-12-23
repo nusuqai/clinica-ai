@@ -1,4 +1,4 @@
-import { ThreadMessage } from '@/apis/@types/inbox';
+import { ThreadMessage } from '@/apis/services/inbox/types';
 
 export interface MessageBubbleProps {
   message: ThreadMessage;
