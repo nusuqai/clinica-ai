@@ -13,6 +13,7 @@ import { RootState } from '@/redux';
 import { getSecureItem, setSecureItem, clearSecureStorage } from '@/utils/secureStorage';
 import tagTypes from './tagTypes';
 import { AuthTokenResponse } from './services/auth/types';
+import mockBaseQuery from './mocks/mockBaseQuery';
 
 const rawBaseQuery = fetchBaseQuery({
   baseUrl: `${DomainUrl}/api`,
@@ -57,11 +58,11 @@ const refreshAccessToken = async (
  * Base query with token refresh: on a 401 it refreshes the access token once
  * and retries the request; if the refresh fails the user is logged out.
  */
-const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> = async (
-  args,
-  api,
-  extraOptions
-) => {
+export const baseQueryWithReauth: BaseQueryFn<
+  string | FetchArgs,
+  unknown,
+  FetchBaseQueryError
+> = async (args, api, extraOptions) => {
   let result = await baseQueryWithRetry(args, api, extraOptions);
 
   const isAuthRequest = typeof args !== 'string' && args.url.startsWith('/auth/');
@@ -83,13 +84,16 @@ const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQue
 };
 
 /**
- * Base API. Feature endpoints are injected from `apis/services/<feature>.ts`
+ * Base API. Feature endpoints are injected from `apis/services/<feature>/index.ts`
  * with `api.injectEndpoints`, so every feature shares one cache and one set
  * of tags (see `tagTypes.ts`).
  */
 const api = createApi({
   reducerPath: 'splitApi',
-  baseQuery: baseQueryWithReauth,
+  // Real API — commented out while the UI runs on dummy data.
+  // To integrate: restore the line below, then delete `apis/mocks/` and the mockBaseQuery import.
+  // baseQuery: baseQueryWithReauth,
+  baseQuery: mockBaseQuery,
   tagTypes,
   endpoints: () => ({}),
 });

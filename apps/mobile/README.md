@@ -4,7 +4,7 @@ The clinic dashboard on a phone, for clinic managers, staff and doctors. Arabic-
 
 Built from [nova-expo-template](https://github.com/MahmoudSalah619/nova-expo-template) v5.0.0 (commit `7909b55`) (Expo SDK 58, React Native 0.88, React 19.3) and lives in `apps/mobile` of the Clinica monorepo.
 
-> **Status: UI only.** Every screen reads and writes through RTK Query endpoints, but no backend serves them yet. Until the Nest API is up, screens show their loading, empty and error states.
+> **Status: UI on dummy data.** Every screen reads and writes through RTK Query hooks, but the requests are answered by an in-app dummy-data layer (`apis/mocks/`) until the Nest API exists. Changes you make (book, edit, cancel…) live in memory until the app reloads.
 
 ## Run it
 
@@ -20,8 +20,21 @@ Set the API host in `.env` (defaults to `http://localhost:4000`):
 EXPO_PUBLIC_API_URL=https://api.example.com
 ```
 
-### Preview without a backend
-In development builds the login screen shows **Preview as admin** and **Preview as doctor**. They sign in a local, data-less user so you can walk through every screen and permission set. It is `__DEV__`-only and lives in `utils/devPreviewSession.ts` — **delete that file and the two buttons in `components/features/auth/screens/Login` when the API is integrated.**
+### Sign in with dummy data
+Any email and password work. The email picks the role:
+
+| Email contains | Signs in as |
+| --- | --- |
+| `doctor` | د. أحمد سامي — doctor shell |
+| `staff` | رحاب عادل — receptionist (staff role with limited permissions) |
+| anything else | هاني مراد — clinic admin |
+
+In development builds the login screen also has **Preview as admin / doctor** one-tap buttons.
+
+### Switching to the real API
+1. In `apis/index.ts`, restore `baseQuery: baseQueryWithReauth` and remove the `mockBaseQuery` line and import.
+2. Delete `apis/mocks/`, `utils/devPreviewSession.ts` and the two preview buttons in `components/features/auth/screens/Login`.
+3. Set `EXPO_PUBLIC_API_URL`.
 
 ## Scripts
 
