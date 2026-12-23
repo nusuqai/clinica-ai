@@ -29,6 +29,7 @@ export default function CountText({
 
   useEffect(() => {
     if (isReducedMotion) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reduced motion: jump straight to the final value
       setValue(to);
       return;
     }

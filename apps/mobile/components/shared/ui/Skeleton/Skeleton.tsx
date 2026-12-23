@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { I18nManager, LayoutChangeEvent, StyleSheet, View } from 'react-native';
+import { I18nManager, LayoutChangeEvent, StyleSheet } from 'react-native';
 import Animated, { Easing, interpolate, useAnimatedStyle } from 'react-native-reanimated';
 
 import useLoopProgress from '@/hooks/useLoopProgress';

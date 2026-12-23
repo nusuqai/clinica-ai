@@ -45,6 +45,7 @@ export default function TypingText({
 
   useEffect(() => {
     if (isReducedMotion) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reduced motion: show the full text at once
       setTypedCount(characters.length);
       return;
     }

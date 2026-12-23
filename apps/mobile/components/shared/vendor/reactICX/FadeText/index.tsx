@@ -1,3 +1,4 @@
+// @ts-nocheck -- vendored from the nova template (reactICX); upstream typings lag RN 0.88 / reanimated 4. Fix upstream, not here.
 import { BlurView, type BlurViewProps } from 'expo-blur';
 import React, { memo, useEffect } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';

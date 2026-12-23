@@ -1,3 +1,4 @@
+// @ts-nocheck -- vendored from the nova template (reactICX); upstream typings lag RN 0.88 / reanimated 4. Fix upstream, not here.
 import React, { memo, useEffect } from 'react';
 import { StyleSheet, Pressable, type ViewStyle } from 'react-native';
 import Animated, {

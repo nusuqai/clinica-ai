@@ -46,7 +46,7 @@ const renderSplit = (
  */
 const EFFECT_RENDERERS: { [E in MotionTextEffect]: EffectRenderer<E> } = {
   gradient: (
-    { effect, children, autoTranslate, colors, duration, hasGlow, ...textProps },
+    { effect: _effect, children, autoTranslate, colors, duration, hasGlow, ...textProps },
     translate
   ) => (
     <GradientText
@@ -57,7 +57,7 @@ const EFFECT_RENDERERS: { [E in MotionTextEffect]: EffectRenderer<E> } = {
       hasGlow={hasGlow}
     />
   ),
-  shimmer: ({ effect, children, autoTranslate, duration, ...textProps }, translate) => (
+  shimmer: ({ effect: _effect, children, autoTranslate, duration, ...textProps }, translate) => (
     <ShimmerText
       text={translate(children, autoTranslate)}
       textProps={textProps}
@@ -65,7 +65,7 @@ const EFFECT_RENDERERS: { [E in MotionTextEffect]: EffectRenderer<E> } = {
     />
   ),
   typing: (
-    { effect, children, autoTranslate, speed, delay, hasCursor, ...textProps },
+    { effect: _effect, children, autoTranslate, speed, delay, hasCursor, ...textProps },
     translate
   ) => (
     <TypingText
@@ -78,7 +78,16 @@ const EFFECT_RENDERERS: { [E in MotionTextEffect]: EffectRenderer<E> } = {
   ),
   words: renderSplit,
   letters: renderSplit,
-  count: ({ effect, autoTranslate, to, from, duration, delay, format, ...textProps }) => (
+  count: ({
+    effect: _effect,
+    autoTranslate: _autoTranslate,
+    to,
+    from,
+    duration,
+    delay,
+    format,
+    ...textProps
+  }) => (
     <CountText
       textProps={textProps}
       to={to}

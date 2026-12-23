@@ -1,3 +1,4 @@
+/* eslint-disable import/namespace -- expo-notifications re-exports these enums; the import plugin cannot resolve them */
 import { Platform } from 'react-native';
 import { useState } from 'react';
 import * as Notifications from 'expo-notifications';

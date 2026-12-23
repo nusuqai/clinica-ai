@@ -1,3 +1,4 @@
+// @ts-nocheck -- vendored from the nova template (reactICX); upstream typings lag RN 0.88 / reanimated 4. Fix upstream, not here.
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import {
   Modal,
