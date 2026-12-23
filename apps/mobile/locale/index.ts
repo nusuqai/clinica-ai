@@ -76,6 +76,8 @@ DefaultI18n.use(useLanguageStorage)
   .init({
     fallbackLng: DEFAULT_LOCALE,
     resources: locales,
+    // React Native renders text, not HTML: escaping would show names like "A & B" as entities.
+    interpolation: { escapeValue: false },
     react: {
       useSuspense: false,
     },
