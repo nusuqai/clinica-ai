@@ -63,6 +63,20 @@ export const updateClinicSchema = z.object({
 });
 export type UpdateClinicValues = z.infer<typeof updateClinicSchema>;
 
+/**
+ * A clinic admin created straight from the platform console: the login works
+ * with this email and password at once, and nothing is emailed.
+ */
+export const createClinicAdminSchema = z.object({
+  fullName: z.string().trim().min(2, "أدخل اسم المدير."),
+  email,
+  password: z
+    .string()
+    .min(8, "كلمة المرور يجب أن تكون 8 أحرف على الأقل.")
+    .max(72, "كلمة المرور طويلة جداً (72 حرفاً كحد أقصى)."),
+});
+export type CreateClinicAdminValues = z.infer<typeof createClinicAdminSchema>;
+
 /** The clinic's AI instructions (ClinicAiProfile): five optional free-text fields. */
 export const clinicAiProfileSchema = z.object({
   about: z.string(),

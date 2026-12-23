@@ -9,10 +9,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { findAuthUserIdByEmail } from "@/lib/supabase/auth-users";
 import { paginate, pageRequest } from "@/lib/pagination";
 import { ensureClinicAiCredit } from "@/server/services/aiCredit";
-import { seedDefaultClinicRoles } from "@/server/services/team";
+import { createAdminWithPassword, seedDefaultClinicRoles } from "@/server/services/team";
 import { setClinicKind } from "@/server/services/clinic-kind";
 import { saveClinicAiProfile } from "@/server/services/clinicAiProfile";
-import { clinicAiProfileSchema } from "@/lib/validations/platform";
+import { clinicAiProfileSchema, createClinicAdminSchema } from "@/lib/validations/platform";
 import { registerClinicDomain } from "@/lib/vercel/domains";
 import { createClinicLogoUploadUrl, CLINIC_LOGO_MAX_BYTES } from "@/lib/supabase/storage";
 import { sendClinicApprovedInvite, sendClinicCreatedInvite } from "@/lib/email/send-auth-email";
@@ -443,6 +443,21 @@ export async function updateClinic(clinicId: string, formData: FormData) {
   } catch (e) {
     return { error: e instanceof Error ? e.message : "فشل تحديث العيادة" };
   }
+}
+
+/**
+ * Add a clinic ADMIN with a login that works immediately: the platform admin
+ * types the email and password, and no confirmation or invite email is sent.
+ * The email does not have to be a real inbox.
+ */
+export async function createClinicAdminAction(clinicId: string, values: unknown) {
+  await requirePlatform();
+  const parsed = createClinicAdminSchema.safeParse(values);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "بيانات غير صالحة" };
+  const res = await createAdminWithPassword({ clinicId, ...parsed.data });
+  if (!res.ok) return { error: res.error };
+  revalidatePlatform();
+  return { success: true as const };
 }
 
 /**
