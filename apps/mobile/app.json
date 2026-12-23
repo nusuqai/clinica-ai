@@ -1,32 +1,29 @@
 {
   "expo": {
-    "name": "mobile",
-    "slug": "mobile",
+    "name": "Clinica",
+    "slug": "clinica-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/nova-icon.png",
-    "scheme": "myapp",
+    "icon": "./assets/images/clinica-logo.png",
+    "scheme": "clinica",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "userInterfaceStyle": "automatic",
       "infoPlist": {
-        "NSCameraUsageDescription": "This app uses the camera to take photos.",
-        "NSPhotoLibraryUsageDescription": "This app uses the photo library to select photos.",
-        "NSMicrophoneUsageDescription": "This app uses the microphone to record audio.",
-        "NSLocationWhenInUseUsageDescription": "This app uses location services to provide information about your current location.",
-        "NSLocationAlwaysUsageDescription": "This app uses location services to provide information about your current location.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "This app uses location services to provide information about your current location."
+        "NSCameraUsageDescription": "Clinica uses the camera to take photos you send to patients or attach to their records.",
+        "NSPhotoLibraryUsageDescription": "Clinica uses your photo library to attach images to conversations and patient records.",
+        "NSMicrophoneUsageDescription": "Clinica uses the microphone to record voice replies to patients."
       },
-      "bundleIdentifier": "com.nova.mobile"
+      "bundleIdentifier": "com.clinica.mobile"
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/nova-adaptive-icon.png",
-        "backgroundColor": "#4F46E5"
+        "foregroundImage": "./assets/images/clinica-logo.png",
+        "backgroundColor": "#FFFFFF"
       },
       "userInterfaceStyle": "automatic",
-      "package": "com.nova.mobile"
+      "package": "com.clinica.mobile"
     },
     "web": {
       "bundler": "metro",
@@ -38,23 +35,34 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/nova-logo.png",
+          "image": "./assets/images/clinica-logo.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#F5F6FA",
+          "backgroundColor": "#F0F4F8",
           "dark": {
-            "image": "./assets/images/nova-logo.png",
-            "backgroundColor": "#171A24"
+            "image": "./assets/images/clinica-logo.png",
+            "backgroundColor": "#0A0E16"
           }
         }
       ],
-      "expo-localization",
+      [
+        "expo-localization",
+        {
+          "supportsRTL": true
+        }
+      ],
       "expo-status-bar",
       "expo-web-browser",
-      "expo-font"
+      "expo-font",
+      "@react-native-community/datetimepicker",
+      "expo-audio",
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "supportsRTL": true
     }
   }
 }

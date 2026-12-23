@@ -12,12 +12,19 @@ interface TabItemProps {
 
 export default function TabItem({ icon, label, isFocused, onPress }: TabItemProps) {
   return (
-    <TouchableOpacity activeOpacity={0.7} onPress={onPress} style={styles.tab}>
+    <TouchableOpacity
+      activeOpacity={0.7}
+      onPress={onPress}
+      style={styles.tab}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: isFocused }}
+    >
       <Icon name={icon} size={22} color={isFocused ? 'tabSelected' : 'tabDefault'} />
       <Text
-        size={11}
+        numberOfLines={1}
+        size={10}
         fontFamily={isFocused ? 'font700' : 'font500'}
-        color={isFocused ? 'primary' : 'caption'}
+        color={isFocused ? 'heading' : 'caption'}
       >
         {label}
       </Text>

@@ -1,21 +1,19 @@
 import { useEffect, useState } from 'react';
+import type { Href } from 'expo-router';
+import restoreSession from '@/utils/restoreSession';
+import { getHomeRoute } from '@/utils/permissions';
 
+/** Restores a saved session and decides the first route: role home or login. */
 const useInitialRouting = () => {
-  const [targetPath, setTargetPath] = useState<string | null>(null);
+  const [targetPath, setTargetPath] = useState<Href | null>(null);
 
   useEffect(() => {
-    // Your auth logic
-    fakeAuthCheck().then((isSignedIn) => {
-      setTargetPath(isSignedIn ? '/(main)/(tabs)/Home' : '/(auth)/welcome');
+    restoreSession().then((user) => {
+      setTargetPath(user ? getHomeRoute(user) : '/(auth)/login');
     });
   }, []);
 
   return { targetPath };
-};
-
-// Simulate an async authentication check
-const fakeAuthCheck = async () => {
-  return new Promise((resolve) => setTimeout(() => resolve(false), 2000)); // Change to `true` for testing signed-in state
 };
 
 export default useInitialRouting;

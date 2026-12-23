@@ -1,17 +1,8 @@
 export type CustomScreenOptions = {
+  /** Translation key for the header title. A screen can override it at runtime with
+   *  `<Stack.Screen options={{ title: patient.fullName }} />` (shown untranslated). */
   title?: string;
   hasLogo?: boolean;
   isBackArrowHidden?: boolean;
-  isRightComponentHidden?: boolean;
-  isSmallTitleFont?: boolean;
-  orangeBackground?: boolean;
-  orangeTitle?: boolean;
-  boldTitle?: boolean;
   onPress?: () => void;
-};
-
-export type RootStackParamList = {
-  'screen1/index': CustomScreenOptions;
-  'screen2/index': CustomScreenOptions;
-  '(tabs)': { hasLogo: boolean }; // Example for tabs
 };

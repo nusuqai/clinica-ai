@@ -8,19 +8,10 @@ import { theme } from '@/utils/getTheme';
 const styles = StyleSheet.create({
   container: {
     gap: Spacing.x6,
-    paddingVertical: Spacing.x4,
-  },
-  brandMark: {
-    width: Spacing.x12,
-    height: Spacing.x12,
-    borderRadius: Radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: COLORS[theme].Surface.action,
-    marginBottom: Spacing.x5,
-    ...getShadow('md', theme, 'action'),
+    paddingVertical: Spacing.x8,
   },
   header: {
+    alignItems: 'center',
     gap: Spacing.x2,
   },
   formCard: {
@@ -32,28 +23,20 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS[theme].Surface.primary,
     ...getShadow('md', theme),
   },
-  optionsRow: {
+  forgot: {
+    alignSelf: 'flex-end',
+  },
+  devPreview: {
+    gap: Spacing.x2,
+    padding: Spacing.x3,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: COLORS[theme].border.primary,
+  },
+  devButtons: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  dividerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.x3,
-  },
-  dividerLine: {
-    flex: 1,
-  },
-  socialList: {
-    gap: Spacing.x3,
-  },
-  footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.x1,
-    paddingTop: Spacing.x2,
+    gap: Spacing.x2,
   },
 });
 

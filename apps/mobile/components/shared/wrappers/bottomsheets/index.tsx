@@ -1,17 +1,33 @@
 import { registerSheet, SheetDefinition } from 'react-native-actions-sheet';
-import RandomBottomSheet from './randomBottomSheet';
+import ConfirmSheet from './confirmSheet';
+import ActionsSheet from './actionsSheet';
+import InputSheet from './inputSheet';
+import {
+  ActionsSheetPayload,
+  ActionsSheetResult,
+  ConfirmSheetPayload,
+  ConfirmSheetResult,
+  InputSheetPayload,
+  InputSheetResult,
+} from './types';
 
-registerSheet('random-bottom-sheet', RandomBottomSheet);
+registerSheet('confirm-sheet', ConfirmSheet);
+registerSheet('actions-sheet', ActionsSheet);
+registerSheet('input-sheet', InputSheet);
 
-interface RandomBottomSheetProps {
-  title?: string;
-  decision?: boolean;
-}
 declare module 'react-native-actions-sheet' {
   interface Sheets {
-    'random-bottom-sheet': SheetDefinition<{
-      payload: RandomBottomSheetProps;
-      returnValue: RandomBottomSheetProps;
+    'confirm-sheet': SheetDefinition<{
+      payload: ConfirmSheetPayload;
+      returnValue: ConfirmSheetResult;
+    }>;
+    'actions-sheet': SheetDefinition<{
+      payload: ActionsSheetPayload;
+      returnValue: ActionsSheetResult;
+    }>;
+    'input-sheet': SheetDefinition<{
+      payload: InputSheetPayload;
+      returnValue: InputSheetResult;
     }>;
   }
 }

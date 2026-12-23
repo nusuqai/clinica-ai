@@ -3,6 +3,8 @@ import Toast from 'react-native-toast-message';
 import HandleErrors from '@/utils/handleErrors';
 
 jest.mock('react-native-toast-message', () => ({ show: jest.fn() }));
+// Return translation keys as-is so assertions don't depend on locale files.
+jest.mock('i18next', () => ({ t: (key: string) => key }));
 
 const lastToastMessage = () => (Toast.show as jest.Mock).mock.calls.at(-1)?.[0]?.text2;
 
@@ -20,7 +22,7 @@ describe('HandleErrors', () => {
     HandleErrors({ message: 'Boom' });
 
     expect(Toast.show).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'error', text1: 'Error' })
+      expect.objectContaining({ type: 'error', text1: 'ERROR' })
     );
   });
 
@@ -36,23 +38,22 @@ describe('HandleErrors', () => {
     expect(lastToastMessage()).toBe(expected);
   });
 
-  // BUG: `err && Object.keys(err)` is always truthy (an array), so the generic
-  // fallback is unreachable and `{}` produces a toast with an undefined message.
-  it.failing('falls back to a generic message for an empty error object', () => {
+  // Fixed: was a bug in the template version.
+  it('falls back to a generic message for an empty error object', () => {
     HandleErrors({});
 
-    expect(lastToastMessage()).toBe('خطأ غير متوقع!');
+    expect(lastToastMessage()).toBe('UNEXPECTED_ERROR');
   });
 
-  // BUG: a plain string error hits the "first field" branch and shows only its first character.
-  it.failing('shows a string error as-is', () => {
+  // Fixed: was a bug in the template version.
+  it('shows a string error as-is', () => {
     HandleErrors('Something went wrong');
 
     expect(lastToastMessage()).toBe('Something went wrong');
   });
 
-  // BUG: reading `err.details` on null throws instead of showing a toast.
-  it.failing('does not throw for a null error', () => {
+  // Fixed: was a bug in the template version.
+  it('does not throw for a null error', () => {
     expect(() => HandleErrors(null)).not.toThrow();
   });
 });

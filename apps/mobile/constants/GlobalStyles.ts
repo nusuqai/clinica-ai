@@ -6,22 +6,22 @@ import Spacing from './Spacing';
 const GLOBAL_STYLES = StyleSheet.create({
   /* FONTS */
   font300: {
-    fontFamily: 'cosmica_300',
+    fontFamily: 'clinica_300',
   },
   font400: {
-    fontFamily: 'cosmica_400',
+    fontFamily: 'clinica_400',
   },
   font500: {
-    fontFamily: 'cosmica_500',
+    fontFamily: 'clinica_500',
   },
   font600: {
-    fontFamily: 'cosmica_600',
+    fontFamily: 'clinica_600',
   },
   font700: {
-    fontFamily: 'cosmica_700',
+    fontFamily: 'clinica_700',
   },
   font800: {
-    fontFamily: 'cosmica_800',
+    fontFamily: 'clinica_800',
   },
   /* Containers */
   mainContainer: {

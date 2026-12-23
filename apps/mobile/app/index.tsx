@@ -1,21 +1,23 @@
-import { View, ActivityIndicator, StyleSheet } from 'react-native';
+import { ActivityIndicator, StyleSheet } from 'react-native';
+import { Redirect } from 'expo-router';
+import { ThemedView } from '@/components/shared/ui';
+import { COLORS } from '@/constants/Colors';
+import { theme } from '@/utils/getTheme';
 import useInitialRouting from '../hooks/useInitialRouting';
-import { Href, Redirect } from 'expo-router';
 
+/** Entry route: restores the session, then redirects to the role home or login. */
 const InitialScreen = () => {
   const { targetPath } = useInitialRouting();
 
-  // Show a loading indicator while checking auth state
   if (!targetPath) {
     return (
-      <View style={styles.container}>
-        <ActivityIndicator size="large" color="#0000ff" />
-      </View>
+      <ThemedView style={styles.container}>
+        <ActivityIndicator size="large" color={COLORS[theme].icon.action} />
+      </ThemedView>
     );
   }
 
-  // The screen will redirect based on routing logic
-  return <Redirect href={targetPath as Href} />;
+  return <Redirect href={targetPath} />;
 };
 
 const styles = StyleSheet.create({

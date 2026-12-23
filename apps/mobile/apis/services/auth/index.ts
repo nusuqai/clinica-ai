@@ -1,64 +1,39 @@
 import api from '@/apis';
-import { AuthTokenResponse, LoginBody, SignupBody, User } from './types';
+import { SuccessResponse } from '@/apis/@types/general';
+import { ForgotPasswordBody, LoginBody, LoginResponse, User } from './types';
 
 export const authApi = api.injectEndpoints({
   endpoints: (build) => ({
     getUserInfo: build.query<User, void>({
       query: () => ({
-        url: '/store-users/me/',
+        url: '/auth/me',
+        method: 'GET',
       }),
       providesTags: ['User'],
     }),
 
-    login: build.mutation<AuthTokenResponse, LoginBody>({
+    login: build.mutation<LoginResponse, LoginBody>({
       query: (body) => ({
-        url: '/auth/login/',
+        url: '/auth/login',
         method: 'POST',
-        body: { ...body, user_type: 'store_user' },
+        body,
       }),
       invalidatesTags: ['User'],
     }),
 
-    signup: build.mutation<AuthTokenResponse, SignupBody>({
+    forgotPassword: build.mutation<SuccessResponse, ForgotPasswordBody>({
       query: (body) => ({
-        url: '/store-users/me/',
+        url: '/auth/forgot-password',
         method: 'POST',
         body,
       }),
     }),
 
-    logout: build.mutation({
+    logout: build.mutation<SuccessResponse, void>({
       query: () => ({
-        url: '/auth/logout/',
+        url: '/auth/logout',
         method: 'POST',
       }),
-    }),
-
-    facebookLogin: build.mutation({
-      query: (body) => ({
-        url: '/users/facebook/',
-        method: 'POST',
-        body,
-      }),
-      invalidatesTags: ['User'],
-    }),
-
-    googleLogin: build.mutation({
-      query: (body) => ({
-        url: '/users/gmail/',
-        method: 'POST',
-        body,
-      }),
-      invalidatesTags: ['User'],
-    }),
-
-    appleLogin: build.mutation({
-      query: (body) => ({
-        url: '/users/apple/',
-        method: 'POST',
-        body,
-      }),
-      invalidatesTags: ['User'],
     }),
   }),
 });
@@ -66,9 +41,6 @@ export const authApi = api.injectEndpoints({
 export const {
   useGetUserInfoQuery,
   useLoginMutation,
-  useSignupMutation,
+  useForgotPasswordMutation,
   useLogoutMutation,
-  useFacebookLoginMutation,
-  useGoogleLoginMutation,
-  useAppleLoginMutation,
 } = authApi;

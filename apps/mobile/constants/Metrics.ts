@@ -29,6 +29,8 @@ const METRICS = {
   bottomTabsHeight: Platform.select({ android: 66, ios: 80 }),
   headerHeight: Constants.statusBarHeight,
   generalSpacingValue: WIDTH * 0.035,
+  /** Bottom space content needs so the floating tab bar never covers it. */
+  tabBarClearance: 104,
 };
 
 export default METRICS;

@@ -1,72 +1,97 @@
-import React from 'react';
-import { ActivityIndicator, View, StyleSheet } from 'react-native';
+import React, { JSX } from 'react';
+import { ActivityIndicator, View, StyleSheet, RefreshControl } from 'react-native';
 import { FlashList, FlashListProps } from '@shopify/flash-list';
-import GLOBAL_STYLES from '@/constants/GlobalStyles';
 import { COLORS } from '@/constants/Colors';
+import Spacing from '@/constants/Spacing';
 import { NoResults } from '@/components/shared/ui';
+import { theme } from '@/utils/getTheme';
 
 interface FlashListWrapperProps<T> extends Omit<FlashListProps<T>, 'data' | 'renderItem'> {
   data: T[] | undefined;
+  /** First load: shows `LoadingComponent` (or a spinner) instead of the list. */
   isLoading?: boolean;
+  /** A next page is loading: shows a spinner in the footer. */
+  isLoadingMore?: boolean;
   isRefreshing?: boolean;
-  estimatedItemSize?: number;
   gap?: number;
   renderItem: ({ item, index }: { item: T; index: number }) => JSX.Element;
   onEndReached?: () => void;
   onRefresh?: () => void;
-  ListFooterComponent?: JSX.Element;
+  /** Rendered while `isLoading` and there is no data yet (e.g. skeleton rows). */
+  LoadingComponent?: JSX.Element;
+  /** Rendered when loading finished with no items. Defaults to `NoResults`. */
+  EmptyComponent?: JSX.Element;
 }
 
-export default function FlashListWrapper<T extends { id: number }>({
+/**
+ * FlashList (v2) with loading, empty, refresh and load-more states built in.
+ * FlashList v2 measures items itself, so no `estimatedItemSize` is needed.
+ */
+export default function FlashListWrapper<T extends { id: string | number }>({
   data,
   isLoading,
-  isRefreshing,
-  estimatedItemSize,
+  isLoadingMore,
+  isRefreshing = false,
   gap,
   renderItem,
   onEndReached,
   onRefresh,
+  LoadingComponent,
+  EmptyComponent,
   ListFooterComponent,
   ...flashListProps
 }: FlashListWrapperProps<T>) {
-  const renderFooter = () => {
-    if (isLoading && data && data.length > 0) {
-      return <ActivityIndicator size="small" style={styles.footer} />;
-    }
-    return ListFooterComponent || null;
-  };
-
   if (isLoading && (!data || data.length === 0)) {
     return (
-      <View style={[GLOBAL_STYLES.rowCenter, GLOBAL_STYLES.fullSize]}>
-        <ActivityIndicator size="small" color={COLORS.light.icon.action} />
-      </View>
+      LoadingComponent || (
+        <View style={styles.centered}>
+          <ActivityIndicator size="small" color={COLORS[theme].icon.action} />
+        </View>
+      )
     );
   }
 
-  if (!isLoading && (!data || data.length === 0)) {
-    return <NoResults />;
-  }
+  const renderFooter = () => {
+    if (isLoadingMore) {
+      return <ActivityIndicator size="small" style={styles.footer} />;
+    }
+    return ListFooterComponent ? <>{ListFooterComponent}</> : null;
+  };
 
   return (
     <FlashList
       data={data}
       renderItem={renderItem}
-      ItemSeparatorComponent={() => <View style={{ height: gap || 0 }} />}
-      keyExtractor={(item: Record<string, string | number>) => String(item?.id)}
+      ItemSeparatorComponent={gap ? () => <View style={{ height: gap }} /> : undefined}
+      keyExtractor={(item) => String(item.id)}
       onEndReached={onEndReached}
-      refreshing={isRefreshing}
-      onRefresh={onRefresh}
+      onEndReachedThreshold={0.4}
+      refreshControl={
+        onRefresh ? (
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={onRefresh}
+            tintColor={COLORS[theme].icon.action}
+            colors={[COLORS[theme].icon.action]}
+          />
+        ) : undefined
+      }
+      ListEmptyComponent={EmptyComponent || <NoResults />}
       ListFooterComponent={renderFooter}
       showsVerticalScrollIndicator={false}
-      estimatedItemSize={estimatedItemSize || 200} // Adjust this based on your item size
       {...flashListProps}
     />
   );
 }
 
 const styles = StyleSheet.create({
+  centered: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: Spacing.x8,
+  },
   footer: {
-    marginVertical: 28,
+    marginVertical: Spacing.x7,
   },
 });

@@ -1,12 +1,19 @@
-import { isRejectedWithValue } from '@reduxjs/toolkit';
+import { isRejectedWithValue, Middleware } from '@reduxjs/toolkit';
 import HandleErrors from '@/utils/handleErrors';
 
-type NextFunction = (action: any) => void;
+type RejectedMeta = { arg?: { type?: 'query' | 'mutation' | 'infiniteQuery' } };
 
-const rtkQueryErrorLogger = () => (next: NextFunction) => (action: any) => {
+/**
+ * Shows a toast when a mutation fails. Failed queries are not toasted: each
+ * screen renders its own error state with a retry button instead.
+ */
+const rtkQueryErrorLogger: Middleware = () => (next) => (action) => {
   if (isRejectedWithValue(action)) {
-    // @ts-ignore
-    HandleErrors(action?.payload?.data);
+    const meta = action.meta as RejectedMeta;
+    if (meta?.arg?.type === 'mutation') {
+      const payload = action.payload as { data?: Record<string, unknown> } | undefined;
+      HandleErrors(payload?.data);
+    }
   }
 
   return next(action);

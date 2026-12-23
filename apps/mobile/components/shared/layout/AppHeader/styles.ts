@@ -28,14 +28,12 @@ export default StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: Spacing.x2,
   },
-  NotiNum: {
-    position: 'absolute',
-    top: 0,
-    end: 0,
-    zIndex: 1,
-  },
-  displayNone: {
-    display: 'none',
+  /** Same width as the back button so the title stays centered. */
+  rightSlot: {
+    minWidth: Spacing.x11,
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: Spacing.x2,
   },
   hiddenStyle: { opacity: 0, position: 'relative' },
 });

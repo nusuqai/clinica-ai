@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { SplashScreen } from 'expo-router';
 import * as Font from 'expo-font';
-import cosmica_300 from '@/assets/fonts/Cosmica-Light.otf';
-import cosmica_400 from '@/assets/fonts/Cosmica-Regular.otf';
-import cosmica_500 from '@/assets/fonts/Cosmica-Medium.otf';
-import cosmica_600 from '@/assets/fonts/Cosmica-SemiBold.otf';
-import cosmica_700 from '@/assets/fonts/Cosmica-Bold.otf';
-import cosmica_800 from '@/assets/fonts/Cosmica-ExtraBold.otf';
+import { Tajawal_300Light } from '@expo-google-fonts/tajawal/300Light';
+import { Tajawal_400Regular } from '@expo-google-fonts/tajawal/400Regular';
+import { Tajawal_500Medium } from '@expo-google-fonts/tajawal/500Medium';
+import { Cairo_600SemiBold } from '@expo-google-fonts/cairo/600SemiBold';
+import { Cairo_700Bold } from '@expo-google-fonts/cairo/700Bold';
+import { Cairo_800ExtraBold } from '@expo-google-fonts/cairo/800ExtraBold';
 
 /**
  * Loads fonts, then hides the native splash.
@@ -21,12 +21,13 @@ const useLoadResources = () => {
       try {
         // Load fonts or other resources here
         await Font.loadAsync({
-          cosmica_300,
-          cosmica_400,
-          cosmica_500,
-          cosmica_600,
-          cosmica_700,
-          cosmica_800,
+          // Same pair as the web dashboard: Tajawal for body text, Cairo for headings.
+          clinica_300: Tajawal_300Light,
+          clinica_400: Tajawal_400Regular,
+          clinica_500: Tajawal_500Medium,
+          clinica_600: Cairo_600SemiBold,
+          clinica_700: Cairo_700Bold,
+          clinica_800: Cairo_800ExtraBold,
         });
       } catch (e) {
         console.warn(e);

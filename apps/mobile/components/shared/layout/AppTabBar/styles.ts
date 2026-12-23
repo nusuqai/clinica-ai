@@ -30,7 +30,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: TAB_BAR_PADDING,
     bottom: TAB_BAR_PADDING,
-    left: 0,
+    start: 0,
     borderRadius: Radius.md,
     backgroundColor: COLORS[theme].Surface.actionSoft,
   },

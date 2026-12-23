@@ -1,32 +1,14 @@
-import MainScreenOptions, {
-  createScreenOptions,
-} from '@/components/shared/layout/MainScreenOptions';
-import { Stack } from 'expo-router';
+import { Redirect, Stack } from 'expo-router';
+import useSession from '@/hooks/useSession';
 
-export default function _layout() {
-  return (
-    <Stack screenOptions={MainScreenOptions}>
-      <Stack.Screen name="screen1/index" options={createScreenOptions({ title: 'APPEARANCE' })} />
-      <Stack.Screen name="screen2/index" options={createScreenOptions({ title: 'ROUTE_PARAMS' })} />
-      <Stack.Screen name="screen3/index" options={createScreenOptions({ title: 'FLASH_LIST' })} />
-      <Stack.Screen name="motion/index" options={createScreenOptions({ title: 'MOTION' })} />
-      <Stack.Screen
-        name="motion-text/index"
-        options={createScreenOptions({ title: 'TEXT_EFFECTS' })}
-      />
-      <Stack.Screen
-        name="motion-button/index"
-        options={createScreenOptions({ title: 'BUTTON_EFFECTS' })}
-      />
-      <Stack.Screen name="skeleton/index" options={createScreenOptions({ title: 'SKELETON' })} />
-      <Stack.Screen
-        name="notifications/index"
-        options={createScreenOptions({
-          title: 'NOTIFICATIONS',
-          isRightComponentHidden: true,
-        })}
-      />
-      <Stack.Screen name="(tabs)" options={createScreenOptions({ hasLogo: true })} />
-    </Stack>
-  );
+/**
+ * Signed-in area. Each feature folder (appointments/, patients/, ...) has its
+ * own Stack layout with titled headers; the role tab shells live in admin/ and doctor/.
+ */
+export default function MainLayout() {
+  const { user } = useSession();
+
+  if (!user) return <Redirect href="/(auth)/login" />;
+
+  return <Stack screenOptions={{ headerShown: false }} />;
 }

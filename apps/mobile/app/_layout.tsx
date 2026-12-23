@@ -16,6 +16,9 @@ import { COLORS } from '@/constants/Colors';
 import { theme } from '@/utils/getTheme';
 import AnimatedSplash from '@/components/shared/layout/AnimatedSplash';
 import ScreenErrorFallback from '@/components/shared/layout/ScreenErrorFallback';
+// Side effects: initialise i18n (Arabic-first, RTL) and register the shared bottom sheets.
+import '@/locale';
+import '@/components/shared/wrappers/bottomsheets';
 
 /**
  * If a screen throws while rendering, show ScreenErrorFallback in its place

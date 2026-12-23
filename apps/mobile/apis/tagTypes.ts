@@ -1,3 +1,44 @@
-const tagTypes = ['User'];
+/** Every RTK Query cache tag used by `apis/services/**`. Keep in one place. */
+const tagTypes = [
+  'User',
+  'Dashboard',
+  'Appointment',
+  'AppointmentSlot',
+  'TreatmentRecord',
+  'HealthProfile',
+  'Attachment',
+  'Patient',
+  'PatientPackage',
+  'Doctor',
+  'DoctorService',
+  'AvailabilityRule',
+  'Slot',
+  'Queue',
+  'Specialty',
+  'Category',
+  'Service',
+  'Package',
+  'Offer',
+  'Branch',
+  'Clinic',
+  'TeamMember',
+  'ClinicRole',
+  'StaffAssistant',
+  'MemberWhatsapp',
+  'Conversation',
+  'Message',
+  'QuickReply',
+  'InboxLabel',
+  'Operation',
+  'Knowledge',
+  'AiSettings',
+  'AiUsage',
+  'Report',
+  'ReportSettings',
+  'WhatsappTemplate',
+  'WhatsappNumber',
+] as const;
+
+export type TagType = (typeof tagTypes)[number];
 
 export default tagTypes;

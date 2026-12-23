@@ -11,7 +11,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import NovaLogo from '@/assets/images/nova-logo.png';
+import NovaLogo from '@/assets/images/clinica-logo.png';
 import { Text } from '@/components/shared/ui';
 import styles from './styles';
 import { AnimatedSplashProps } from './types';

@@ -2,77 +2,77 @@ import {
   createApi,
   fetchBaseQuery,
   retry,
-  BaseQueryApi,
-  FetchBaseQueryError,
+  BaseQueryFn,
   FetchArgs,
+  FetchBaseQueryError,
 } from '@reduxjs/toolkit/query/react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import DomainUrl from '@/apis/Domain';
 import { login, logout } from '@/redux/authReducer';
 import { RootState } from '@/redux';
+import { getSecureItem, setSecureItem, clearSecureStorage } from '@/utils/secureStorage';
 import tagTypes from './tagTypes';
-import { clearSecureStorage, getSecureItem, setSecureItem } from '@/utils/secureStorage';
 import { AuthTokenResponse } from './services/auth/types';
 
-const rawBaseQuery = (baseUrl: string) =>
-  fetchBaseQuery({
-    baseUrl,
-    prepareHeaders: (headers, { getState }) => {
-      const { token } = (getState() as RootState).auth;
-      if (token && !headers.has('Authorization')) {
-        headers.set('Authorization', `Token ${token}`);
-      }
-      return headers;
-    },
-  });
+const rawBaseQuery = fetchBaseQuery({
+  baseUrl: `${DomainUrl}/api`,
+  prepareHeaders: async (headers, { getState }) => {
+    const { token } = (getState() as RootState).auth;
+    if (token && !headers.has('Authorization')) {
+      headers.set('Authorization', `Bearer ${token}`);
+    }
+    const lang = await AsyncStorage.getItem('lang');
+    headers.set('Accept-Language', lang === 'en' ? 'en' : 'ar');
+    return headers;
+  },
+});
 
-// Create our baseQuery instance
-const baseQuery = async (args: FetchArgs, api: BaseQueryApi, extraOptions: object) => {
-  const lang = await AsyncStorage.getItem('lang');
-  const languageText = lang?.includes('ar') ? 'ar' : 'en';
+const baseQueryWithRetry = retry(rawBaseQuery, { maxRetries: 0 });
 
-  const baseUrl = `${DomainUrl}/${languageText}/api`;
+/** One refresh at a time: parallel 401s wait for the same refresh request. */
+let refreshPromise: Promise<string | null> | null = null;
 
-  return rawBaseQuery(baseUrl)(args, api, extraOptions);
+const refreshAccessToken = async (
+  api: Parameters<BaseQueryFn>[1],
+  extraOptions: object
+): Promise<string | null> => {
+  const refreshToken = await getSecureItem('refreshToken');
+  if (!refreshToken) return null;
+
+  const result = await rawBaseQuery(
+    { url: '/auth/refresh', method: 'POST', body: { refreshToken } },
+    api,
+    extraOptions
+  );
+  const data = result.data as AuthTokenResponse | undefined;
+  if (!data?.accessToken) return null;
+
+  await setSecureItem('token', data.accessToken);
+  if (data.refreshToken) await setSecureItem('refreshToken', data.refreshToken);
+  api.dispatch(login(data.accessToken));
+  return data.accessToken;
 };
 
-const baseQueryWithRetry = retry(baseQuery, { maxRetries: 0 });
-
-const baseQueryWithReauth = async (args: FetchArgs, api: BaseQueryApi, extraOptions: object) => {
+/**
+ * Base query with token refresh: on a 401 it refreshes the access token once
+ * and retries the request; if the refresh fails the user is logged out.
+ */
+const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> = async (
+  args,
+  api,
+  extraOptions
+) => {
   let result = await baseQueryWithRetry(args, api, extraOptions);
 
-  const getNewAccessToken = async () => {
-    const refreshToken = await getSecureItem('refreshToken');
+  const isAuthRequest = typeof args !== 'string' && args.url.startsWith('/auth/');
+  if (result.error?.status === 401 && !isAuthRequest) {
+    refreshPromise = refreshPromise || refreshAccessToken(api, extraOptions);
+    const newToken = await refreshPromise.finally(() => {
+      refreshPromise = null;
+    });
 
-    const refreshResult = (await baseQueryWithRetry(
-      {
-        url: '/token/refresh/',
-        method: 'post',
-        body: { refresh: refreshToken },
-      },
-      api,
-      extraOptions
-    )) as { data: AuthTokenResponse };
-
-    return refreshResult;
-  };
-
-  const saveTheNewAccessTokenAndRetrySameRequest = async (newAccessToken: string) => {
-    await setSecureItem('token', newAccessToken);
-    api.dispatch(login(newAccessToken));
-    result = (await baseQueryWithRetry(args, api, extraOptions)) as {
-      error: FetchBaseQueryError;
-    };
-  };
-
-  // @ts-ignore
-  const isTokenExpire = result?.error?.data?.code?.includes('token_not_valid');
-
-  if (isTokenExpire) {
-    const refreshResult = await getNewAccessToken();
-
-    if (refreshResult.data?.access) {
-      await saveTheNewAccessTokenAndRetrySameRequest(refreshResult.data?.access);
+    if (newToken) {
+      result = await baseQueryWithRetry(args, api, extraOptions);
     } else {
       await clearSecureStorage();
       api.dispatch(logout());
@@ -83,34 +83,14 @@ const baseQueryWithReauth = async (args: FetchArgs, api: BaseQueryApi, extraOpti
 };
 
 /**
- * Create a base API to inject endpoints into elsewhere.
- * Components using this API should import from the injected site,
- * in order to get the appropriate types,
- * and to ensure that the file injecting the endpoints is loaded
+ * Base API. Feature endpoints are injected from `apis/services/<feature>.ts`
+ * with `api.injectEndpoints`, so every feature shares one cache and one set
+ * of tags (see `tagTypes.ts`).
  */
 const api = createApi({
-  /**
-   * `reducerPath` is optional and will not be required by most users.
-   * This is useful if you have multiple API definitions,
-   * e.g. where each has a different domain, with no interaction between endpoints.
-   * Otherwise, a single API definition should be used in order to support tag invalidation,
-   * among other features
-   */
   reducerPath: 'splitApi',
-  /**
-   * A bare bones base query would just be `baseQuery: fetchBaseQuery({ baseUrl: '/' })`
-   */
   baseQuery: baseQueryWithReauth,
-  /**
-   * Tag types must be defined in the original API definition
-   * for any tags that would be provided by injected endpoints
-   */
   tagTypes,
-  /**
-   * This api has endpoints injected in adjacent files,
-   * which is why no endpoints are shown below.
-   * If you want all endpoints defined in the same file, they could be included here instead
-   */
   endpoints: () => ({}),
 });
 

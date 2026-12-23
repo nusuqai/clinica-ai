@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   Easing,
+  ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -16,40 +17,56 @@ import styles, { TAB_BAR_PADDING, TAB_GAP } from './styles';
 // Props that expo-router's <Tabs tabBar={...} /> passes to a custom tab bar.
 type BottomTabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>>[0];
 
-// Icon mapping for routes (route names are matched case-insensitively)
-const TAB_ICONS: Record<string, iconsListType> = {
-  home: 'home',
-  favourites: 'heart',
-  explore: 'compass',
-  profile: 'user',
+interface AppTabBarProps extends BottomTabBarProps {
+  /** Icon per route name. */
+  icons: Record<string, iconsListType>;
+  /** Route names to leave out (tabs the user has no permission for). */
+  hiddenRoutes?: string[];
+}
+
+const INDICATOR_TIMING = {
+  duration: 260,
+  easing: Easing.out(Easing.cubic),
+  reduceMotion: ReduceMotion.System,
 };
-
-const INDICATOR_TIMING = { duration: 260, easing: Easing.out(Easing.cubic) };
-
-const capitalize = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 
 /**
  * Floating tab bar. The active pill slides to the selected tab.
+ * In RTL the row is mirrored, so the pill offset is measured from the start edge.
  */
-const TabBar = ({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) => {
+const TabBar = ({
+  state,
+  descriptors,
+  emitter,
+  navigateToTab,
+  icons,
+  hiddenRoutes = [],
+}: AppTabBarProps) => {
   const insets = useSafeAreaInsets();
   const [barWidth, setBarWidth] = useState(0);
   const indicatorX = useSharedValue(0);
 
-  const tabCount = state.routes.length;
+  const visibleRoutes = state.routes.filter((route) => !hiddenRoutes.includes(route.name));
+  const focusedKey = state.routes[state.index]?.key;
+  const visibleIndex = Math.max(
+    0,
+    visibleRoutes.findIndex((route) => route.key === focusedKey)
+  );
+
+  const tabCount = visibleRoutes.length;
   const tabWidth =
     barWidth > 0 ? (barWidth - TAB_BAR_PADDING * 2 - TAB_GAP * (tabCount - 1)) / tabCount : 0;
 
   useEffect(() => {
     if (!tabWidth) return;
     indicatorX.value = withTiming(
-      TAB_BAR_PADDING + state.index * (tabWidth + TAB_GAP),
+      TAB_BAR_PADDING + visibleIndex * (tabWidth + TAB_GAP),
       INDICATOR_TIMING
     );
-  }, [state.index, tabWidth, indicatorX]);
+  }, [visibleIndex, tabWidth, indicatorX]);
 
   const indicatorStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: indicatorX.value }],
+    start: indicatorX.value,
   }));
 
   const handleLayout = (event: LayoutChangeEvent) => {
@@ -77,20 +94,15 @@ const TabBar = ({ state, descriptors, emitter, navigateToTab }: BottomTabBarProp
             style={[styles.indicator, { width: tabWidth }, indicatorStyle]}
           />
         )}
-        {state.routes.map((route, index) => {
+        {visibleRoutes.map((route) => {
           const { options } = descriptors[route.key];
-          const label =
-            typeof options.tabBarLabel === 'string'
-              ? options.tabBarLabel
-              : typeof options.title === 'string'
-                ? options.title
-                : capitalize(route.name);
-          const isFocused = state.index === index;
+          const label = typeof options.title === 'string' ? options.title : route.name;
+          const isFocused = route.key === focusedKey;
 
           return (
             <TabItem
               key={route.key}
-              icon={TAB_ICONS[route.name.toLowerCase()] || 'home'}
+              icon={icons[route.name] ?? 'home'}
               label={label}
               isFocused={isFocused}
               onPress={() => handlePress(route, isFocused)}

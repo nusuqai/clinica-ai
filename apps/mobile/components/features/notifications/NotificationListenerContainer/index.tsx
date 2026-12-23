@@ -7,7 +7,8 @@ import { useNavigation } from 'expo-router';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
-    shouldShowAlert: true,
+    shouldShowBanner: true,
+    shouldShowList: true,
     shouldPlaySound: false,
     shouldSetBadge: false,
   }),
@@ -16,8 +17,8 @@ Notifications.setNotificationHandler({
 export default function NotificationListnerContainer() {
   const navigation = useNavigation();
 
-  const notificationListener = useRef<Notifications.Subscription | undefined>();
-  const responseListener = useRef<Notifications.Subscription | undefined>();
+  const notificationListener = useRef<Notifications.Subscription | undefined>(undefined);
+  const responseListener = useRef<Notifications.Subscription | undefined>(undefined);
 
   // GETTING NOTIFICATION DEVICE TOKEN
   const deviceToken = useNotificationsToken();
