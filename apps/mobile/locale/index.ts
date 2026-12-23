@@ -51,10 +51,14 @@ const applyLanguage = (lang: string) => {
   }
 };
 
+/** Web static rendering runs in Node, where AsyncStorage (window.localStorage) doesn't exist. */
+const isStaticRender = Platform.OS === 'web' && typeof window === 'undefined';
+
 const useLanguageStorage: LanguageDetectorAsyncModule = {
   type: 'languageDetector',
   async: true,
   detect: (callback) => {
+    if (isStaticRender) return callback(DEFAULT_LOCALE);
     AsyncStorage.getItem('lang').then((savedLang) => {
       // First launch: Arabic unless the device is set to English
       const lang = savedLang || defaultLang;
@@ -65,6 +69,7 @@ const useLanguageStorage: LanguageDetectorAsyncModule = {
   },
   init: () => null,
   cacheUserLanguage: (language: string) => {
+    if (isStaticRender) return;
     AsyncStorage.setItem('lang', language);
     applyLanguage(language);
   },

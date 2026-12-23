@@ -13,7 +13,7 @@ const baseUser: User = {
   branchIds: [],
   doctorId: null,
   assistantEnabled: false,
-  clinic: { id: 'c1', name: 'Clinic', slug: 'clinic', kind: 'CLINIC', logoUrl: null },
+  clinic: { id: 'c1', name: 'Clinic', slug: 'clinic', kind: 'CENTER', logoUrl: null },
 };
 
 describe('hasPermission', () => {
@@ -31,7 +31,9 @@ describe('hasPermission', () => {
   });
 
   it('gives doctors no admin permissions', () => {
-    expect(hasPermission({ ...baseUser, role: 'DOCTOR', permissions: ['reports'] }, 'reports')).toBe(false);
+    expect(
+      hasPermission({ ...baseUser, role: 'DOCTOR', permissions: ['reports'] }, 'reports')
+    ).toBe(false);
   });
 });
 

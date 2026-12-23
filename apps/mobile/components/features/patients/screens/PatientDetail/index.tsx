@@ -5,6 +5,13 @@ import { CreatePatientOutcome } from '@/apis/@types/patients';
 import { useGetPatientQuery } from '@/apis/services/patients';
 import ScreenWrapper from '@/components/shared/layout/ScreenWrapper';
 import { Icon, IconButton, ListSkeleton, QueryState, Text } from '@/components/shared/ui';
+import { PatientAppointmentsSection } from '@/components/features/appointments';
+import {
+  PatientHealthProfileSection,
+  PatientTreatmentSection,
+} from '@/components/features/medical';
+import { PatientOperationsSection } from '@/components/features/operations';
+import { PatientPackagesSection } from '@/components/features/patientPackages';
 import useSession from '@/hooks/useSession';
 import PatientHeaderCard from '../../components/PatientHeaderCard';
 import styles from './styles';
@@ -68,7 +75,17 @@ export default function PatientDetail() {
         onRetry={refetch}
         loading={<ListSkeleton rows={4} variant="row" />}
       >
-        {!!patient && <PatientHeaderCard patient={patient} />}
+        {!!patient && (
+          <View style={styles.sections}>
+            <PatientHeaderCard patient={patient} />
+            {/* Each section checks its own permission and hides itself without it. */}
+            <PatientAppointmentsSection patientId={patient.id} />
+            <PatientPackagesSection patientId={patient.id} />
+            <PatientOperationsSection patientId={patient.id} />
+            <PatientHealthProfileSection patientId={patient.id} />
+            <PatientTreatmentSection patientId={patient.id} />
+          </View>
+        )}
       </QueryState>
     </ScreenWrapper>
   );

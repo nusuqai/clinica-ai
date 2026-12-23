@@ -5,6 +5,10 @@ import Spacing from '@/constants/Spacing';
 import { theme } from '@/utils/getTheme';
 
 const styles = StyleSheet.create({
+  sections: {
+    gap: Spacing.x4,
+    paddingBottom: Spacing.x10,
+  },
   notice: {
     flexDirection: 'row',
     alignItems: 'center',

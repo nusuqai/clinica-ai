@@ -3,7 +3,10 @@ import restoreSession from '../restoreSession';
 import { clearSecureStorage, getSecureItem } from '@/utils/secureStorage';
 
 const mockDispatch = jest.fn();
-jest.mock('@/redux', () => ({ __esModule: true, default: { dispatch: (a: unknown) => mockDispatch(a) } }));
+jest.mock('@/redux', () => ({
+  __esModule: true,
+  default: { dispatch: (a: unknown) => mockDispatch(a) },
+}));
 jest.mock('@/redux/authReducer', () => ({
   login: (token: string) => ({ type: 'login', payload: token }),
   setUserInfo: (user: unknown) => ({ type: 'setUserInfo', payload: user }),
@@ -48,7 +51,9 @@ describe('restoreSession', () => {
 
   it('clears storage when the stored user is corrupt', async () => {
     await AsyncStorage.setItem('remember_me', 'true');
-    mockedGet.mockImplementation((key: string) => Promise.resolve(key === 'token' ? 'abc' : '{bad'));
+    mockedGet.mockImplementation((key: string) =>
+      Promise.resolve(key === 'token' ? 'abc' : '{bad')
+    );
     expect(await restoreSession()).toBeNull();
     expect(mockedClear).toHaveBeenCalled();
   });
