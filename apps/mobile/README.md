@@ -2,7 +2,7 @@
 
 The clinic dashboard on a phone, for clinic managers, staff and doctors. Arabic-first (RTL) with English, light and dark themes.
 
-Built from [nova-expo-template](https://github.com/) v5.0.0 (Expo SDK 58, React Native 0.88, React 19.3) and lives in `apps/mobile` of the Clinica monorepo.
+Built from [nova-expo-template](https://github.com/MahmoudSalah619/nova-expo-template) v5.0.0 (commit `7909b55`) (Expo SDK 58, React Native 0.88, React 19.3) and lives in `apps/mobile` of the Clinica monorepo.
 
 > **Status: UI only.** Every screen reads and writes through RTK Query endpoints, but no backend serves them yet. Until the Nest API is up, screens show their loading, empty and error states.
 
