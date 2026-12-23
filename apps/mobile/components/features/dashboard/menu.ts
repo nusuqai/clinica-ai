@@ -55,7 +55,7 @@ export const ADMIN_MENU: MenuGroup[] = [
         key: 'specialties',
         label: 'NAV_SPECIALTIES',
         icon: 'tags',
-        href: '/catalog/specialties',
+        href: '/specialties',
         permissions: ['clinic'],
         isHiddenForSoloDoctor: true,
       },
