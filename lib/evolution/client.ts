@@ -496,3 +496,58 @@ export async function findChatMessages(
   );
   return { records: res.messages?.records ?? [], pages: res.messages?.pages ?? 0 };
 }
+
+type StoredKey = { remoteJid?: string; remoteJidAlt?: string; senderPn?: string };
+
+const keyOf = (r: Record<string, unknown>): StoredKey =>
+  (r.key && typeof r.key === "object" ? r.key : {}) as StoredKey;
+
+/**
+ * The hidden-number id (`…@lid`) of a stored message. Evolution's webhook
+ * overwrites a hidden-number key with the phone (`remoteJid = remoteJidAlt`)
+ * before sending it, so the link between the two is lost there; the copy it
+ * stored keeps both. Null when the message isn't stored (yet) or has no LID.
+ */
+export async function findStoredMessageLid(
+  instanceName: string,
+  messageId: string
+): Promise<string | null> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const res = await evo<{ messages?: { records?: Record<string, unknown>[] } }>(
+      "POST",
+      `/chat/findMessages/${enc(instanceName)}`,
+      { where: { key: { id: messageId } }, page: 1, offset: 1 }
+    );
+    const key = res.messages?.records?.[0] ? keyOf(res.messages.records[0]) : null;
+    if (key) {
+      return (
+        [key.remoteJid, key.remoteJidAlt, key.senderPn].find((j) => j?.endsWith("@lid")) ?? null
+      );
+    }
+    // Evolution may store the message a moment after the webhook fires.
+    if (attempt === 0) await new Promise((r) => setTimeout(r, 1000));
+  }
+  return null;
+}
+
+/**
+ * The phone of a hidden-number chat, when any message stored in it carries
+ * one (WhatsApp shares it on some messages, e.g. the clinic's own sends, as
+ * `remoteJidAlt` / `senderPn`). Null when none does.
+ */
+export async function findLidChatPhone(
+  instanceName: string,
+  lidJid: string
+): Promise<string | null> {
+  const res = await evo<{ messages?: { records?: Record<string, unknown>[] } }>(
+    "POST",
+    `/chat/findMessages/${enc(instanceName)}`,
+    { where: { key: { remoteJid: lidJid } }, page: 1, offset: 100 }
+  );
+  for (const r of res.messages?.records ?? []) {
+    const k = keyOf(r);
+    const jid = [k.remoteJidAlt, k.senderPn].find((j) => j?.endsWith("@s.whatsapp.net"));
+    if (jid) return jid.split("@")[0].replace(/\D/g, "") || null;
+  }
+  return null;
+}

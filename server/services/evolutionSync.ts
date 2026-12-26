@@ -7,6 +7,7 @@ import type { InboundWhatsAppMessage } from "@/lib/meta/whatsapp-inbound";
 import {
   downloadMessageMedia,
   findChatMessages,
+  findLidChatPhone,
   findSavedContactName,
 } from "@/lib/evolution/client";
 import { parseEvolutionRecord, type EvolutionRecord } from "@/lib/evolution/inbound";
@@ -303,7 +304,10 @@ export async function recordPhoneMessage(
       userId: envelope.userId,
       name: "", // the clinic's own pushName must not become the contact's name
     },
-    { savedNameFor: (p) => findSavedContactName(instanceName, p) }
+    {
+      savedNameFor: (p) => findSavedContactName(instanceName, p),
+      phoneForLid: (lid) => findLidChatPhone(instanceName, lid),
+    }
   );
   if (await claimOwnEcho(conversation.id, record)) return;
 

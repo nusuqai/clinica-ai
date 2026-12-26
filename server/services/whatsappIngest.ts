@@ -19,7 +19,7 @@ import { OPT_OUT_CONFIRMATION, detectOptOutReply } from "@/server/services/campa
 import { contactAddress } from "@/lib/campaigns/shared";
 import { resolveActiveSession } from "@/server/services/agentSession";
 import { sendWhatsAppText } from "@/lib/whatsapp/transport";
-import { findSavedContactName } from "@/lib/evolution/client";
+import { findLidChatPhone, findSavedContactName } from "@/lib/evolution/client";
 
 /**
  * Routes one inbound WhatsApp message to its handler — shared by the Meta Cloud
@@ -55,7 +55,10 @@ export async function processInboundWhatsApp(
         creds.clinicId,
         { phone, userId, name },
         creds.provider === "EVOLUTION"
-          ? { savedNameFor: (p) => findSavedContactName(creds.instanceName, p) }
+          ? {
+              savedNameFor: (p) => findSavedContactName(creds.instanceName, p),
+              phoneForLid: (lid) => findLidChatPhone(creds.instanceName, lid),
+            }
           : {}
       );
 
@@ -254,13 +257,22 @@ async function answerOptOut(
  */
 export async function resolveConversation(
   clinicId: string,
-  { phone, userId, name }: { phone: string | null; userId: string | null; name: string },
+  {
+    phone: knownPhone,
+    userId,
+    name,
+  }: { phone: string | null; userId: string | null; name: string },
   opts: {
     /** Evolution: the clinic's address-book name for a phone (null if not saved).
      *  Asked only when a conversation first learns its phone. */
     savedNameFor?: (phone: string) => Promise<string | null>;
+    /** Evolution: the phone of a hidden-number chat, from its stored messages.
+     *  Asked only before opening a new hidden-id-only thread, so a person
+     *  already known by phone isn't split in two. */
+    phoneForLid?: (lidJid: string) => Promise<string | null>;
   } = {}
 ) {
+  let phone = knownPhone;
   const savedName = async (p: string): Promise<string | null> =>
     opts.savedNameFor
       ? opts.savedNameFor(p).catch((e) => {
@@ -274,6 +286,12 @@ export async function resolveConversation(
         where: { clinicId_whatsappUserId: { clinicId, whatsappUserId: userId } },
       }))) ||
     null;
+  if (!conversation && !phone && userId?.endsWith("@lid") && opts.phoneForLid) {
+    phone = await opts.phoneForLid(userId).catch((e) => {
+      console.warn("[wa] hidden-number phone lookup failed:", e);
+      return null;
+    });
+  }
   const byPhone = phone
     ? await prisma.conversation.findUnique({
         where: { clinicId_whatsappPhone: { clinicId, whatsappPhone: phone } },

@@ -4,6 +4,7 @@ import { getInstanceOwner } from "@/lib/evolution/client";
 import { evolutionEventName, parseEvolutionMessages } from "@/lib/evolution/inbound";
 import { processInboundWhatsApp } from "@/server/services/whatsappIngest";
 import { recordPhoneMessage } from "@/server/services/evolutionSync";
+import { findStoredMessageLid } from "@/lib/evolution/client";
 import { parseEvolutionStatuses } from "@/lib/whatsapp/status";
 import { applyDeliveryUpdates } from "@/server/services/messageStatus";
 import { pauseCampaignsOnNumber } from "@/server/services/campaigns/lifecycle";
@@ -82,6 +83,17 @@ export async function POST(
   const transport = { provider: "EVOLUTION", ...config } as const;
   for (const record of records) {
     try {
+      // Evolution's webhook swaps a hidden-number id for the phone; recover it so
+      // the phone and hidden-id threads of this person meet (and merge).
+      if (record.lidStripped && !record.envelope.userId) {
+        record.envelope.userId = await findStoredMessageLid(
+          config.instanceName,
+          record.envelope.messageId
+        ).catch((e) => {
+          console.warn("[evolution] stored-message LID lookup failed:", e);
+          return null;
+        });
+      }
       if (record.fromMe) {
         // Typed on the clinic's phone (or an echo of our own send).
         await recordPhoneMessage(config.clinicId, config.configId, config.instanceName, record);

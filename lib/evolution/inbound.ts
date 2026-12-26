@@ -189,6 +189,9 @@ export interface EvolutionRecord {
   fromMe: boolean;
   /** When WhatsApp says it was sent, if present. */
   sentAt: Date | null;
+  /** WhatsApp addressed this chat by hidden id, but Evolution's webhook swapped
+   *  it for the phone: look it up in the stored copy (findStoredMessageLid). */
+  lidStripped: boolean;
 }
 
 export function parseEvolutionRecord(data: Obj, instanceName: string): EvolutionRecord | null {
@@ -217,6 +220,7 @@ export function parseEvolutionRecord(data: Obj, instanceName: string): Evolution
 
   return {
     fromMe,
+    lidStripped: key.addressingMode === "lid" && !lidJid,
     sentAt: Number.isFinite(ts) && ts > 0 ? new Date(ts * 1000) : null,
     envelope: {
       phone,
