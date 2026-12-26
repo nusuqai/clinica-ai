@@ -14,8 +14,8 @@ import {
 import { ok, err, type Result } from "./_result";
 
 // The clinic's team: its ADMINs and its STAFF (members holding a custom
-// ClinicRole). Everything here is called from ADMIN-only server actions — see
-// server/actions/team.ts — and is scoped by clinicId throughout.
+// ClinicRole). Everything here is called from ADMIN-only routes — see
+// apps/api/src/team — and is scoped by clinicId throughout.
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 

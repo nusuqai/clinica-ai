@@ -66,7 +66,6 @@ import type {
   InboxLabelItem,
   InboxTeammate,
   InternalNoteItem,
-  QuickReplyItem,
   ReminderItem,
 } from "@clinica/core/server/services/inbox";
 import {
@@ -87,6 +86,7 @@ import { LabelsDialog } from "@/components/admin/inbox/labels-dialog";
 import { ReminderDialog } from "@/components/admin/inbox/reminder-dialog";
 import { EscalateDialog } from "@/components/admin/inbox/escalate-dialog";
 import { MessageNoteDialog } from "@/components/admin/inbox/message-note-dialog";
+import type { QuickReplyItem } from "@clinica/core/server/services/quickReplies";
 import { QuickRepliesPanel, quickReplyFile } from "@/components/admin/inbox/quick-replies";
 import { VoiceRecorder } from "@/components/admin/inbox/voice-recorder";
 import { LocalTime } from "@/components/admin/inbox/shared";

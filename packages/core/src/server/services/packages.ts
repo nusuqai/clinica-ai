@@ -974,10 +974,11 @@ export async function confirmPackagePayment(
   scope: BranchScope,
   actorId: string,
   patientPackageId: string
-): Promise<Result<void>> {
+): Promise<Result<{ patientId: string }>> {
   const loaded = await loadOwned(clinicId, scope, patientPackageId);
   if (!loaded.ok) return loaded;
-  if (loaded.data.paymentStatus === PackagePaymentStatus.PAID) return ok(undefined);
+  if (loaded.data.paymentStatus === PackagePaymentStatus.PAID)
+    return ok({ patientId: loaded.data.patientId });
   await prisma.patientPackage.update({
     where: { id: patientPackageId },
     data: {
@@ -986,7 +987,7 @@ export async function confirmPackagePayment(
       paidConfirmedById: actorId,
     },
   });
-  return ok(undefined);
+  return ok({ patientId: loaded.data.patientId });
 }
 
 export async function adjustBalance(
@@ -994,7 +995,7 @@ export async function adjustBalance(
   scope: BranchScope,
   actorId: string,
   input: z.output<typeof adjustBalanceSchema>
-): Promise<Result<void>> {
+): Promise<Result<{ patientId: string }>> {
   const bal = await prisma.patientPackageBalance.findUnique({
     where: { id: input.balanceId },
     select: { patientPackageId: true },
@@ -1034,7 +1035,7 @@ export async function adjustBalance(
       data: { status: empty ? PatientPackageStatus.USED_UP : PatientPackageStatus.ACTIVE },
     });
   });
-  return ok(undefined);
+  return ok({ patientId: p.patientId });
 }
 
 /** Move the last valid day (later or earlier). Re-opens an expired package. */
@@ -1043,7 +1044,7 @@ export async function extendPackage(
   scope: BranchScope,
   actorId: string,
   input: z.output<typeof extendPackageSchema>
-): Promise<Result<void>> {
+): Promise<Result<{ patientId: string }>> {
   const loaded = await loadOwned(clinicId, scope, input.patientPackageId);
   if (!loaded.ok) return loaded;
   const p = loaded.data;
@@ -1076,7 +1077,7 @@ export async function extendPackage(
       });
     }
   });
-  return ok(undefined);
+  return ok({ patientId: p.patientId });
 }
 
 /** What the latest EXPIRE took from a line (to restore on re-opening). */
@@ -1098,11 +1099,11 @@ export async function cancelPatientPackage(
   scope: BranchScope,
   actorId: string,
   input: z.output<typeof cancelPackageSchema>
-): Promise<Result<void>> {
+): Promise<Result<{ patientId: string }>> {
   const loaded = await loadOwned(clinicId, scope, input.patientPackageId);
   if (!loaded.ok) return loaded;
   const p = loaded.data;
-  if (p.status === PatientPackageStatus.CANCELLED) return ok(undefined);
+  if (p.status === PatientPackageStatus.CANCELLED) return ok({ patientId: p.patientId });
   if (p.balances.some((b) => b.reserved > 0))
     return err(
       "على هذه الباقة جلسات محجوزة لمواعيد قادمة. ألغِ تلك المواعيد أو غيّر طريقة دفعها أولاً."
@@ -1126,7 +1127,7 @@ export async function cancelPatientPackage(
       });
     }
   });
-  return ok(undefined);
+  return ok({ patientId: p.patientId });
 }
 
 // ─── Expiry (daily job) ───────────────────────────────────────────────────────

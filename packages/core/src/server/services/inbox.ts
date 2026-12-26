@@ -312,38 +312,3 @@ export async function resolveMyEscalationAlerts(
     data: { resolvedAt: new Date(), resolvedById: viewerId },
   });
 }
-
-// ─── Quick replies ───────────────────────────────────────────────────────────
-
-export interface QuickReplyItem {
-  id: string;
-  title: string;
-  content: string;
-  category: string | null;
-  hasMedia: boolean;
-  mediaMimeType: string | null;
-  mediaWidth: number | null;
-  mediaHeight: number | null;
-  usageCount: number;
-  updatedAt: Date;
-}
-
-export async function listQuickReplies(clinicId: string): Promise<QuickReplyItem[]> {
-  const rows = await prisma.quickReply.findMany({
-    where: { clinicId },
-    // Most used first — the pool is about speed.
-    orderBy: [{ usageCount: "desc" }, { updatedAt: "desc" }],
-  });
-  return rows.map((q) => ({
-    id: q.id,
-    title: q.title,
-    content: q.content,
-    category: q.category,
-    hasMedia: !!q.mediaPath,
-    mediaMimeType: q.mediaMimeType,
-    mediaWidth: q.mediaWidth,
-    mediaHeight: q.mediaHeight,
-    usageCount: q.usageCount,
-    updatedAt: q.updatedAt,
-  }));
-}

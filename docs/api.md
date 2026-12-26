@@ -1,0 +1,47 @@
+# Moving server actions to the API
+
+NestJS becomes the whole backend and Next.js only the frontend, one area at a time. A
+server action that has moved does two things: call the API, and refresh the pages that show
+the result.
+
+```
+button → server action (apps/web/server/actions) → API route (apps/api/src) → service (packages/core)
+```
+
+## Progress
+
+| Area                                                         | API routes                                             | State   |
+| ------------------------------------------------------------ | ------------------------------------------------------ | ------- |
+| Catalog, offers, packages                                    | `/api/catalog`, `/api/offers`, `/api/patient-packages` | moved   |
+| Team and roles                                               | `/api/team`                                            | moved   |
+| AI settings                                                  | `/api/ai-settings`                                     | moved   |
+| Quick replies, with their images                             | `/api/quick-replies`                                   | moved   |
+| Inbox: messages, conversations, notes, WhatsApp chat         |                                                        | in Next |
+| Admin: appointments, doctors, branches, patients             |                                                        | in Next |
+| Doctor, treatments, operations, attachments, completion      |                                                        | in Next |
+| Patient: booking, profile, web chat history                  |                                                        | in Next |
+| WhatsApp numbers, message templates, team assistant, exports |                                                        | in Next |
+| Platform console                                             |                                                        | in Next |
+| Pages that read the database themselves                      |                                                        | in Next |
+
+## Moving one
+
+1. Put any rule or query still in the action into its service in `packages/core`.
+2. Write the route: an access decorator, `@Ctx()` for the clinic and branches, `ZodPipe` for
+   the body, `@Id()` for ids in the path, and `unwrap(...)` around the service's result.
+3. Replace the action's body with a call through `api` (`apps/web/lib/api.ts`). Keep its name
+   and answer, so the components don't change. Build paths with `route` whenever a value
+   comes from the browser.
+4. Test the route: who is refused, another clinic's rows, a branch-limited member, bad input.
+5. A route the **browser** calls itself (an image, a download) also needs a line in the
+   rewrites of `apps/web/next.config.ts` and in `API_ROUTES` of `apps/web/middleware.ts`.
+
+## Answers
+
+- Success: the data as JSON, or an empty body.
+- Failure: `{ "error": "…" }`, in Arabic and fit to show. 400 bad input, 401 not signed in,
+  403 not allowed, 404 no such row, 422 refused by a rule.
+- Dates arrive in the web app as ISO text, not `Date`. Type them as `string`.
+
+The web server needs `API_URL` when it **runs**, not only when it is built. If the API is
+down, actions answer "تعذّر الاتصال بالخادم" instead of failing the page.

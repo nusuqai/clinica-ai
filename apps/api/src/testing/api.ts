@@ -80,7 +80,7 @@ export async function startTestApi({ controllers = [], jobs = false }: TestApiOp
       const res = await open(path, options);
       let text = "";
       for await (const chunk of res) text += chunk;
-      return { status: res.statusCode!, body: JSON.parse(text) as Record<string, unknown> };
+      return { status: res.statusCode!, body: JSON.parse(text || "{}") as Record<string, unknown> };
     },
     close: () => app.close(),
   };

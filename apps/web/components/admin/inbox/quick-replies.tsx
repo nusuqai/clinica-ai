@@ -35,10 +35,10 @@ import {
   fetchQuickReplies,
   updateQuickReply,
 } from "@/server/actions/quick-replies";
-import type { QuickReplyItem } from "@clinica/core/server/services/inbox";
+import type { QuickReplyItem } from "@clinica/core/server/services/quickReplies";
 
 const mediaUrl = (id: string, version: Date | string) =>
-  `/api/admin/quick-replies/${id}/media?v=${new Date(version).getTime()}`;
+  `/api/quick-replies/${id}/media?v=${new Date(version).getTime()}`;
 
 function readImageSize(file: File): Promise<{ width: number; height: number } | null> {
   return new Promise((resolve) => {
@@ -112,7 +112,7 @@ function QuickReplyEditor({
       if (file) {
         const up = await createQuickReplyMediaUpload(file.type, file.size);
         if (!up.ok) {
-          toast.error(up.error === "forbidden" ? "غير مسموح" : up.error);
+          toast.error(up.error);
           return;
         }
         if (!(await uploadToTarget(up.data, file))) {
@@ -130,7 +130,7 @@ function QuickReplyEditor({
       const input = { title, content, category, media, removeMedia };
       const res = item ? await updateQuickReply(item.id, input) : await createQuickReply(input);
       if (!res.ok) {
-        toast.error(res.error === "forbidden" ? "غير مسموح" : res.error);
+        toast.error(res.error);
         return;
       }
       toast.success(item ? "تم تحديث الرد" : "تمت إضافة الرد");

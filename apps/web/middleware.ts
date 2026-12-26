@@ -50,7 +50,14 @@ const TENANT_ONLY_PREFIXES = [
 // Served by the NestJS API (see next.config.ts), whose own guard checks the session.
 // They must answer 401, not a redirect to the login page. Some need no session at all:
 // the chat takes guests, and WhatsApp events are gated by the token in their URL.
-const API_ROUTES = ["/api/realtime", "/api/auth/", "/api/agent/", "/api/meta/", "/api/evolution/"];
+const API_ROUTES = [
+  "/api/realtime",
+  "/api/auth/",
+  "/api/agent/",
+  "/api/meta/",
+  "/api/evolution/",
+  "/api/quick-replies/",
+];
 
 // API handlers scope themselves, and emailed auth links must resolve on whichever host
 // they were built for, so neither is gated on which host it arrived at.

@@ -1,0 +1,66 @@
+import "server-only";
+import { cookies, headers } from "next/headers";
+import { SESSION_COOKIE } from "@clinica/core/lib/auth/cookies";
+
+// How server actions reach the NestJS API (apps/api). An action only passes the call on
+// and refreshes the pages that show the result: who may do what, and whether the input
+// is valid, is decided by the API.
+
+const API_URL = process.env.API_URL ?? "http://localhost:4000";
+const TIMEOUT_MS = 60_000;
+
+/** `error` is Arabic and can be shown as it is. */
+export type ApiResult<T = void> =
+  { ok: true; data: T } | { ok: false; status: number; error: string };
+
+const UNREACHABLE = "تعذّر الاتصال بالخادم. حاول مرة أخرى.";
+
+/** Calls the API as the signed-in user, on the clinic this request came to. */
+async function call<T>(method: string, path: string, body?: unknown): Promise<ApiResult<T>> {
+  const [jar, incoming] = await Promise.all([cookies(), headers()]);
+  const session = jar.get(SESSION_COOKIE)?.value;
+  const host = incoming.get("x-forwarded-host") ?? incoming.get("host");
+  const ip = incoming.get("x-forwarded-for");
+  try {
+    const res = await fetch(`${API_URL}/api/${path}`, {
+      method,
+      headers: {
+        ...(session && { cookie: `${SESSION_COOKIE}=${session}` }),
+        // The API finds the clinic from it.
+        ...(host && { "x-forwarded-host": host }),
+        ...(ip && { "x-forwarded-for": ip }),
+        ...(body !== undefined && { "content-type": "application/json" }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    const text = await res.text();
+    const data = text ? JSON.parse(text) : undefined;
+    if (res.ok) return { ok: true, data: data as T };
+    return { ok: false, status: res.status, error: data?.error ?? UNREACHABLE };
+  } catch (e) {
+    console.error(`[api] ${method} failed:`, e);
+    return { ok: false, status: 503, error: UNREACHABLE };
+  }
+}
+
+export const api = {
+  get: <T>(path: string) => call<T>("GET", path),
+  post: <T = void>(path: string, body?: unknown) => call<T>("POST", path, body),
+  put: <T = void>(path: string, body?: unknown) => call<T>("PUT", path, body),
+  patch: <T = void>(path: string, body?: unknown) => call<T>("PATCH", path, body),
+  delete: <T = void>(path: string) => call<T>("DELETE", path),
+};
+
+/**
+ * Builds a path from values the browser sent: route`team/roles/${id}`. Escaped, so an
+ * "id" with a slash or dots in it can't turn into another route.
+ */
+export function route(parts: TemplateStringsArray, ...values: string[]): string {
+  return parts.reduce((path, part, i) => {
+    const value = encodeURIComponent(String(values[i - 1]));
+    return path + (/^\.{1,2}$/.test(value) ? "-" : value) + part;
+  });
+}
