@@ -535,10 +535,9 @@ function RequestPackageDialog({
                 startTransition(async () => {
                   setError("");
                   const res = await requestMyPackageAction(pkg.id, branchId);
-                  if (res.ok) {
-                    setDone(true);
-                    toast.success("تم طلب الباقة");
-                  } else setError(res.error ?? "تعذّر طلب الباقة");
+                  if (res.error) return setError(res.error);
+                  setDone(true);
+                  toast.success("تم طلب الباقة");
                 })
               }
             >

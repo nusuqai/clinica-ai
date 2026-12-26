@@ -14,11 +14,14 @@ import {
   patientEmailSchema,
   patientProfileSchema,
 } from "@clinica/core/lib/validations/admin";
+import { healthAnswersSchema } from "@clinica/core/lib/validations/booking";
+import { saveAnswers } from "@clinica/core/server/services/health-profile";
 import { createClinicPatient } from "@clinica/core/server/services/patients";
+import { authorizePatientHistory } from "@clinica/core/server/services/treatmentAccess";
 import * as Users from "@clinica/core/server/services/users";
-import { Ctx, RequirePermission } from "../auth/access.decorators";
+import { ClinicMember, Ctx, RequirePermission } from "../auth/access.decorators";
 import { Id } from "../../core/http/id.param";
-import { unwrap } from "../../core/http/result";
+import { allowed, unwrap } from "../../core/http/result";
 import { ZodPipe } from "../../core/http/zod.pipe";
 
 const searchSchema = z.object({ query: z.string("بيانات غير صالحة").max(200) });
@@ -78,5 +81,19 @@ export class PatientsController {
     @Body(new ZodPipe(patientEmailSchema)) body: z.infer<typeof patientEmailSchema>
   ) {
     return unwrap(await Users.changePatientEmail(id, ctx.clinic.id, body.email));
+  }
+
+  /** Their health profile, questions only the team sees included. For whoever may read their
+   *  medical history; each change is kept with the editor's name. */
+  @Put(":id/health-answers")
+  @ClinicMember("ADMIN", "STAFF", "DOCTOR")
+  async answerHealthQuestions(
+    @Ctx() ctx: ClinicContext,
+    @Id() id: string,
+    @Body(new ZodPipe(healthAnswersSchema)) { answers }: z.infer<typeof healthAnswersSchema>
+  ) {
+    const { clinicId } = allowed(await authorizePatientHistory(ctx, id));
+    const by = { source: "STAFF", actorId: ctx.user.id } as const;
+    unwrap(await saveAnswers({ clinicId, patientId: id, answers, ...by }));
   }
 }

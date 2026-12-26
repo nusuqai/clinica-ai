@@ -9,8 +9,8 @@ import {
   getWebChatMessages,
   getGuestChatMessages,
   getStaffChatMessages,
-  type WebChatMessage,
 } from "@/server/actions/chat";
+import type { WebChatMessage } from "@clinica/core/server/services/webChat";
 import { useRealtimeMessages, useRealtimeResync } from "@/hooks/use-realtime-messages";
 import { SenderType } from "@prisma/client";
 import type { ChatMessage, ClientToolCall } from "./types";

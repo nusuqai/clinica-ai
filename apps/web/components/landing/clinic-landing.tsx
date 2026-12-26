@@ -25,14 +25,11 @@ import {
   describeWhen,
 } from "@/components/landing/my-appointments-section";
 import ChatBubble from "@/components/chat/chat-bubble";
-import {
-  myPastVisitsPageAction,
-  myRecordsPageAction,
-  myHistoryDoctorsAction,
-  publicDoctorDirectoryAction,
-} from "@/server/actions/patient";
+import { listPastVisits } from "@clinica/core/server/services/patientPortal";
+import { publicDoctorDirectory } from "@clinica/core/server/services/publicSite";
+import { listPatientRecordsPage } from "@clinica/core/server/services/treatments";
 import { DoctorsClient } from "@/components/landing/doctors-client";
-import { completePage } from "@clinica/core/lib/pagination";
+import { completePage, pageRequest } from "@clinica/core/lib/pagination";
 import { FeaturesSection } from "@/components/landing/features-section";
 import { SpecialtiesSection } from "@/components/landing/specialties-section";
 import { StatsSection } from "@/components/landing/stats-section";
@@ -72,6 +69,9 @@ export async function ClinicLanding({ clinic }: { clinic: ClinicSummary }) {
   // grid, specialty filters or doctor count.
   const isSolo = clinic.kind === ClinicKind.SOLO_DOCTOR;
 
+  // The first page of each history panel: as long as the API's next ones (/api/my).
+  const historyPage = pageRequest(1, 10);
+
   // ── Data (scoped to THIS clinic) ────────────────────────────────────────────
   const [
     soloDoctor,
@@ -93,7 +93,7 @@ export async function ClinicLanding({ clinic }: { clinic: ClinicSummary }) {
     // Neither is shown on a solo clinic.
     isSolo ? Promise.resolve(null) : DoctorService.activeDoctorStats(clinic.id),
     // Every active doctor, once — the doctors section searches them in the browser.
-    isSolo ? Promise.resolve(null) : publicDoctorDirectoryAction(),
+    isSolo ? Promise.resolve(null) : publicDoctorDirectory(clinic.id),
     // Only the number is shown — count, don't load every completed visit.
     AppointmentService.countAppointments(clinic.id, { status: AppointmentStatus.COMPLETED }),
     // A signed-in patient of THIS clinic also sees their own bookings here —
@@ -109,9 +109,15 @@ export async function ClinicLanding({ clinic }: { clinic: ClinicSummary }) {
       ? AppointmentService.getPatientStats(ctx.user.id, clinic.id)
       : Promise.resolve(null),
     // First pages of the history panels (unfiltered); the rest load on scroll.
-    isPatient && ctx ? myPastVisitsPageAction({}, 1) : Promise.resolve(null),
-    isPatient && ctx ? myRecordsPageAction({}, 1) : Promise.resolve(null),
-    isPatient && ctx ? myHistoryDoctorsAction() : Promise.resolve([]),
+    isPatient && ctx
+      ? listPastVisits(clinic.id, ctx.user.id, {}, historyPage)
+      : Promise.resolve(null),
+    isPatient && ctx
+      ? listPatientRecordsPage({ clinicId: clinic.id, patientId: ctx.user.id }, {}, historyPage)
+      : Promise.resolve(null),
+    isPatient && ctx
+      ? DoctorService.listPatientHistoryDoctors(clinic.id, ctx.user.id)
+      : Promise.resolve([]),
     // The service catalog + packages (public); a patient also sees their packages.
     listPublicServices(clinic.id),
     listPackages(clinic.id, null),

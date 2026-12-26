@@ -34,9 +34,9 @@ export function ProfileForm({ email, defaultFullName, defaultPhone }: Props) {
     setError("");
     setSuccess(false);
     startTransition(async () => {
-      const res = await updateProfileAction(fullName, phone || null);
-      if (res.ok) setSuccess(true);
-      else setError(res.error ?? "حدث خطأ غير متوقع");
+      const res = await updateProfileAction(fullName, phone);
+      if (res.error) setError(res.error);
+      else setSuccess(true);
     });
   });
 

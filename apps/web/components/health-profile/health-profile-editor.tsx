@@ -50,9 +50,8 @@ export default function HealthProfileEditor({ sections, answers, mode, onSaved }
         mode === "patient"
           ? await saveMyHealthAnswersAction(payload)
           : await saveStaffHealthAnswersAction(mode.patientId, payload);
-      const message = "error" in res ? res.error : null;
-      if (message) {
-        setError(message);
+      if (res.error) {
+        setError(res.error);
         return;
       }
       toast.success("تم حفظ ملف المريض");

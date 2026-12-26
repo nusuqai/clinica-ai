@@ -118,6 +118,36 @@ test("the team assistant is for the clinic's own team", async () => {
   assert.equal(typeof own.body.reply, "string");
 });
 
+test("the chat opens with what was said before, for its own people only", async () => {
+  const texts = (body: Record<string, unknown>) =>
+    (body.messages as { content: string }[]).map((m) => m.content);
+  const read = (path: string, user?: string, clinic = a) =>
+    api.call(`agent/${path}`, { clinic, user });
+
+  const patient = (await makeMember(a.id, { role: "PATIENT" })).id;
+  const own = await say("agent/chat", { message: "from me" }, { clinic: a, user: patient });
+  const mine = await read("messages", patient);
+  assert.deepEqual(
+    [mine.body.conversationId, texts(mine.body)],
+    [own.body.conversationId, ["from me", "a reply"]]
+  );
+
+  const guest = await say("agent/chat", { message: "visiting" }, { clinic: a });
+  const visit = `guest/${guest.body.conversationId}/messages`;
+  assert.deepEqual(texts((await read(visit)).body), ["visiting", "a reply"]);
+  assert.equal((await read(visit, undefined, b)).status, 404);
+  // An account's conversation never opens by its id.
+  assert.equal((await read(`guest/${own.body.conversationId}/messages`)).status, 404);
+  assert.equal((await read("guest/nonsense/messages")).status, 404);
+
+  const admin = (await makeMember(a.id, { role: "ADMIN" })).id;
+  await say("agent/staff/chat", { message: "team" }, { clinic: a, user: admin });
+  assert.deepEqual(texts((await read("staff/messages", admin)).body), ["team", "a reply"]);
+  assert.equal((await read("staff/messages", patient)).status, 403);
+  assert.equal((await read("messages", admin)).status, 403);
+  assert.equal((await read("messages")).status, 401);
+});
+
 test("a recording is accepted up to 25 MB", async () => {
   // Storage is unreachable in tests, so the answer is the "didn't catch that" notice.
   const ok = await record("agent/voice", 2000, { clinic: a }, { conversationId: "nonsense" });

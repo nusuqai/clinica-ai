@@ -44,12 +44,12 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { formatFee } from "@clinica/core/lib/currency";
 import { Input } from "@/components/ui/input";
 import { DAY_ONLY_PATIENT_NOTE_AR } from "@clinica/core/lib/availability/modes";
-import {
-  getBookableServicesAction,
-  previewBookingAction,
-  type BookableService,
-  type PreviewLine,
-} from "@/server/actions/booking";
+import { getBookableServicesAction, previewBookingAction } from "@/server/actions/booking";
+import type {
+  BookableService,
+  BookingPreview,
+  QueueDay,
+} from "@clinica/core/server/services/bookingOptions";
 import { decidedAtVisitText, durationText, servicePriceText } from "@clinica/core/lib/catalog";
 import type { PricingType } from "@prisma/client";
 
@@ -81,20 +81,8 @@ interface AvailableDay {
   mode: Mode;
 }
 
-interface OrderInfo {
-  // "order" = number handed out now; "arrival" = number handed out at check-in;
-  // "day" = the day only — the clinic team calls to set the exact time.
-  mode: "order" | "arrival" | "day";
-  available: boolean;
-  remaining: number | null;
-  nextOrderNumber: number;
-  currentOrder: number | null;
-  estimatedDurationMin: number | null;
-  expectedTime: string | null;
-}
-
 /** Per-day payload, loaded lazily when a day is opened and cached in state. */
-type DayData = { kind: "slots"; slots: Slot[] } | { kind: "queue"; info: OrderInfo };
+type DayData = { kind: "slots"; slots: Slot[] } | { kind: "queue"; info: QueueDay };
 
 /** What the patient has chosen to book, carried into the confirm step. */
 export type Selection =
@@ -102,7 +90,7 @@ export type Selection =
   | {
       mode: "ORDER_BASED";
       date: string;
-      info: OrderInfo;
+      info: QueueDay;
       /** Day-only, booked by staff: the time already agreed with the patient. */
       scheduledTime?: string;
     };
@@ -163,7 +151,7 @@ function formatTime(iso: string) {
 }
 
 /** Estimated wait for the joining patient, or null when it can't be computed. */
-function queueWait(info: OrderInfo): number | null {
+function queueWait(info: QueueDay): number | null {
   if (info.estimatedDurationMin == null || info.currentOrder == null) return null;
   return Math.max(0, info.nextOrderNumber - info.currentOrder) * info.estimatedDurationMin;
 }
@@ -194,11 +182,7 @@ export function BookAppointmentModal({
   const [chosen, setChosen] = useState<Record<string, string>>({}); // serviceId → quantity text
   const chosenIds = Object.keys(chosen);
   const [packageFor, setPackageFor] = useState<Record<string, string>>({}); // serviceId → patientPackageId
-  const [preview, setPreview] = useState<{
-    lines: PreviewLine[];
-    estimatedTotal: number | null;
-    totalDurationMin: number;
-  } | null>(null);
+  const [preview, setPreview] = useState<BookingPreview | null>(null);
   const [previewError, setPreviewError] = useState("");
 
   useEffect(() => {
@@ -409,8 +393,8 @@ export function BookAppointmentModal({
         const saved = await saveMyHealthAnswersAction(
           Object.fromEntries(asked.map((q) => [q.id, healthValues[q.id] ?? null]))
         );
-        if (!saved.ok) {
-          setBookingError(saved.error ?? "تعذّر حفظ ملف المريض");
+        if (saved.error) {
+          setBookingError(saved.error);
           return;
         }
         setHealthAsk(new Set());
@@ -1010,7 +994,7 @@ function QueueBox({
   selected,
   onSelect,
 }: {
-  info: OrderInfo;
+  info: QueueDay;
   selected: boolean;
   onSelect: () => void;
 }) {
@@ -1308,7 +1292,7 @@ function PreviewBox({
   packageFor,
   onPackage,
 }: {
-  preview: { lines: PreviewLine[]; estimatedTotal: number | null; totalDurationMin: number } | null;
+  preview: BookingPreview | null;
   error: string;
   packageFor: Record<string, string>;
   onPackage: (serviceId: string, patientPackageId: string) => void;

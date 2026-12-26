@@ -18,15 +18,12 @@ import { FileInterceptor } from "@nestjs/platform-express";
 import type { Request, Response } from "express";
 import { z } from "zod";
 import type { AgentMessageMetadata } from "@clinica/core/agent/types";
-import {
-  findActiveClinic,
-  type ClinicContext,
-  type ClinicSummary,
-  type CurrentUser,
-} from "@clinica/core/lib/auth-context";
+import type { ClinicContext, ClinicSummary, CurrentUser } from "@clinica/core/lib/auth-context";
 import * as Web from "@clinica/core/server/services/channels/web";
+import * as Chat from "@clinica/core/server/services/webChat";
 import { ClinicMember, Ctx, Public, SignedIn, User } from "../auth/access.decorators";
-import { tenantSlug } from "../../core/http/request";
+import { hostClinic } from "../../core/http/request";
+import { Id } from "../../core/http/id.param";
 import { redirectToMedia } from "../../core/http/media";
 import { SessionService } from "../auth/session.service";
 import { ZodPipe } from "../../core/http/zod.pipe";
@@ -113,6 +110,30 @@ export class AgentController {
     return Web.staffWebVoiceReply(teamClinic(ctx), ctx.user.id, recording(file));
   }
 
+  // ─── What was said before ───────────────────────────────────────────────────
+
+  @Get("messages")
+  @ClinicMember("PATIENT")
+  messages(@Ctx() ctx: ClinicContext) {
+    return Chat.patientChat(ctx.clinic.id, ctx.user.id);
+  }
+
+  @Get("staff/messages")
+  @ClinicMember("ADMIN", "STAFF", "DOCTOR")
+  staffMessages(@Ctx() ctx: ClinicContext) {
+    return Chat.staffChat(teamClinic(ctx).id, ctx.user.id);
+  }
+
+  /** A visitor's, by the id their browser keeps. */
+  @Get("guest/:id/messages")
+  @Public()
+  async guestMessages(@Req() req: Request, @Id() id: string) {
+    const clinic = await hostClinic(req);
+    const chat = clinic && (await Chat.guestChat(clinic.id, id));
+    if (!chat) throw new NotFoundException("المحادثة غير موجودة");
+    return chat;
+  }
+
   /** Plays a recording from the caller's own conversation, through a short-lived link. */
   @Get("media/:messageId")
   @SignedIn()
@@ -136,8 +157,7 @@ export class AgentController {
   ): Promise<{ member: CurrentUser; clinic: null } | { member: null; clinic: ClinicSummary }> {
     const user = await this.sessions.verify(req);
     if (user && !user.profile.isPlatformAdmin) return { member: user, clinic: null };
-    const slug = tenantSlug(req);
-    const clinic = slug ? await findActiveClinic(slug) : null;
+    const clinic = await hostClinic(req);
     if (!clinic) throw new UnauthorizedException("يجب تسجيل الدخول أولاً");
     return { member: null, clinic };
   }

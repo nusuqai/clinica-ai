@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { prisma } from "@clinica/core/lib/prisma";
-import { makeClinic, makeMember, type TestClinic } from "@clinica/core/testing/db";
+import {
+  makeClinic,
+  makeDoctorVisit,
+  makeHealthQuestion,
+  makeMember,
+  type TestClinic,
+} from "@clinica/core/testing/db";
 import { startTestApi, type TestApi } from "../../testing/api";
 
 let api: TestApi;
@@ -78,4 +84,39 @@ test("the booking picker finds this clinic's patients, and gives no more than it
   assert.deepEqual(Object.keys(found[0]).sort(), ["fullName", "id", "phone"]);
   assert.equal((await send(staff, "GET", path)).status, 403);
   assert.deepEqual((await send(booker, "GET", "patients/search?query=")).body, []);
+});
+
+test("a health profile is edited by whoever may read the medical history", async () => {
+  const visit = await makeDoctorVisit(a);
+  const question = await makeHealthQuestion(a.id, { audience: "STAFF" });
+  const path = `patients/${visit.patient.id}/health-answers`;
+  const answers = { [question.id]: "asthma" };
+  const save = (user: string, body: unknown = { answers }, clinic = a) =>
+    send(user, "PUT", path, body, clinic);
+
+  const records = await makeMember(a.id, { role: "STAFF", permissions: ["medical_records"] });
+  const otherDoctor = (await makeDoctorVisit(a)).login;
+  const elsewhere = await makeMember(b.id, { role: "ADMIN" });
+  // `patients` alone isn't enough, nor is being a doctor who never saw them, or the patient.
+  for (const user of [staff, otherDoctor, visit.patient.id]) {
+    assert.equal((await save(user)).status, 403);
+  }
+  assert.equal((await save(elsewhere.id, undefined, b)).status, 422);
+
+  assert.equal((await save(records.id)).status, 200);
+  assert.equal((await save(visit.login, { answers: { [question.id]: "none" } })).status, 200);
+  const edits = await prisma.patientHealthAnswerRevision.findMany({
+    where: { answer: { questionId: question.id } },
+    orderBy: { editedAt: "asc" },
+  });
+  assert.deepEqual(
+    edits.map((e) => [e.newValue, e.editedById, e.source]),
+    [
+      ["asthma", records.id, "STAFF"],
+      ["none", visit.login, "STAFF"],
+    ]
+  );
+
+  const bad = await save(records.id, { answers: { nonsense: "x" } });
+  assert.deepEqual([bad.status, bad.body.error], [400, "بيانات غير صالحة"]);
 });

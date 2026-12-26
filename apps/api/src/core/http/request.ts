@@ -1,6 +1,11 @@
 import type { Request } from "express";
 import { tenantFromHost } from "@clinica/core/lib/clinic-url";
-import type { ClinicContext, ClinicSummary, CurrentUser } from "@clinica/core/lib/auth-context";
+import {
+  findActiveClinic,
+  type ClinicContext,
+  type ClinicSummary,
+  type CurrentUser,
+} from "@clinica/core/lib/auth-context";
 
 /** What AccessGuard resolved, for the param decorators to hand to handlers. */
 export interface ApiRequest extends Request {
@@ -19,6 +24,12 @@ export function publicHost(req: Request): string | undefined {
  *  ignored: only the web middleware may stamp that header, for Next itself. */
 export function tenantSlug(req: Request): string | null {
   return tenantFromHost(publicHost(req));
+}
+
+/** The active clinic whose address was called; null on the main site. */
+export async function hostClinic(req: Request): Promise<ClinicSummary | null> {
+  const slug = tenantSlug(req);
+  return slug ? findActiveClinic(slug) : null;
 }
 
 /**

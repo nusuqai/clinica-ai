@@ -400,6 +400,10 @@ export async function quotePackage(
   if (!p || !p.isActive) return err(PACKAGE_NOT_FOUND);
   const branchRow = p.branches.find((b) => b.branchId === branchId);
   if (!p.allBranches && !branchRow) return err("هذه الباقة غير متاحة في هذا الفرع");
+  // "All branches" still means this clinic's.
+  if (!(await tx.branch.count({ where: { id: branchId, clinicId } }))) {
+    return err("الفرع غير موجود");
+  }
 
   const today = await clinicToday(clinicId, tx);
   const basePrice = num(branchRow?.price ?? null) ?? Number(p.price);

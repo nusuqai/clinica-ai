@@ -3,7 +3,8 @@ import type { TreatmentRecordView } from "@clinica/core/server/services/treatmen
 import type { Paginated } from "@clinica/core/lib/pagination";
 import { PatientHistoryPanels } from "@/components/landing/patient-history-panels";
 import { RecordsPanel } from "@/components/landing/records-panel";
-import { PastVisitsList, type PastVisit } from "@/components/landing/past-visits-list";
+import type { PastVisit } from "@clinica/core/server/services/patientPortal";
+import { PastVisitsList } from "@/components/landing/past-visits-list";
 import { UpcomingAppointments } from "@/components/landing/upcoming-appointments";
 import Link from "next/link";
 import { CalendarCheck, CalendarDays, FileText, LogIn, UserPlus } from "lucide-react";

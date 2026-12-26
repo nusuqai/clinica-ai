@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { CalendarCheck, CalendarDays, ChevronLeft, FileText, MapPin, Sparkles } from "lucide-react";
-import type { PatientAppointment } from "@clinica/core/server/services/appointments";
+import type { PastVisit } from "@clinica/core/server/services/patientPortal";
 import type { Paginated } from "@clinica/core/lib/pagination";
 import { myPastVisitsPageAction } from "@/server/actions/patient";
 import { useLoadMore } from "@/hooks/use-load-more";
@@ -12,8 +12,6 @@ import { AppointmentStatusBadge } from "@/components/admin/status-badge";
 import { formatSlotDate, visitDate } from "@clinica/core/lib/slot-time";
 import { CARD_FOOTER, CARD_SHELL } from "./landing-ui";
 import { HistoryEmpty } from "./history-empty";
-
-export type PastVisit = PatientAppointment & { hasRecord: boolean };
 
 // The patient's completed visits on the clinic home page, as a grid of cards —
 // filtered in the database by doctor and date; the first page is
@@ -111,7 +109,7 @@ function VisitCard({ appt }: { appt: PastVisit }) {
         </div>
 
         <div className="space-y-1.5 font-sans text-[13px] text-text/65">
-          {appt.items && appt.items.length > 0 && (
+          {appt.items.length > 0 && (
             <p className="flex items-start gap-2 text-text">
               <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
               {appt.items.map((i) => i.serviceName).join("، ")}

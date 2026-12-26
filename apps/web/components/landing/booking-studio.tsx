@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useState, type ReactNode } from
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { CalendarCheck, Check, ChevronLeft, UserRound } from "lucide-react";
 import type { Paginated } from "@clinica/core/lib/pagination";
+import type { PublicDoctor } from "@clinica/core/server/services/publicSite";
 import { publicDoctorsPageAction } from "@/server/actions/patient";
 import { useLoadMore } from "@/hooks/use-load-more";
 import { practitionerName } from "@clinica/core/lib/doctor-title";
@@ -13,7 +14,6 @@ import { Button } from "@/components/ui/button";
 import { ClinicLogo } from "@/components/general/clinic-logo";
 import { BookAppointmentModal, type BookingProgress } from "./book-appointment-modal";
 import { BAND_WHITE, LANDING_CONTAINER, SUMMARY_BG, SectionIntro, doctorPhoto } from "./landing-ui";
-import type { PublicDoctor } from "./doctors-client";
 
 /** A doctor as the booking section needs it. */
 export interface StudioDoctor {

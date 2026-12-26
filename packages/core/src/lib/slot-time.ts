@@ -27,10 +27,10 @@ export function formatSlotTimeRange(start: Date | string, end: Date | string): s
 
 /** An appointment's day: the slot's date, or the booking date for queue bookings.
  *  Lives here (not in a "use client" component) so server components can call it. */
-export function visitDate(appt: {
-  slot: { date: Date } | null;
-  bookingDate: Date | null;
-}): Date | null {
+export function visitDate<D extends Date | string>(appt: {
+  slot: { date: D } | null;
+  bookingDate: D | null;
+}): D | null {
   return appt.slot?.date ?? appt.bookingDate;
 }
 

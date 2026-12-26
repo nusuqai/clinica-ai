@@ -8,9 +8,9 @@ import {
   type ExecutionContext,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import { canAny, findActiveClinic, resolveClinicContext } from "@clinica/core/lib/auth-context";
+import { canAny, resolveClinicContext } from "@clinica/core/lib/auth-context";
 import { ACCESS_RULE, type AccessRule } from "./access.decorators";
-import { isCrossOriginWrite, tenantSlug, type ApiRequest } from "../../core/http/request";
+import { hostClinic, isCrossOriginWrite, type ApiRequest } from "../../core/http/request";
 import { SessionService } from "./session.service";
 
 /**
@@ -51,8 +51,7 @@ export class AccessGuard implements CanActivate {
       return true;
     }
 
-    const slug = tenantSlug(req);
-    const clinic = slug ? await findActiveClinic(slug) : null;
+    const clinic = await hostClinic(req);
     if (!clinic) throw new NotFoundException("العيادة غير موجودة.");
     const ctx = await resolveClinicContext(user, clinic);
     if (!ctx) throw new ForbiddenException("غير مصرح");

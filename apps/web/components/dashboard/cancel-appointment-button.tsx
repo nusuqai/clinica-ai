@@ -29,10 +29,7 @@ export function CancelAppointmentButton({ appointmentId, status }: Props) {
           warning: "سيُتاح الموعد لغيرك، وستحتاج إلى حجز جديد إن غيّرت رأيك.",
           confirmText: "إلغاء الموعد",
           cancelText: "تراجع",
-          onConfirm: async () => {
-            const res = await cancelAppointmentAction(appointmentId);
-            if (!res.ok) return { error: res.error ?? "حدث خطأ" };
-          },
+          onConfirm: () => cancelAppointmentAction(appointmentId),
         })
       }
       className="border-red-200 text-red-600 hover:bg-red-50 [&_svg]:size-3.5"

@@ -1,12 +1,12 @@
 import { z } from "zod";
 import { AppointmentStatus } from "@prisma/client";
+import { bookingItemsSchema, bookingNotesSchema, day } from "./booking";
 
 // What the API takes for the clinic's appointments.
 
 const INVALID = "بيانات غير صالحة";
 const id = z.guid(INVALID);
 const time = z.string(INVALID).max(10, INVALID).nullable();
-const day = z.iso.date("صيغة التاريخ غير صحيحة");
 
 /** The day of a schedule or a queue ("YYYY-MM-DD"). */
 export const dayQuerySchema = z.object({ date: day });
@@ -43,19 +43,8 @@ export const bookOnBehalfSchema = z.object({
   /** A day of fixed times: the slot. Any other day: omit it and send `date`. */
   slotId: id.optional(),
   date: day.optional(),
-  notes: z.string(INVALID).trim().max(2000, "النص طويل جدًا").optional(),
-  /** The services booked (default: the doctor's كشف). */
-  items: z
-    .array(
-      z.object({
-        serviceId: id,
-        quantity: z.number(INVALID).nullish(),
-        patientPackageId: id.nullish(),
-      }),
-      INVALID
-    )
-    .max(20, INVALID)
-    .optional(),
+  notes: bookingNotesSchema.optional(),
+  items: bookingItemsSchema.optional(),
   /** Day-only day: the exact time already agreed with the patient ("HH:MM"). */
   scheduledTime: time.optional(),
 });

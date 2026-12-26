@@ -10,8 +10,10 @@ import { InboxModule } from "./inbox/inbox.module";
 import { JobsModule } from "./jobs/jobs.module";
 import { MedicalRecordsModule } from "./medical-records/medical-records.module";
 import { OperationsModule } from "./operations/operations.module";
+import { PatientPortalModule } from "./patient-portal/patient-portal.module";
 import { PatientsModule } from "./patients/patients.module";
 import { QuickRepliesModule } from "./quick-replies/quick-replies.module";
+import { SiteModule } from "./site/site.module";
 import { TeamModule } from "./team/team.module";
 import { WebhooksModule } from "./webhooks/webhooks.module";
 
@@ -19,12 +21,14 @@ import { WebhooksModule } from "./webhooks/webhooks.module";
 export const FEATURE_MODULES = [
   AuthModule,
   HealthModule,
+  SiteModule,
   ClinicModule,
   TeamModule,
   CatalogModule,
   DoctorsModule,
   DoctorPortalModule,
   PatientsModule,
+  PatientPortalModule,
   AppointmentsModule,
   MedicalRecordsModule,
   OperationsModule,

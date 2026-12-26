@@ -139,6 +139,38 @@ export async function makeDoctorVisit(clinic: TestClinic, branchId = clinic.bran
   return { ...made, login: login.id, patient, visit };
 }
 
+/** A text question of the clinic's health profile. */
+export async function makeHealthQuestion(
+  clinicId: string,
+  data: { audience?: "PATIENT" | "STAFF"; required?: boolean } = {}
+) {
+  const section = await prisma.healthProfileSection.create({
+    data: { clinicId, title: `section ${unique()}` },
+  });
+  return prisma.healthProfileQuestion.create({
+    data: { clinicId, sectionId: section.id, label: `question ${unique()}`, type: "TEXT", ...data },
+  });
+}
+
+/** Has the doctor see patients tomorrow without fixed times: by number, at most `cap`. */
+export function makeQueueDay(clinic: TestClinic, doctorId: string, cap = 2) {
+  const days = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"] as const;
+  const tomorrow = new Date(Date.now() + 24 * 60 * 60_000);
+  return prisma.availabilityRule.create({
+    data: {
+      clinicId: clinic.id,
+      doctorId,
+      branchId: clinic.branchA.id,
+      dayOfWeek: days[tomorrow.getUTCDay()],
+      startTime: "10:00",
+      endTime: "20:00",
+      mode: "ORDER_BASED",
+      estimatedDurationMin: 30,
+      dailyCap: cap,
+    },
+  });
+}
+
 export async function closeDb() {
   await prisma.$disconnect();
 }

@@ -2,7 +2,7 @@
 
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Phone, Calendar, Search, Sparkles, Users, X } from "lucide-react";
-import type { publicDoctorDirectoryAction } from "@/server/actions/patient";
+import type { PublicDoctor } from "@clinica/core/server/services/publicSite";
 import { searchDoctors, type DoctorMatch } from "@clinica/core/lib/doctor-search";
 import { toStudioDoctor, useBookingStudio } from "./booking-studio";
 import { Button } from "@/components/ui/button";
@@ -23,8 +23,6 @@ import {
 } from "./landing-ui";
 import { CardDeck } from "./card-deck";
 import { SummaryCard } from "./summary-card";
-
-export type PublicDoctor = Awaited<ReturnType<typeof publicDoctorDirectoryAction>>[number];
 
 /** Label for the "matched in …" hint on a card found by something other than its name. */
 const REASON_LABEL: Record<NonNullable<DoctorMatch<PublicDoctor>["reason"]>["field"], string> = {

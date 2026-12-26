@@ -21,7 +21,10 @@ button → server action (apps/web/server/actions) → API route (apps/api/src) 
 | The doctor's own dashboard                                    | `/api/doctor`                                                                                       | moved   |
 | Treatment records, visit files, finishing a visit             | `/api/appointments/:id/{record,attachments,completion}`, `/api/medical-records`, `/api/attachments` | moved   |
 | Operations, with their files                                  | `/api/operations`, `/api/operation-{checklist,payments,attachments}`                                | moved   |
-| Patient: booking, profile, web chat history                   |                                                                                                     | in Next |
+| The clinic's website: doctors, who provides a service         | `/api/site`                                                                                         | moved   |
+| Booking: services, free times, prices                         | `/api/booking`                                                                                      | moved   |
+| The patient: booking, history, profile, packages              | `/api/my`, `/api/patients/:id/health-answers`                                                       | moved   |
+| Chat history                                                  | `/api/agent/messages`, `/api/agent/staff/messages`, `/api/agent/guest/:id/messages`                 | moved   |
 | WhatsApp numbers, message templates, team assistant, exports  |                                                                                                     | in Next |
 | Platform console                                              |                                                                                                     | in Next |
 | Pages that read the database themselves                       |                                                                                                     | in Next |
@@ -63,6 +66,9 @@ them. Once an area has no such import left, its services can move into its modul
 5. A route the **browser** calls itself (an image, a download) also needs a line in the
    rewrites of `apps/web/next.config.ts` and in `API_ROUTES` of `apps/web/middleware.ts`.
    A private file is `redirectToMedia(res, path)`.
+
+A route open to everyone (`@Public`) takes the clinic from the address: `hostClinic(req)`, 404
+without one. What it may show is picked field by field in the service (`publicSite.ts`).
 
 Files on a visit or an operation: `startUpload` gives the browser a slot, and `finishUpload`
 checks what landed before a row is made (`packages/core/src/server/services/attachments.ts`).
