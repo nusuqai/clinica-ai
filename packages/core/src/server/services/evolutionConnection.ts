@@ -63,7 +63,7 @@ export type SetBranchResult = { ok: true } | { ok: false; error: string };
 export type RemovalImpactResult =
   { ok: true; impact: NumberRemovalImpact } | { ok: false; error: string };
 
-const NOT_YOURS = "هذا الرقم غير متاح لك.";
+export const NOT_YOURS = "هذا الرقم غير متاح لك.";
 
 /** The number, if it's the clinic's AND within the manager's branches. */
 async function manageableNumber(manager: NumberManager, configId: string) {
@@ -74,6 +74,10 @@ async function manageableNumber(manager: NumberManager, configId: string) {
   if (!row) return null;
   if (manager.branchIds === null) return row;
   return row.branchId && manager.branchIds.includes(row.branchId) ? row : null;
+}
+
+export async function numberInScope(manager: NumberManager, configId: string): Promise<boolean> {
+  return (await manageableNumber(manager, configId)) !== null;
 }
 
 /**

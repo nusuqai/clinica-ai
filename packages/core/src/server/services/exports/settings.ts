@@ -1,9 +1,12 @@
 import "#server-only";
 import { DataReportCoverage, Role, StaffEvent } from "@prisma/client";
+import type { z } from "zod";
 import { prisma } from "../../../lib/prisma";
 import type { BranchScope } from "../../../lib/branch-scope";
 import { ROLE_LABELS } from "../../../lib/labels";
 import { permissionsFor } from "../../../lib/permissions";
+import type { reportScheduleSchema } from "../../../lib/validations/exports";
+import { err, ok, type Result } from "../_result";
 import { personSearch } from "../_search";
 
 /**
@@ -174,13 +177,10 @@ export async function getReportScheduleView(clinicId: string): Promise<ReportSch
 
 export async function saveReportSchedule(
   clinicId: string,
-  input: { enabled: boolean; sendTime: string; coverage: DataReportCoverage; recipients: string[] }
-): Promise<{ ok: true } | { ok: false; error: string }> {
+  input: z.output<typeof reportScheduleSchema>
+): Promise<Result> {
   const sendMinute = timeToMinute(input.sendTime);
-  if (sendMinute == null) return { ok: false, error: "وقت الإرسال غير صحيح" };
-  if (!Object.values(DataReportCoverage).includes(input.coverage)) {
-    return { ok: false, error: "اختيار غير صحيح لفترة التقرير" };
-  }
+  if (sendMinute == null) return err("وقت الإرسال غير صحيح");
 
   // Only ADMIN / STAFF members holding `reports` may receive it.
   const candidates = await prisma.clinicMember.findMany({
@@ -195,7 +195,7 @@ export async function saveReportSchedule(
     permissionsFor(m.role, m.clinicRole?.permissions ?? []).includes("reports")
   );
   if (input.enabled && valid.length === 0) {
-    return { ok: false, error: "اختر عضواً واحداً على الأقل ليصله التقرير" };
+    return err("اختر عضواً واحداً على الأقل ليصله التقرير");
   }
 
   const existing = await prisma.dataReportSettings.findUnique({
@@ -203,7 +203,7 @@ export async function saveReportSchedule(
     select: { sendMinute: true, enabled: true },
   });
   const data = {
-    enabled: !!input.enabled,
+    enabled: input.enabled,
     sendMinute,
     coverage: input.coverage,
     // A new send time (or turning it back on) may still fire today.
@@ -222,5 +222,5 @@ export async function saveReportSchedule(
       data: valid.map((m) => ({ clinicId, event: StaffEvent.DAILY_REPORT, memberId: m.id })),
     }),
   ]);
-  return { ok: true };
+  return ok(undefined);
 }

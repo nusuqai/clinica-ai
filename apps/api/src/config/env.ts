@@ -34,6 +34,8 @@ const envSchema = z
     /** Only for clinics on WhatsApp Web numbers. */
     EVOLUTION_API_URL: z.string().optional(),
     EVOLUTION_API_KEY: z.string().optional(),
+    /** Where Evolution posts events, when it can't reach APP_URL (local Docker). */
+    EVOLUTION_WEBHOOK_BASE_URL: z.string().optional(),
   })
   .refine((env) => env.NODE_ENV !== "production" || env.RESEND_API_KEY, {
     path: ["RESEND_API_KEY"],

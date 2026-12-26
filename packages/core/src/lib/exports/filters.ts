@@ -23,10 +23,10 @@ export const EXPORT_PRESET_LABELS: Record<ExportPreset, string> = {
 /** The longest period one export may cover (keeps files and queries bounded). */
 export const MAX_EXPORT_DAYS = 366;
 
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "صيغة التاريخ YYYY-MM-DD");
+const day = z.string("اختر فترة التقرير").regex(/^\d{4}-\d{2}-\d{2}$/, "صيغة التاريخ YYYY-MM-DD");
 const optionalId = z
-  .string()
-  .uuid()
+  .string("بيانات غير صالحة")
+  .uuid("بيانات غير صالحة")
   .nullish()
   .transform((v) => v ?? null);
 
@@ -40,7 +40,7 @@ export const exportFiltersSchema = z
     serviceId: optionalId,
     patientId: optionalId,
     status: z
-      .nativeEnum(AppointmentStatus)
+      .nativeEnum(AppointmentStatus, "بيانات غير صالحة")
       .nullish()
       .transform((v) => v ?? null),
   })

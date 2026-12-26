@@ -25,7 +25,9 @@ button → server action (apps/web/server/actions) → API route (apps/api/src) 
 | Booking: services, free times, prices                         | `/api/booking`                                                                                      | moved   |
 | The patient: booking, history, profile, packages              | `/api/my`, `/api/patients/:id/health-answers`                                                       | moved   |
 | Chat history                                                  | `/api/agent/messages`, `/api/agent/staff/messages`, `/api/agent/guest/:id/messages`                 | moved   |
-| WhatsApp numbers, message templates, team assistant, exports  |                                                                                                     | in Next |
+| WhatsApp numbers, Meta templates, reminders                   | `/api/whatsapp`                                                                                     | moved   |
+| Patient-data export, daily report                             | `/api/exports`                                                                                      | moved   |
+| Team assistant                                                |                                                                                                     | in Next |
 | Platform console                                              |                                                                                                     | in Next |
 | Pages that read the database themselves                       |                                                                                                     | in Next |
 
@@ -80,6 +82,9 @@ checks what landed before a row is made (`packages/core/src/server/services/atta
   403 not allowed, 404 no such row, 422 refused by a rule.
   A route can add `details` (the id of the patient who already has that number); the web
   gets them as `res.details`.
+- Where a screen treats "no such thing" differently from a failure (a WhatsApp number removed
+  in another tab closes its card), the route answers 404 for it and the action goes by
+  `res.status`. A service says so by returning `missing("…")`, which `unwrap` turns into a 404.
 - Lists take `?page=` and their filters: build the path with `withQuery`. An action behind an
   endless list returns `dataOrThrow(res)`, because the list shows "try again" on an error.
 - Dates arrive in the web app as ISO text, not `Date`. Have the service return

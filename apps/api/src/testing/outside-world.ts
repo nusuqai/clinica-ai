@@ -1,5 +1,5 @@
 /**
- * Stands in for the services the API calls with `fetch`: OpenAI and the Evolution
+ * Stands in for the services the API calls with `fetch`: OpenAI, Meta and the Evolution
  * (WhatsApp Web) server. Requests to S3_ENDPOINT go through, for tests that start a fake
  * one. Anything else fails, so no test can reach the internet.
  */
@@ -27,6 +27,8 @@ export const outside = {
   transcribe: async (): Promise<string> => "transcript",
   /** Other Evolution calls: `GET /instance/…`, `POST /chat/…`. */
   evolution: async (_path: string, _body: Record<string, unknown>): Promise<unknown> => ({}),
+  /** Reads from Meta: `/v23.0/<account>/message_templates`. */
+  meta: async (_path: string, _token: string | null): Promise<unknown> => ({}),
 };
 
 const json = (data: unknown, status = 200) =>
@@ -41,13 +43,18 @@ const realFetch = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
   const request = new Request(input, init);
   const url = new URL(request.url);
-  if (url.origin === process.env.S3_ENDPOINT) return realFetch(input, init);
+  // Without a fake S3 the two share the address that answers nothing.
+  const isEvolution = url.origin === process.env.EVOLUTION_API_URL;
+  if (url.origin === process.env.S3_ENDPOINT && !isEvolution) return realFetch(input, init);
   if (url.href === "https://api.openai.com/v1/audio/transcriptions") {
     return json({ text: await outside.transcribe() });
   }
+  if (url.origin === "https://graph.facebook.com" && request.method === "GET") {
+    return json(await outside.meta(url.pathname, request.headers.get("authorization")));
+  }
   const body = JSON.parse((await request.text()) || "{}") as Record<string, unknown>;
 
-  if (url.origin === process.env.EVOLUTION_API_URL) {
+  if (isEvolution) {
     if (!/^\/message\/send(Text|Media|WhatsAppAudio)\//.test(url.pathname)) {
       return json(await outside.evolution(url.pathname, body));
     }

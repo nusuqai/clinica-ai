@@ -22,6 +22,7 @@ const nextConfig: NextConfig = {
       "/api/inbox/:path*",
       "/api/attachments/:path*",
       "/api/operation-attachments/:path*",
+      "/api/exports",
     ].map((source) => ({ source, destination: apiUrl + source }));
   },
   experimental: {

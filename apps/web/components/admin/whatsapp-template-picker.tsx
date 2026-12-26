@@ -57,9 +57,7 @@ export default function WhatsappTemplatePicker({
         setError(
           res.reason === "not_configured"
             ? "لم يتم إعداد واتساب لهذه العيادة بعد. تواصل مع إدارة المنصّة."
-            : "message" in res && res.message
-              ? res.message
-              : "تعذّر تحميل القوالب."
+            : res.message
         );
         setLoading(false);
         return;

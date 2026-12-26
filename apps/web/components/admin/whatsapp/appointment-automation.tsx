@@ -21,8 +21,8 @@ import {
   getAppointmentTemplateBindingsAction,
   saveAppointmentTemplateBindingAction,
   saveCustomAppointmentTemplateAction,
-  type AppointmentTemplateBinding,
 } from "@/server/actions/appointment-templates";
+import type { AppointmentTemplateBinding } from "@clinica/core/server/services/appointmentTemplates";
 import type { MessageTemplate } from "@clinica/core/lib/meta/whatsapp";
 import {
   APPOINTMENT_TOKENS,
@@ -117,9 +117,10 @@ export default function AppointmentAutomation({
     setLoading(false);
     if (tRes) {
       if (tRes.ok) setTemplates(tRes.templates.filter((t) => t.status === "APPROVED"));
-      else setError(("message" in tRes && tRes.message) || "تعذّر تحميل القوالب.");
+      else setError(tRes.message);
     }
     if (bRes.ok) setBindings(bRes.bindings);
+    else setError(bRes.message);
   }, [configured, isEvolution]);
 
   useEffect(() => {
@@ -304,7 +305,7 @@ function BindingCard({
         setMsg({ ok: true, text: "تم الحفظ." });
         onSaved();
       } else {
-        setMsg({ ok: false, text: ("message" in res && res.message) || "تعذّر الحفظ." });
+        setMsg({ ok: false, text: res.message });
       }
     }
   );
@@ -320,7 +321,7 @@ function BindingCard({
         setDeleting(true);
         try {
           const res = await deleteAppointmentTemplateBindingAction(meta.purpose);
-          if (!res.ok) return { error: res.message || "تعذّر إلغاء الربط." };
+          if (!res.ok) return { error: res.message };
         } finally {
           setDeleting(false);
         }
@@ -553,7 +554,7 @@ function CustomBindingCard({
       setMsg({ ok: true, text: "تم الحفظ." });
       onSaved();
     } else {
-      setMsg({ ok: false, text: ("message" in res && res.message) || "تعذّر الحفظ." });
+      setMsg({ ok: false, text: res.message });
     }
   };
 
@@ -566,7 +567,7 @@ function CustomBindingCard({
       cancelText: "تراجع",
       onConfirm: async () => {
         const res = await deleteAppointmentTemplateBindingAction(meta.purpose);
-        if (!res.ok) return { error: res.message || "تعذّر الحذف." };
+        if (!res.ok) return { error: res.message };
       },
     });
     if (!removed) return;

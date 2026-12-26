@@ -1,89 +1,42 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { Role } from "@prisma/client";
-import { canAny, getClinicContext, getPermittedContext, type ClinicContext } from "@/lib/auth";
-import { getClinicWhatsappCredentials } from "@clinica/core/lib/meta/whatsapp-config";
-import { listMessageTemplates, type MessageTemplate } from "@clinica/core/lib/meta/whatsapp";
-import {
-  deleteNumberFor,
-  disconnectEvolutionFor,
-  evolutionStatusFor,
-  setPrimaryFor,
-  startEvolutionFor,
-  stopSyncFor,
-  syncHistoryFor,
-  type DeleteNumberResult,
-  type EvolutionDisconnectResult,
-  type EvolutionStartResult,
-  type EvolutionStatusResult,
-  type EvolutionSyncResult,
-  type NumberManager,
-  type RemovalImpactResult,
-  type SetBranchResult,
-  type SetPrimaryResult,
-  removalImpactFor,
-  setBranchFor,
+import { api, route, type ApiResult } from "@/lib/api";
+import type { MessageTemplate } from "@clinica/core/lib/meta/whatsapp";
+import type { NumberRemovalImpact } from "@clinica/core/lib/meta/whatsapp-config";
+import type {
+  DeleteNumberResult,
+  EvolutionDisconnectResult,
+  EvolutionStartResult,
+  EvolutionStatusResult,
+  EvolutionSyncResult,
+  RemovalImpactResult,
+  SetBranchResult,
+  SetPrimaryResult,
 } from "@clinica/core/server/services/evolutionConnection";
 
-/**
- * What a CLINIC admin may still do with WhatsApp.
- *
- * Credentials and template management moved to the platform console
- * (server/actions/platformWhatsapp.ts) — a clinic never sees or edits its own
- * Meta credentials. What stays here is the single read a clinic admin genuinely
- * needs: listing the clinic's approved templates, because the Messages inbox
- * sends them into conversations and the reminders page binds them to
- * appointments. Both are clinic-level work that would otherwise break.
- *
- * The one thing a clinic may set up itself is the unofficial WhatsApp Web link
- * (see the Evolution section below): it's just scanning a QR with the clinic's
- * own phone.
- */
+// The clinic's own WhatsApp numbers and its Meta templates: apps/api/src/modules/whatsapp.
+// The platform console has its own twins of these (platformWhatsapp.ts), and both feed the
+// same cards, so the answers keep the shapes of evolutionConnection.ts.
 
-type ActionError = {
-  ok: false;
-  reason: "unauthorized" | "forbidden" | "not_configured" | "error";
-  message?: string;
-};
+type Answer<R> = Omit<Extract<R, { ok: true }>, "ok">;
 
-export async function listTemplatesAction(): Promise<
-  { ok: true; templates: MessageTemplate[] } | ActionError
-> {
-  const ctx = await getClinicContext();
-  if (!ctx) return { ok: false, reason: "unauthorized" };
-  if (!canAny(ctx, ["messages", "whatsapp"])) return { ok: false, reason: "forbidden" };
-
-  const creds = await getClinicWhatsappCredentials(ctx.clinic.id);
-  if (!creds) return { ok: false, reason: "not_configured" };
-
-  try {
-    const templates = await listMessageTemplates(creds.accessToken, creds.wabaId);
-    return { ok: true, templates };
-  } catch (err) {
-    console.error("Failed to list templates:", err);
-    return {
-      ok: false,
-      reason: "error",
-      message: err instanceof Error ? err.message : "تعذّر تحميل القوالب.",
-    };
-  }
+/** `not_configured`: the number is gone, or the clinic has no such account. */
+function failed(res: Extract<ApiResult, { ok: false }>) {
+  const reason = res.status === 404 ? ("not_configured" as const) : ("error" as const);
+  return { ok: false as const, reason, message: res.error };
 }
 
-// ─── Self-service WhatsApp Web numbers (Evolution) ───────────────────────────
-// A clinic links its OWN numbers through WhatsApp Web by scanning a QR — no Meta
-// secrets involved — and can attach several. The clinic is always the caller's
-// own (from the request host), never a clinicId from the client; every number
-// id is checked against it. The official Cloud API number stays platform-
-// managed: these never touch it (beyond choosing the main number).
-
-const CONFIGURATION_PATH = "/admin/whatsapp/configuration";
-
-/** The caller manages the whole clinic's numbers, or only their branches'. */
-function numberManager(ctx: ClinicContext): NumberManager {
-  return { clinicId: ctx.clinic.id, branchIds: ctx.branchIds };
+/** Refreshes the numbers page once a number changed. */
+function changed<T>(res: ApiResult<T>): ApiResult<T> {
+  if (res.ok) revalidatePath("/admin/whatsapp/configuration");
+  return res;
 }
-const NOT_ALLOWED = "ليست لديك صلاحية إدارة واتساب لهذه العيادة.";
+
+export async function listTemplatesAction() {
+  const res = await api.get<MessageTemplate[]>("whatsapp/templates");
+  return res.ok ? { ok: true as const, templates: res.data } : failed(res);
+}
 
 /** Links a phone: `configId` null attaches a new number, else re-links that one. */
 export async function startEvolutionAction(
@@ -92,69 +45,71 @@ export async function startEvolutionAction(
   /** New numbers: the branch it belongs to (null = clinic-level). */
   branchId?: string | null
 ): Promise<EvolutionStartResult> {
-  const ctx = await getPermittedContext("whatsapp");
-  if (!ctx) return { ok: false, reason: "error", message: NOT_ALLOWED };
-  const res = await startEvolutionFor(numberManager(ctx), configId, phone, branchId ?? null);
-  if (res.ok) revalidatePath(CONFIGURATION_PATH);
-  return res;
+  const res = changed(
+    configId
+      ? await api.post<Answer<EvolutionStartResult>>(route`whatsapp/numbers/${configId}/link`, {
+          phone,
+        })
+      : await api.post<Answer<EvolutionStartResult>>("whatsapp/numbers", { phone, branchId })
+  );
+  return res.ok ? { ok: true, ...res.data } : failed(res);
 }
 
 export async function getEvolutionStatusAction(configId: string): Promise<EvolutionStatusResult> {
-  const ctx = await getPermittedContext("whatsapp");
-  if (!ctx) return { ok: false, reason: "error", message: NOT_ALLOWED };
-  return evolutionStatusFor(numberManager(ctx), configId);
+  const res = await api.get<Answer<EvolutionStatusResult>>(
+    route`whatsapp/numbers/${configId}/status`
+  );
+  return res.ok ? { ok: true, ...res.data } : failed(res);
 }
 
 export async function syncEvolutionHistoryAction(
   configId: string,
   mode: "fresh" | "resume"
 ): Promise<EvolutionSyncResult> {
-  const ctx = await getPermittedContext("whatsapp");
-  if (!ctx) return { ok: false, reason: "error", message: NOT_ALLOWED };
-  return syncHistoryFor(numberManager(ctx), configId, mode === "resume" ? "resume" : "fresh");
+  const res = await api.post<Answer<EvolutionSyncResult>>(
+    route`whatsapp/numbers/${configId}/history-sync`,
+    { mode }
+  );
+  return res.ok ? { ok: true, ...res.data } : failed(res);
 }
 
 export async function stopEvolutionHistoryAction(configId: string): Promise<EvolutionSyncResult> {
-  const ctx = await getPermittedContext("whatsapp");
-  if (!ctx) return { ok: false, reason: "error", message: NOT_ALLOWED };
-  return stopSyncFor(numberManager(ctx), configId);
+  const res = await api.delete<Answer<EvolutionSyncResult>>(
+    route`whatsapp/numbers/${configId}/history-sync`
+  );
+  return res.ok ? { ok: true, ...res.data } : failed(res);
 }
 
-/** Unlinks one of the clinic's WhatsApp Web numbers (never the official one);
- *  its conversations stay in the inbox. */
+/** Logs the phone out; its conversations stay in the inbox. */
 export async function disconnectEvolutionAction(
   configId: string
 ): Promise<EvolutionDisconnectResult> {
-  const ctx = await getPermittedContext("whatsapp");
-  if (!ctx) return { ok: false, error: NOT_ALLOWED };
-  const res = await disconnectEvolutionFor(numberManager(ctx), configId);
-  if (res.ok) revalidatePath(CONFIGURATION_PATH);
-  return res;
+  const res = changed(
+    await api.post<Answer<EvolutionDisconnectResult>>(
+      route`whatsapp/numbers/${configId}/disconnect`
+    )
+  );
+  return res.ok ? { ok: true, ...res.data } : { ok: false, error: res.error };
 }
 
-/** Deletes one of the clinic's WhatsApp Web numbers for good, with its conversations. */
+/** Deletes a WhatsApp Web number for good, with its conversations. */
 export async function deleteEvolutionNumberAction(configId: string): Promise<DeleteNumberResult> {
-  const ctx = await getPermittedContext("whatsapp");
-  if (!ctx) return { ok: false, error: NOT_ALLOWED };
-  const res = await deleteNumberFor(numberManager(ctx), configId);
-  if (res.ok) revalidatePath(CONFIGURATION_PATH);
-  return res;
+  const res = changed(await api.delete(route`whatsapp/numbers/${configId}`));
+  return res.ok ? { ok: true } : { ok: false, error: res.error };
 }
 
 /** Makes one of the clinic's numbers its main number. */
 export async function setPrimaryNumberAction(configId: string): Promise<SetPrimaryResult> {
-  const ctx = await getPermittedContext("whatsapp");
-  if (!ctx) return { ok: false, error: NOT_ALLOWED };
-  const res = await setPrimaryFor(numberManager(ctx), configId);
-  if (res.ok) revalidatePath(CONFIGURATION_PATH);
-  return res;
+  const res = changed(await api.put(route`whatsapp/numbers/${configId}/primary`));
+  return res.ok ? { ok: true } : { ok: false, error: res.error };
 }
 
-/** What unlinking a number would delete (for the confirm popup). */
+/** What deleting a number would delete (for the confirm popup). */
 export async function getNumberRemovalImpactAction(configId: string): Promise<RemovalImpactResult> {
-  const ctx = await getPermittedContext("whatsapp");
-  if (!ctx) return { ok: false, error: NOT_ALLOWED };
-  return removalImpactFor(numberManager(ctx), configId);
+  const res = await api.get<NumberRemovalImpact>(
+    route`whatsapp/numbers/${configId}/removal-impact`
+  );
+  return res.ok ? { ok: true, impact: res.data } : { ok: false, error: res.error };
 }
 
 /** Moves a number to a branch, or makes it clinic-level (branchId null). */
@@ -162,9 +117,6 @@ export async function setNumberBranchAction(
   configId: string,
   branchId: string | null
 ): Promise<SetBranchResult> {
-  const ctx = await getPermittedContext("whatsapp");
-  if (!ctx) return { ok: false, error: NOT_ALLOWED };
-  const res = await setBranchFor(numberManager(ctx), configId, branchId);
-  if (res.ok) revalidatePath(CONFIGURATION_PATH);
-  return res;
+  const res = changed(await api.put(route`whatsapp/numbers/${configId}/branch`, { branchId }));
+  return res.ok ? { ok: true } : { ok: false, error: res.error };
 }

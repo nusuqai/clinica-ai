@@ -4,7 +4,8 @@ An Excel file of everything that happened to the clinic's **patients** in a
 period. Clinic setup (doctors, services, prices…) is never exported on its own,
 only as it appears on a patient's appointment.
 
-Three ways to get it, one builder (`server/services/exports`):
+Three ways to get it, one builder (`packages/core/src/server/services/exports`; the API routes
+are in `apps/api/src/modules/exports`):
 
 | Where                   | Who                                           | How                                                                             |
 | ----------------------- | --------------------------------------------- | ------------------------------------------------------------------------------- |

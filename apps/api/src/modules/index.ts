@@ -5,6 +5,7 @@ import { CatalogModule } from "./catalog/catalog.module";
 import { ClinicModule } from "./clinic/clinic.module";
 import { DoctorPortalModule } from "./doctor-portal/doctor-portal.module";
 import { DoctorsModule } from "./doctors/doctors.module";
+import { ExportsModule } from "./exports/exports.module";
 import { HealthModule } from "./health/health.module";
 import { InboxModule } from "./inbox/inbox.module";
 import { JobsModule } from "./jobs/jobs.module";
@@ -16,6 +17,7 @@ import { QuickRepliesModule } from "./quick-replies/quick-replies.module";
 import { SiteModule } from "./site/site.module";
 import { TeamModule } from "./team/team.module";
 import { WebhooksModule } from "./webhooks/webhooks.module";
+import { WhatsappModule } from "./whatsapp/whatsapp.module";
 
 /** One module per area of the product. A new one is added here. */
 export const FEATURE_MODULES = [
@@ -35,6 +37,8 @@ export const FEATURE_MODULES = [
   InboxModule,
   QuickRepliesModule,
   AiAgentModule,
+  WhatsappModule,
+  ExportsModule,
   WebhooksModule,
   JobsModule,
 ];

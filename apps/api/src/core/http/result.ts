@@ -5,8 +5,10 @@ import {
 } from "@nestjs/common";
 import type { Refused, Result } from "@clinica/core/server/services/_result";
 
-/** A service's answer as a response: its data, or 422 with its (Arabic) reason. */
-export function unwrap<T>(result: Result<T>): T {
+/** A service's answer as a response: its data, or 422 with its (Arabic) reason. A service
+ *  that says why it refused gets that status instead, as in `allowed`. */
+export function unwrap<T>(result: Result<T> | Refused): T {
+  if ("reason" in result) allowed(result);
   if (!result.ok) throw new UnprocessableEntityException(result.error);
   return result.data;
 }
