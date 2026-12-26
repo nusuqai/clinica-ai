@@ -361,13 +361,16 @@ export async function getConversations(
   return sortConversations(summaries);
 }
 
-/** Due reminders first (time-sensitive), then the viewer's pins, then recency —
- *  the order is stable otherwise (the query is already newest-first). */
+/** Due reminders first (time-sensitive), then the viewer's pins, then the
+ *  newest last message. Not Conversation.updatedAt: Prisma bumps it on every
+ *  write to the row (memory summary, saved name, assignment…), which floated
+ *  old chats to the top. Ties keep the query order. */
 export function sortConversations(list: ConversationSummary[]): ConversationSummary[] {
   const rank = (c: ConversationSummary) => (c.reminderDue ? 0 : c.pinned ? 1 : 2);
+  const at = (c: ConversationSummary) => c.lastMessageAt?.getTime() ?? 0;
   return list
     .map((c, i) => ({ c, i }))
-    .sort((a, b) => rank(a.c) - rank(b.c) || a.i - b.i)
+    .sort((a, b) => rank(a.c) - rank(b.c) || at(b.c) - at(a.c) || a.i - b.i)
     .map(({ c }) => c);
 }
 
