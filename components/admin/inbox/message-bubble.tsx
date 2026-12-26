@@ -6,8 +6,13 @@ import remarkGfm from "remark-gfm";
 import {
   AlertTriangle,
   CheckCircle2,
+  Download,
   ExternalLink,
   FileText,
+  ImageIcon,
+  Mic,
+  Smile,
+  Video,
   Loader2,
   Lock,
   MoreHorizontal,
@@ -26,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Hint } from "@/components/ui/tooltip";
 import { escalationReasonLabel } from "@/lib/escalation-reasons";
+import { MEDIA_NOTICES } from "@/lib/meta/inbound";
 import { cn } from "@/lib/utils";
 import { LocalTime, MenuItem, formatDuration } from "./shared";
 
@@ -73,6 +79,13 @@ export function MessageBubble({
   const isFailed = status === "failed_sync" || status === "failed_whatsapp";
   const saved = !!msg.id;
   const voiceSrc = msg.id ? `/api/admin/media/${msg.id}` : msg.voiceLocalUrl;
+  // An attachment still only on WhatsApp shows a download button until it's
+  // fetched (then it renders like any stored one).
+  const [fetched, setFetched] = useState(false);
+  const remote = !!msg.media?.remote && !fetched;
+  // History/phone media keep their «[صورة]»-style placeholder as text (it's the
+  // inbox preview); the bubble shows the attachment, so drop it there.
+  const shownContent = msg.media ? stripMediaPlaceholder(msg.content) : msg.content;
   const transcribing = msg.voice?.status === "transcribing";
 
   // Saved messages get the tools: reply (quote), note, escalate to a colleague.
@@ -215,12 +228,7 @@ export function MessageBubble({
                   🎤 تعذّر تفريغ الرسالة الصوتية
                 </p>
               ) : (
-                <audio
-                  controls
-                  preload="none"
-                  src={voiceSrc}
-                  className="h-9 w-full max-w-[240px]"
-                />
+                <audio controls preload="none" src={voiceSrc} className="h-9 w-60 max-w-full" />
               )}
               {typeof (msg.voice?.durationSec ?? msg.pending?.voice?.durationSec) === "number" && (
                 <span
@@ -244,7 +252,17 @@ export function MessageBubble({
               )}
             </div>
           )}
-          {msg.media && (msg.id || msg.mediaLocalUrl) && (
+          {msg.media && remote && msg.id && (
+            <div className="mb-1">
+              <RemoteMediaButton
+                messageId={msg.id}
+                kind={msg.media.kind}
+                filename={msg.media.filename}
+                onFetched={() => setFetched(true)}
+              />
+            </div>
+          )}
+          {msg.media && !remote && (msg.id || msg.mediaLocalUrl) && (
             <div className="mb-1">
               {(() => {
                 const mediaUrl = msg.id ? `/api/admin/media/${msg.id}` : msg.mediaLocalUrl;
@@ -264,6 +282,8 @@ export function MessageBubble({
                     loading="lazy"
                     className="h-24 w-24 object-contain"
                   />
+                ) : msg.media.kind === "audio" ? (
+                  <audio controls preload="none" src={mediaUrl} className="h-9 w-60 max-w-full" />
                 ) : msg.media.kind === "video" ? (
                   <video
                     controls
@@ -311,9 +331,9 @@ export function MessageBubble({
           ) : (
             // A voice note's content IS its transcript (a placeholder while a
             // staff note is still transcribing — hidden then).
-            msg.content &&
+            shownContent &&
             !transcribing &&
-            !msg.pending?.voice && <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+            !msg.pending?.voice && <p className="whitespace-pre-wrap break-words">{shownContent}</p>
           )}
           {msg.escalation && !escalationHidden && (
             <Alert
@@ -464,6 +484,93 @@ export function InternalNoteBubble({
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+const PLACEHOLDERS = [
+  MEDIA_NOTICES.image.placeholder,
+  MEDIA_NOTICES.video.placeholder,
+  MEDIA_NOTICES.audio.placeholder,
+  MEDIA_NOTICES.file.placeholder,
+  MEDIA_NOTICES.sticker.placeholder,
+];
+
+/** «[صورة] caption» → «caption»; a bare placeholder → "". */
+function stripMediaPlaceholder(content: string): string {
+  const text = content.trim();
+  const hit = PLACEHOLDERS.find((p) => text.startsWith(p));
+  return hit ? text.slice(hit.length).trim() : content;
+}
+
+const REMOTE_LABEL: Record<NonNullable<RenderedMessage["media"]>["kind"], string> = {
+  audio: "رسالة صوتية",
+  image: "صورة",
+  video: "فيديو",
+  sticker: "ملصق",
+  document: "ملف",
+};
+
+const REMOTE_ICON: Record<NonNullable<RenderedMessage["media"]>["kind"], typeof FileText> = {
+  audio: Mic,
+  image: ImageIcon,
+  video: Video,
+  sticker: Smile,
+  document: FileText,
+};
+
+/**
+ * An attachment we haven't stored (imported history, phone-sent media): one
+ * click fetches it from WhatsApp into our storage, then the bubble shows it.
+ */
+function RemoteMediaButton({
+  messageId,
+  kind,
+  filename,
+  onFetched,
+}: {
+  messageId: string;
+  kind: NonNullable<RenderedMessage["media"]>["kind"];
+  filename?: string;
+  onFetched: () => void;
+}) {
+  const [state, setState] = useState<"idle" | "loading" | "gone" | "error">("idle");
+  const Icon = REMOTE_ICON[kind];
+  const download = async () => {
+    setState("loading");
+    try {
+      const res = await fetch(`/api/admin/media/${messageId}`, { method: "POST" });
+      if (res.ok) return onFetched();
+      setState(res.status === 410 ? "gone" : "error");
+    } catch {
+      setState("error");
+    }
+  };
+  return (
+    <div className="flex flex-col gap-1">
+      <Button
+        type="button"
+        variant="outline"
+        onClick={download}
+        disabled={state === "loading" || state === "gone"}
+        className="h-auto max-w-[240px] justify-start gap-2 rounded-lg bg-background/50 px-3 py-2 text-xs font-normal text-foreground hover:bg-muted"
+      >
+        <Icon className="h-4 w-4 flex-shrink-0" />
+        <span className="min-w-0 flex-1 truncate text-start" dir="auto">
+          {kind === "document" && filename ? filename : REMOTE_LABEL[kind]}
+        </span>
+        {state === "loading" ? (
+          <Loader2 className="h-3.5 w-3.5 flex-shrink-0 animate-spin opacity-70" />
+        ) : (
+          <Download className="h-3.5 w-3.5 flex-shrink-0 opacity-70" />
+        )}
+      </Button>
+      {state === "gone" && (
+        <p className="text-[10px] text-muted-foreground">الملف لم يعد متاحاً للتحميل من واتساب</p>
+      )}
+      {state === "error" && (
+        <p className="text-[10px] text-destructive">تعذّر التحميل، حاول مرة أخرى</p>
+      )}
     </div>
   );
 }

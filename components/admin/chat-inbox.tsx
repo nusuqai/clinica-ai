@@ -27,6 +27,7 @@ import {
   Paperclip,
   X,
   Reply,
+  ChevronDown,
   Lock,
   MessageCircle,
   Phone,
@@ -211,6 +212,11 @@ const IMPORT_REFRESH_MS = 5000;
 
 /** Load the next older page when the thread is scrolled this close to the top. */
 const LOAD_OLDER_PX = 160;
+/** Within this of the bottom counts as "reading the latest" — new messages
+ *  follow; further up, they wait behind the jump-to-latest button. */
+const AT_BOTTOM_PX = 80;
+/** Scrolled up this far: offer the jump-to-latest button. */
+const SHOW_JUMP_PX = 300;
 /** Jumping to a quoted message not loaded yet: give up after this many pages. */
 const JUMP_MAX_PAGES = 20;
 
@@ -315,6 +321,17 @@ export default function ChatInbox({
   const pendingJumpRef = useRef<string | null>(null);
   // Skip the next scroll-to-bottom (an older page was just put above).
   const skipBottomRef = useRef(false);
+  // Whether the viewer is reading the latest messages. Scrolled up, new ones
+  // don't pull the view down: they're counted on the jump-to-latest button.
+  const atBottomRef = useRef(true);
+  const [showJump, setShowJump] = useState(false);
+  const [newBelow, setNewBelow] = useState(0);
+  // The thread and last item the timeline ended with, to tell a new message
+  // arriving at the end from a thread switch or an in-place update.
+  const timelineEndRef = useRef<{ thread: string | null; key: string | null }>({
+    thread: null,
+    key: null,
+  });
   const hydrated = useHydrated();
   const [internalNotes, setInternalNotes] = useState(initialInternalNotes);
   const [selectedConversation, setSelectedConversation] = useState(initialConversation);
@@ -643,9 +660,23 @@ export default function ChatInbox({
     box.scrollTop = box.scrollHeight - keep.height + keep.top;
   }, [timeline]);
 
-  // Scroll to bottom when the thread changes — unless an older page was just
-  // put above, or a quoted message was paged in (scroll to that instead).
+  const scrollToLatest = useCallback((behavior: ScrollBehavior = "smooth") => {
+    bottomRef.current?.scrollIntoView({ behavior, block: "end" });
+    atBottomRef.current = true;
+    setNewBelow(0);
+    setShowJump(false);
+  }, []);
+
+  // Keeping the view on the latest messages:
+  // - another thread (or a number filter) → open at its bottom;
+  // - a new message at the end → follow it only while reading the latest, or
+  //   when it's the viewer's own send; otherwise count it on the button;
+  // - an older page put above / a quoted message paged in → leave the view.
   useEffect(() => {
+    const last = timeline[timeline.length - 1];
+    const prev = timelineEndRef.current;
+    timelineEndRef.current = { thread: activeId, key: last?.key ?? null };
+
     const jump = pendingJumpRef.current;
     if (jump) {
       pendingJumpRef.current = null;
@@ -656,7 +687,24 @@ export default function ChatInbox({
       skipBottomRef.current = false;
       return;
     }
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (!last) return;
+
+    const prevIndex = prev.key ? timeline.findIndex((t) => t.key === prev.key) : -1;
+    if (prev.thread !== activeId || prevIndex === -1) {
+      scrollToLatest("auto");
+      return;
+    }
+    if (last.key === prev.key) {
+      // Same end, content changed (a badge, a transcript): stay pinned if there.
+      if (atBottomRef.current) scrollToLatest("auto");
+      return;
+    }
+    const added = timeline.slice(prevIndex + 1);
+    if (atBottomRef.current || added.some((t) => t.pending)) {
+      scrollToLatest("smooth");
+    } else {
+      setNewBelow((n) => n + added.length);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- flashMessage is stable in effect
   }, [timeline]);
 
@@ -946,6 +994,7 @@ export default function ChatInbox({
                       caption: media.caption,
                       analysis: media.analysis,
                       extraction: media.extraction,
+                      ...(media.remote ? { remote: true as const } : {}),
                     },
                   }
                 : {}),
@@ -1751,90 +1800,119 @@ export default function ChatInbox({
             )}
 
             {/* Messages + staff-only notes */}
-            <div
-              ref={scrollBoxRef}
-              onScroll={(e) => {
-                if (e.currentTarget.scrollTop < LOAD_OLDER_PX) void loadOlder();
-              }}
-              className="flex-1 space-y-3 overflow-y-auto px-3 py-4 md:px-5"
-            >
-              {loadingOlder && (
-                <div className="flex justify-center py-1">
-                  <Spinner className="h-4 w-4 text-muted-foreground" />
-                </div>
-              )}
-              {!hasOlder && messages.length > 0 && (
-                <p className="pb-1 text-center font-sans text-[10px] text-muted-foreground">
-                  بداية المحادثة
-                </p>
-              )}
-              {timeline.length === 0 && (
-                <p className="py-8 text-center font-sans text-xs text-muted-foreground">
-                  لا توجد رسائل في هذه المحادثة
-                </p>
-              )}
-              {timeline.map((item) => {
-                // A date label where the day changes (local time, so only after
-                // hydration — the server doesn't know the viewer's time zone).
-                const at = new Date(item.createdAt);
-                const day = hydrated ? dayKey(at) : "";
-                const dateLabel =
-                  hydrated && day !== lastDay ? (
-                    <div className="sticky top-0 z-10 flex justify-center py-1">
-                      <span className="rounded-full border border-border bg-background/95 px-3 py-0.5 font-sans text-[11px] font-medium text-muted-foreground shadow-sm backdrop-blur">
-                        {dayLabel(at)}
-                      </span>
-                    </div>
-                  ) : null;
-                lastDay = day;
-                if (item.kind === "internal") {
+            <div className="relative flex min-h-0 flex-1 flex-col">
+              <div
+                ref={scrollBoxRef}
+                onScroll={(e) => {
+                  const box = e.currentTarget;
+                  if (box.scrollTop < LOAD_OLDER_PX) void loadOlder();
+                  const fromBottom = box.scrollHeight - box.scrollTop - box.clientHeight;
+                  atBottomRef.current = fromBottom < AT_BOTTOM_PX;
+                  if (atBottomRef.current && newBelow > 0) setNewBelow(0);
+                  const far = fromBottom > SHOW_JUMP_PX;
+                  if (far !== showJump) setShowJump(far);
+                }}
+                className="flex-1 space-y-3 overflow-y-auto px-3 py-4 md:px-5"
+              >
+                {loadingOlder && (
+                  <div className="flex justify-center py-1">
+                    <Spinner className="h-4 w-4 text-muted-foreground" />
+                  </div>
+                )}
+                {!hasOlder && messages.length > 0 && (
+                  <p className="pb-1 text-center font-sans text-[10px] text-muted-foreground">
+                    بداية المحادثة
+                  </p>
+                )}
+                {timeline.length === 0 && (
+                  <p className="py-8 text-center font-sans text-xs text-muted-foreground">
+                    لا توجد رسائل في هذه المحادثة
+                  </p>
+                )}
+                {timeline.map((item) => {
+                  // A date label where the day changes (local time, so only after
+                  // hydration — the server doesn't know the viewer's time zone).
+                  const at = new Date(item.createdAt);
+                  const day = hydrated ? dayKey(at) : "";
+                  const dateLabel =
+                    hydrated && day !== lastDay ? (
+                      <div className="sticky top-0 z-10 flex justify-center py-1">
+                        <span className="rounded-full border border-border bg-background/95 px-3 py-0.5 font-sans text-[11px] font-medium text-muted-foreground shadow-sm backdrop-blur">
+                          {dayLabel(at)}
+                        </span>
+                      </div>
+                    ) : null;
+                  lastDay = day;
+                  if (item.kind === "internal") {
+                    return (
+                      <Fragment key={item.key}>
+                        {dateLabel}
+                        <InternalNoteBubble
+                          note={item}
+                          currentUserId={currentUserId}
+                          onDelete={handleDeleteInternalNote}
+                        />
+                      </Fragment>
+                    );
+                  }
+                  const showDivider = !!item.sessionId && item.sessionId !== lastSessionId;
+                  if (item.sessionId) lastSessionId = item.sessionId;
                   return (
                     <Fragment key={item.key}>
                       {dateLabel}
-                      <InternalNoteBubble
-                        note={item}
+                      {showDivider && (
+                        <div className="flex items-center gap-2 py-1" dir="rtl">
+                          <Separator className="flex-1" />
+                          <span className="whitespace-nowrap font-sans text-[10px] text-muted-foreground">
+                            جلسة جديدة · <LocalTime value={item.createdAt} format={sessionStamp} />
+                          </span>
+                          <Separator className="flex-1" />
+                        </div>
+                      )}
+                      <MessageBubble
+                        msg={item}
+                        contactName={selectedConversation.contactName}
+                        canReply={!isOutsideWindow}
+                        highlighted={!!item.id && highlightedId === item.id}
+                        escalationHidden={
+                          !!item.escalation && resolvedEscalations.has(item.escalation.id)
+                        }
+                        escalatedTo={item.id ? escalatedToByMessage.get(item.id) : null}
                         currentUserId={currentUserId}
-                        onDelete={handleDeleteInternalNote}
+                        onReply={() => item.id && startReply({ ...item, id: item.id })}
+                        onJump={jumpToMessage}
+                        onResolveEscalation={handleResolveEscalation}
+                        onRetry={handleRetry}
+                        onAddNote={() => openMessageNote(item)}
+                        onEscalate={() => openMessageEscalate(item)}
+                        onDeleteNote={handleDeleteMessageNote}
                       />
                     </Fragment>
                   );
-                }
-                const showDivider = !!item.sessionId && item.sessionId !== lastSessionId;
-                if (item.sessionId) lastSessionId = item.sessionId;
-                return (
-                  <Fragment key={item.key}>
-                    {dateLabel}
-                    {showDivider && (
-                      <div className="flex items-center gap-2 py-1" dir="rtl">
-                        <Separator className="flex-1" />
-                        <span className="whitespace-nowrap font-sans text-[10px] text-muted-foreground">
-                          جلسة جديدة · <LocalTime value={item.createdAt} format={sessionStamp} />
-                        </span>
-                        <Separator className="flex-1" />
-                      </div>
-                    )}
-                    <MessageBubble
-                      msg={item}
-                      contactName={selectedConversation.contactName}
-                      canReply={!isOutsideWindow}
-                      highlighted={!!item.id && highlightedId === item.id}
-                      escalationHidden={
-                        !!item.escalation && resolvedEscalations.has(item.escalation.id)
-                      }
-                      escalatedTo={item.id ? escalatedToByMessage.get(item.id) : null}
-                      currentUserId={currentUserId}
-                      onReply={() => item.id && startReply({ ...item, id: item.id })}
-                      onJump={jumpToMessage}
-                      onResolveEscalation={handleResolveEscalation}
-                      onRetry={handleRetry}
-                      onAddNote={() => openMessageNote(item)}
-                      onEscalate={() => openMessageEscalate(item)}
-                      onDeleteNote={handleDeleteMessageNote}
-                    />
-                  </Fragment>
-                );
-              })}
-              <div ref={bottomRef} />
+                })}
+                <div ref={bottomRef} />
+              </div>
+              {(showJump || newBelow > 0) && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  onClick={() => scrollToLatest("smooth")}
+                  aria-label={
+                    newBelow > 0
+                      ? `${newBelow} رسائل جديدة — الانتقال إلى آخر الرسائل`
+                      : "الانتقال إلى آخر الرسائل"
+                  }
+                  className="absolute bottom-3 end-4 z-20 h-10 w-10 rounded-full bg-background shadow-md animate-in fade-in-0 zoom-in-95 motion-reduce:animate-none"
+                >
+                  <ChevronDown className="h-5 w-5" />
+                  {newBelow > 0 && (
+                    <span className="absolute -end-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 font-sans text-[10px] font-semibold tabular-nums text-primary-foreground">
+                      {newBelow > 99 ? "99+" : newBelow}
+                    </span>
+                  )}
+                </Button>
+              )}
             </div>
 
             {/* Composer */}

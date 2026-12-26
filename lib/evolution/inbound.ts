@@ -11,7 +11,11 @@
  */
 
 import { MEDIA_NOTICES } from "@/lib/meta/inbound";
-import type { InboundEnvelope, InboundWhatsAppMessage } from "@/lib/meta/whatsapp-inbound";
+import {
+  unixTime,
+  type InboundEnvelope,
+  type InboundWhatsAppMessage,
+} from "@/lib/meta/whatsapp-inbound";
 
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj | undefined =>
@@ -187,8 +191,6 @@ export interface EvolutionRecord {
   envelope: InboundEnvelope;
   /** Sent from the clinic's own phone (or echoed from our API sends). */
   fromMe: boolean;
-  /** When WhatsApp says it was sent, if present. */
-  sentAt: Date | null;
   /** WhatsApp addressed this chat by hidden id, but Evolution's webhook swapped
    *  it for the phone: look it up in the stored copy (findStoredMessageLid). */
   lidStripped: boolean;
@@ -216,12 +218,10 @@ export function parseEvolutionRecord(data: Obj, instanceName: string): Evolution
 
   const message = unwrap(obj(data.message) ?? {});
   const type = contentType(message);
-  const ts = Number(data.messageTimestamp);
 
   return {
     fromMe,
     lidStripped: key.addressingMode === "lid" && !lidJid,
-    sentAt: Number.isFinite(ts) && ts > 0 ? new Date(ts * 1000) : null,
     envelope: {
       phone,
       userId,
@@ -233,6 +233,7 @@ export function parseEvolutionRecord(data: Obj, instanceName: string): Evolution
       quotedWamid: type ? quotedId(message[type]) : null,
       phoneNumberId: instanceName,
       message: classify(type, message, messageId),
+      sentAt: unixTime(data.messageTimestamp),
     },
   };
 }

@@ -11,7 +11,7 @@ import {
   handleWhatsAppReaction,
   handleUnsupportedWhatsAppMessage,
 } from "@/server/services/agentRunner";
-import type { InboundEnvelope } from "@/lib/meta/whatsapp-inbound";
+import { storedAt, type InboundEnvelope } from "@/lib/meta/whatsapp-inbound";
 import type { WhatsAppTransport } from "@/lib/whatsapp/transport";
 import { routeStaffInbound } from "@/server/services/staff/ingest";
 import { markCampaignReply } from "@/server/services/messageStatus";
@@ -32,6 +32,9 @@ export async function processInboundWhatsApp(
   creds: WhatsAppTransport
 ): Promise<void> {
   const { phone, userId, name, messageId, quotedWamid, message } = envelope;
+  // Stored at WhatsApp's send time: a message delivered late (webhook retried
+  // while the app was down, phone reconnecting) keeps its place in the thread.
+  const sentAt = storedAt(envelope.sentAt);
   console.log(
     `[wa-debug] processMessage phone=${phone ?? "(hidden)"} userId=${userId ?? "(none)"} messageId=${messageId} kind=${message.kind}`
   );
@@ -94,7 +97,8 @@ export async function processInboundWhatsApp(
       { mediaId: message.mediaId, mimeType: message.mimeType },
       messageId,
       creds,
-      quotedWamid
+      quotedWamid,
+      sentAt
     );
     return;
   }
@@ -108,7 +112,8 @@ export async function processInboundWhatsApp(
       { mediaId: message.mediaId, mimeType: message.mimeType, caption: message.caption },
       messageId,
       creds,
-      quotedWamid
+      quotedWamid,
+      sentAt
     );
     return;
   }
@@ -130,7 +135,8 @@ export async function processInboundWhatsApp(
       },
       messageId,
       creds,
-      quotedWamid
+      quotedWamid,
+      sentAt
     );
     return;
   }
@@ -146,7 +152,8 @@ export async function processInboundWhatsApp(
       { structuredKind: message.structuredKind, data: message.data, summary: message.summary },
       messageId,
       creds,
-      quotedWamid
+      quotedWamid,
+      sentAt
     );
     return;
   }
@@ -167,7 +174,8 @@ export async function processInboundWhatsApp(
       conversation.id,
       { phone, userId },
       message,
-      creds
+      creds,
+      sentAt
     );
     return;
   }
@@ -181,7 +189,8 @@ export async function processInboundWhatsApp(
     message.text,
     messageId,
     creds,
-    quotedWamid
+    quotedWamid,
+    sentAt
   );
 }
 
@@ -208,6 +217,7 @@ async function answerOptOut(
       whatsappMessageId: envelope.messageId,
       whatsappConfigId: creds.configId,
       processedAt: now,
+      ...(storedAt(envelope.sentAt) ? { createdAt: storedAt(envelope.sentAt)! } : {}),
     },
   });
   const reply = await prisma.message.create({

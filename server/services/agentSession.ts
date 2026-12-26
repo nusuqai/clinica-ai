@@ -173,12 +173,15 @@ export async function persistUserMessage(
   /** The wamid the patient quoted (WhatsApp `context.id`), linked as replyToId. */
   quotedWamid: string | null = null,
   /** The clinic WhatsApp number it arrived on (WhatsappConfig id). */
-  whatsappConfigId: string | null = null
+  whatsappConfigId: string | null = null,
+  /** When it was sent (WhatsApp's time, see storedAt) — null = now. */
+  sentAt: Date | null = null
 ): Promise<SessionMessage> {
   const m = await prisma.message.create({
     data: {
       conversationId,
       sessionId,
+      ...(sentAt ? { createdAt: sentAt } : {}),
       senderType: SenderType.USER,
       senderId,
       content,

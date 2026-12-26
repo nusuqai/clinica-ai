@@ -74,6 +74,8 @@ export interface MessageMedia {
   /** Intrinsic image dimensions, when known (staff-sent). */
   width?: number;
   height?: number;
+  /** Still only on WhatsApp — the inbox offers a download instead of a player. */
+  remote?: true;
 }
 
 /** A structured (no-file) message — location/contacts/order — for a small badge. */
@@ -531,6 +533,7 @@ export async function getMessagePage(
               extraction: media.extraction,
               width: media.width,
               height: media.height,
+              ...(media.remote ? { remote: true as const } : {}),
             },
           }
         : {}),

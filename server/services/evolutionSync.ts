@@ -3,15 +3,10 @@ import { MessageDelivery, SenderType, type Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { MEDIA_NOTICES } from "@/lib/meta/inbound";
 import { markdownToWhatsApp } from "@/lib/meta/whatsapp";
-import type { InboundWhatsAppMessage } from "@/lib/meta/whatsapp-inbound";
-import {
-  downloadMessageMedia,
-  findChatMessages,
-  findLidChatPhone,
-  findSavedContactName,
-} from "@/lib/evolution/client";
+import { storedAt, type InboundWhatsAppMessage } from "@/lib/meta/whatsapp-inbound";
+import { findChatMessages, findLidChatPhone, findSavedContactName } from "@/lib/evolution/client";
 import { parseEvolutionRecord, type EvolutionRecord } from "@/lib/evolution/inbound";
-import { outboundMediaKind, uploadPatientMedia } from "@/lib/supabase/storage";
+import { outboundMediaKind } from "@/lib/supabase/storage";
 import { resolveActiveSession } from "@/server/services/agentSession";
 import { resolveConversation } from "@/server/services/whatsappIngest";
 import type { MediaAttachmentMetadata } from "@/agent/types";
@@ -169,9 +164,15 @@ export async function importChatHistory(
           content,
           whatsappMessageId: record.envelope.messageId,
           whatsappConfigId: configId,
-          metadata: { imported: true, ...(record.fromMe ? { source: "phone" } : {}) },
+          metadata: {
+            imported: true,
+            ...(record.fromMe ? { source: "phone" } : {}),
+            ...(remoteMedia(record.envelope.message)
+              ? { media: remoteMedia(record.envelope.message) }
+              : {}),
+          } as Prisma.InputJsonValue,
           isRead: true,
-          createdAt: record.sentAt ?? now,
+          createdAt: record.envelope.sentAt ?? now,
           // Already "answered" history — the debounce must never pick it up.
           processedAt: record.fromMe ? null : now,
           deliveryStatus: MessageDelivery.SENT,
@@ -244,39 +245,31 @@ async function claimOwnEcho(conversationId: string, record: EvolutionRecord): Pr
   return true;
 }
 
-/** Downloads + stores a phone-sent attachment; null if it can't be fetched. */
-async function storePhoneMedia(
-  clinicId: string,
-  conversationId: string,
-  instanceName: string,
-  message: InboundWhatsAppMessage
-): Promise<MediaAttachmentMetadata | null> {
+/**
+ * What a media message carries, without its bytes: the file stays on WhatsApp
+ * until staff open it (see downloadRemoteMedia), so history and phone-sent
+ * media cost no storage until someone needs them.
+ */
+function remoteMedia(message: InboundWhatsAppMessage): MediaAttachmentMetadata | null {
   if (message.kind !== "voice" && message.kind !== "image" && message.kind !== "media") {
     return null;
   }
-  try {
-    const dl = await downloadMessageMedia(instanceName, message.mediaId);
-    const stored = await uploadPatientMedia({
-      clinicId,
-      conversationId,
-      bytes: dl.bytes,
-      contentType: dl.mimeType,
-    });
-    return {
-      kind:
-        message.kind === "media" && message.mediaKind === "sticker"
-          ? "sticker"
-          : outboundMediaKind(stored.contentType),
-      storagePath: stored.path,
-      mimeType: stored.contentType,
-      sizeBytes: dl.bytes.byteLength,
-      ...(message.kind === "media" && message.filename ? { filename: message.filename } : {}),
-      ...(message.kind !== "voice" && message.caption ? { caption: message.caption } : {}),
-    };
-  } catch (err) {
-    console.error("[evolution] failed to store phone-sent media:", err);
-    return null;
-  }
+  return {
+    kind:
+      message.kind === "voice"
+        ? "audio"
+        : message.kind === "image"
+          ? "image"
+          : message.mediaKind === "sticker"
+            ? "sticker"
+            : message.mediaKind === "video"
+              ? "video"
+              : outboundMediaKind(message.mimeType),
+    mimeType: message.mimeType,
+    remote: true,
+    ...(message.kind === "media" && message.filename ? { filename: message.filename } : {}),
+    ...(message.kind !== "voice" && message.caption ? { caption: message.caption } : {}),
+  };
 }
 
 /**
@@ -308,7 +301,7 @@ export async function recordPhoneMessage(
   );
   if (await claimOwnEcho(conversation.id, record)) return;
 
-  const media = await storePhoneMedia(clinicId, conversation.id, instanceName, envelope.message);
+  const media = remoteMedia(envelope.message);
   const sessionId = await resolveActiveSession(conversation.id, clinicId);
   const caption =
     envelope.message.kind === "image" || envelope.message.kind === "media"
@@ -330,7 +323,9 @@ export async function recordPhoneMessage(
         ...(media ? { media } : {}),
       } as unknown as Prisma.InputJsonValue,
       isRead: true,
-      ...(record.sentAt ? { createdAt: record.sentAt } : {}),
+      ...(record.envelope.sentAt
+        ? { createdAt: storedAt(record.envelope.sentAt) ?? undefined }
+        : {}),
     },
   });
 
