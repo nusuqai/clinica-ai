@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { api, route, type ApiResult } from "@/lib/api";
 
-// The clinic's team and its roles: apps/api/src/team. Clinic admins only.
+// The clinic's team and its roles: apps/api/src/modules/team. Clinic admins only.
 
 type ActionResult = { ok: true; notice?: string } | { ok: false; error: string };
 

@@ -329,7 +329,7 @@ async function queueDueReports(now: Date): Promise<number> {
 }
 
 /**
- * Runs every minute (apps/api/src/jobs): queues due
+ * Runs every minute (apps/api/src/modules/jobs): queues due
  * scheduled reports, then sends waiting files (not ones already announced by
  * template, nor ones parked until the member writes in).
  */

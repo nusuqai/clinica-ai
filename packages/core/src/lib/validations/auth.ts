@@ -2,7 +2,7 @@ import { z } from "zod";
 import { PHONE_EXAMPLE, isValidPhone, normalizePhone } from "../phone";
 
 // Shared by the auth forms (react-hook-form + zodResolver) and the API
-// (apps/api/src/auth/auth.controller.ts), so the browser and the server enforce the same rules.
+// (apps/api/src/modules/auth/auth.controller.ts), so the browser and the server enforce the same rules.
 
 const email = z
   .string()

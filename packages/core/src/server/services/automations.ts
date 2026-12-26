@@ -29,7 +29,7 @@ import { conversationRecipient, getWhatsappThread } from "./whatsappThread";
  * - `runAppointmentSweep` finds what is due across all clinics with cheap indexed
  *   queries, and returns the messages to send. It never calls WhatsApp itself.
  * - `sendAutomation` sends one of them. The API queues them, spaced out per clinic
- *   (apps/api/src/jobs), so one busy clinic can't exceed its WhatsApp limits.
+ *   (apps/api/src/modules/jobs), so one busy clinic can't exceed its WhatsApp limits.
  *
  * Timing is data-driven: the schedule is a dumb heartbeat and each row's own
  * time decides whether it is due (converted to a true instant via the clinic

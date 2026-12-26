@@ -9,7 +9,7 @@ import type {
 } from "@clinica/core/server/services/messages";
 import type { InternalNoteItem } from "@clinica/core/server/services/inbox";
 
-// What the inbox re-reads in the background: apps/api/src/inbox. Null, NOT [], means
+// What the inbox re-reads in the background: apps/api/src/modules/inbox. Null, NOT [], means
 // "couldn't check" (a session being refreshed, the API restarting): the inbox then keeps
 // what is on screen, where an empty answer would wipe it.
 

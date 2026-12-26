@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { api } from "@/lib/api";
 
-// How the clinic's AI agent answers: apps/api/src/ai-settings.
+// How the clinic's AI agent answers: apps/api/src/modules/ai-agent.
 
 type ActionError = {
   ok: false;

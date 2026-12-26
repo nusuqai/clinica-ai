@@ -4,7 +4,7 @@ import { prisma } from "./prisma";
 import { PERMISSIONS, PERMISSION_HOME, permissionsFor, type Permission } from "./permissions";
 
 // Framework-free identity and tenancy rules, shared by the Next.js app
-// (apps/web/lib/auth.ts) and the NestJS API (apps/api/src/auth). Each side only
+// (apps/web/lib/auth.ts) and the NestJS API (apps/api/src/modules/auth). Each side only
 // adds how it reads the session and host, and how it refuses a request.
 //
 // Identity lives on Profile; the per-clinic role lives on ClinicMember.

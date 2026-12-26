@@ -2,7 +2,7 @@
 
 Everything that isn't an answer to a click runs in the API as a [BullMQ](https://docs.bullmq.io)
 job on Redis: WhatsApp messages, AI replies, appointment reminders, history imports, team
-alerts. The code is in `apps/api/src/jobs/`; the rules it calls are in `packages/core`.
+alerts. The code is in `apps/api/src/modules/jobs/`; the rules it calls are in `packages/core`.
 
 **Postgres is the record of what is due, and Redis only schedules it.** If Redis is
 emptied, the sweeps find the work again. The one exception is a WhatsApp message that was

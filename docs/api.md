@@ -24,10 +24,31 @@ button → server action (apps/web/server/actions) → API route (apps/api/src) 
 | Platform console                                             |                                                        | in Next |
 | Pages that read the database themselves                      |                                                        | in Next |
 
+## Layout of `apps/api/src`
+
+```
+main.ts, bootstrap.ts     start-up; the tests share bootstrap.ts
+app.module.ts             core + the feature modules
+config/                   the environment, checked at start
+core/                     what every area builds on; never imports from modules/
+  database/               the Prisma client
+  http/                   errors, request log, ZodPipe, @Id(), unwrap
+  queue/, redis/          adding background jobs
+  realtime/               the live event stream
+modules/                  one folder per area: its module, controllers and tests
+  index.ts                the list of them
+  auth/                   signing in, and the access decorators
+  jobs/                   running the background jobs
+testing/                  shared by the tests
+```
+
+The services are still in `packages/core`, because pages and actions in the web app import
+them. Once an area has no such import left, its services can move into its module.
+
 ## Moving one
 
 1. Put any rule or query still in the action into its service in `packages/core`.
-2. Write the route: an access decorator, `@Ctx()` for the clinic and branches, `ZodPipe` for
+2. Write the route in `modules/<area>/` (a new area also goes in `modules/index.ts`): an access decorator, `@Ctx()` for the clinic and branches, `ZodPipe` for
    the body, `@Id()` for ids in the path, and `unwrap(...)` around the service's result.
 3. Replace the action's body with a call through `api` (`apps/web/lib/api.ts`). Keep its name
    and answer, so the components don't change. Build paths with `route` whenever a value

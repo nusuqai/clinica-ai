@@ -5,7 +5,7 @@ import { api, route, type ApiResult } from "@/lib/api";
 import type { applyCatalogTemplate } from "@clinica/core/server/services/catalog";
 import type { PackageQuote } from "@clinica/core/server/services/packages";
 
-// The service catalog, offers and packages: apps/api/src/catalog.
+// The service catalog, offers and packages: apps/api/src/modules/catalog.
 
 type ActionResult = { success?: true; error?: string };
 type TemplateCounts = Extract<

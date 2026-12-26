@@ -17,7 +17,7 @@ tell the other one exists. This holds for patients, staff, doctors and clinic ad
 ## How it works
 
 The browser calls `/api/auth/*`; Next.js forwards it to the API
-(`apps/api/src/auth/auth.controller.ts`), and the rules are in
+(`apps/api/src/modules/auth/auth.controller.ts`), and the rules are in
 `packages/core/src/server/services/auth.ts`.
 
 | What            | How                                                                                                       |

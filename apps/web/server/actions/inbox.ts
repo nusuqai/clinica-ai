@@ -8,7 +8,7 @@ import type {
   listMyOpenReminders,
 } from "@clinica/core/server/services/inbox";
 
-// The tools around a conversation: apps/api/src/inbox/inbox.controller.ts.
+// The tools around a conversation: apps/api/src/modules/inbox/inbox.controller.ts.
 
 type Visibility = ReminderValues["visibility"];
 

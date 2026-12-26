@@ -131,6 +131,6 @@ To release it: run the migration, deploy the API, then deploy the web app built 
 ## AI Agent
 
 The agent lives in [packages/core/src/agent/](packages/core/src/agent/README.md) and runs in the API: the
-website chat calls it directly (`apps/api/src/agent/`), and WhatsApp messages reach it
+website chat calls it directly (`apps/api/src/modules/ai-agent/`), and WhatsApp messages reach it
 through the background jobs ([docs/jobs.md](docs/jobs.md)). It uses the same services in
 `packages/core` as the rest of the app.

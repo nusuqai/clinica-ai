@@ -10,7 +10,7 @@ import type {
 } from "@clinica/core/lib/validations/inbox";
 import type { SentReply } from "@clinica/core/server/services/staffReplies";
 
-// Replies to a patient, and the AI switch: apps/api/src/inbox.
+// Replies to a patient, and the AI switch: apps/api/src/modules/inbox.
 
 /** Sending a file waits for storage, then for WhatsApp to take up to 100 MB. */
 const SEND = { timeoutMs: 4 * 60_000 };

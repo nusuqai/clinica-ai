@@ -12,7 +12,7 @@ import { HISTORY_IMPORT_DAYS, importChatHistory } from "./evolutionSync";
  * it: start a fresh 90-day sync, continue a stopped one, or stop the one
  * running. Every function takes the clinic AND the number, and only acts when
  * the number is that clinic's. Starting one only marks the row RUNNING: the API's
- * jobs (apps/api/src/jobs) pick up every RUNNING row within seconds and call
+ * jobs (apps/api/src/modules/jobs) pick up every RUNNING row within seconds and call
  * `runHistorySync`, which reports progress here after every chat.
  */
 

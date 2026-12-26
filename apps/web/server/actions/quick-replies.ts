@@ -5,7 +5,7 @@ import type { UploadTarget } from "@clinica/core/lib/storage";
 import type { QuickReplyValues } from "@clinica/core/lib/validations/quick-replies";
 import type { QuickReplyItem } from "@clinica/core/server/services/quickReplies";
 
-// The clinic's pool of saved replies: apps/api/src/quick-replies.
+// The clinic's pool of saved replies: apps/api/src/modules/quick-replies.
 
 export async function fetchQuickReplies(): Promise<{
   items: QuickReplyItem[];

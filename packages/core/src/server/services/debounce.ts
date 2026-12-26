@@ -7,7 +7,7 @@ import { prisma } from "../../lib/prisma";
  *
  * Rapid patient messages are consolidated into ONE agent reply: ingesting a message
  * stores it and only *arms* a debounce here. When its window has elapsed, the API's
- * jobs (apps/api/src/jobs) claim the conversation and answer it once.
+ * jobs (apps/api/src/modules/jobs) claim the conversation and answer it once.
  *
  * This module owns the `ConversationProcessing` row + `Message.processedAt` /
  * `deliveryStatus` transitions. The row says when a reply is due; the queue is only

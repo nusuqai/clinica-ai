@@ -4,7 +4,7 @@ import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { AppModule } from "./app.module";
 import { loadEnv } from "./config/env";
-import { configureApp } from "./configure-app";
+import { configureApp } from "./bootstrap";
 
 // Timestamps are stored without a time zone and mean UTC, as on Vercel today.
 process.env.TZ = "UTC";

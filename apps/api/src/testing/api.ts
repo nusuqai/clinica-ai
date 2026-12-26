@@ -9,8 +9,8 @@ import { ROOT_DOMAIN } from "@clinica/core/lib/clinic-url";
 import { loadCurrentUser } from "@clinica/core/lib/auth-context";
 import { assertTestDatabase, type TestClinic } from "@clinica/core/testing/db";
 import { AppModule } from "../app.module";
-import { configureApp } from "../configure-app";
-import { CookieSessionService, SessionService } from "../auth/session.service";
+import { configureApp } from "../bootstrap";
+import { CookieSessionService, SessionService } from "../modules/auth/session.service";
 
 /** Signs in whoever `x-test-user` names, else falls back to the real cookie. */
 class FakeSessions extends CookieSessionService {

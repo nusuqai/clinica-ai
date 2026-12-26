@@ -1,5 +1,5 @@
 // The browser's side of signing in and out: calls the API's /api/auth routes
-// (apps/api/src/auth/auth.controller.ts), which keep the session in a cookie
+// (apps/api/src/modules/auth/auth.controller.ts), which keep the session in a cookie
 // scripts can't read.
 
 interface AuthReply {
