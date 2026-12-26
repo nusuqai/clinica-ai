@@ -156,7 +156,15 @@ export async function importChatHistory(
       const now = new Date();
 
       const data: Prisma.MessageCreateManyInput[] = rows
-        .filter((r) => !seen.has(key(r.record.envelope.messageId, r.record.fromMe)))
+        // Evolution can store one message twice (the phone's history arrives in
+        // overlapping parts): `seen` also takes each one in as it's kept, so a
+        // repeat within this page is dropped like one already in the database.
+        .filter((r) => {
+          const k = key(r.record.envelope.messageId, r.record.fromMe);
+          if (seen.has(k)) return false;
+          seen.add(k);
+          return true;
+        })
         .map(({ record, content }) => ({
           conversationId: convId,
           clinicId,
