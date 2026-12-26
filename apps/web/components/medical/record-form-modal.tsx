@@ -7,7 +7,7 @@ import Modal from "@/components/admin/modal";
 import RecordForm from "@/components/medical/record-form";
 import { Button } from "@/components/ui/button";
 import {
-  createRecordForAppointmentAction,
+  createRecordAction,
   getRecordForAppointmentAction,
   updateRecordAction,
 } from "@/server/actions/treatments";
@@ -93,10 +93,10 @@ export default function RecordFormModal({
             initial={record}
             defaultVisitDate={defaultVisitDate}
             onCancel={() => setOpen(false)}
-            onSubmit={async (payload) => {
+            onSubmit={async (values) => {
               const res = record
-                ? await updateRecordAction(record.id, payload)
-                : await createRecordForAppointmentAction(appointmentId, payload);
+                ? await updateRecordAction(record.id, values)
+                : await createRecordAction(appointmentId, values);
               if (res?.error) return { error: res.error };
               setOpen(false);
               router.refresh();

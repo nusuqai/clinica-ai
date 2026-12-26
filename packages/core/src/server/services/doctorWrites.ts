@@ -6,6 +6,7 @@ import { prisma } from "../../lib/prisma";
 import {
   NEW_SPECIALTY,
   type addDoctorSchema,
+  type doctorProfileSchema,
   type editDoctorSchema,
 } from "../../lib/validations/doctor";
 import { ok, err, type Result } from "./_result";
@@ -70,6 +71,24 @@ export async function updateDoctorFromForm(
   });
 }
 
+/** Saves the doctor's own profile page. */
+export async function updateOwnProfile(
+  clinicId: string,
+  doctorId: string,
+  input: z.output<typeof doctorProfileSchema>
+): Promise<Result<void>> {
+  const specialty = await pickedSpecialty(clinicId, input);
+  if (!specialty.ok) return specialty;
+  return updateDoctor({
+    doctorId,
+    clinicId,
+    fullName: input.fullName,
+    phone: input.phone || null,
+    specialtyId: specialty.data,
+    bio: input.bio || null,
+  });
+}
+
 function doctorFields(input: DoctorInput) {
   return {
     fullName: input.fullName,
@@ -97,7 +116,10 @@ async function pickedBranches(
   return ok(await mergeDoctorBranches(doctorId, ids, scope));
 }
 
-const pickedSpecialty = (clinicId: string, input: DoctorInput) =>
+const pickedSpecialty = (
+  clinicId: string,
+  input: Pick<DoctorInput, "specialtyId" | "newSpecialtyName">
+) =>
   resolveSpecialtyId(
     clinicId,
     input.specialtyId === NEW_SPECIALTY

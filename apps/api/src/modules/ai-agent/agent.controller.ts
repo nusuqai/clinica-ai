@@ -5,7 +5,6 @@ import {
   ForbiddenException,
   Get,
   HttpCode,
-  HttpException,
   NotFoundException,
   Param,
   Post,
@@ -25,10 +24,10 @@ import {
   type ClinicSummary,
   type CurrentUser,
 } from "@clinica/core/lib/auth-context";
-import { getPatientMediaSignedUrl } from "@clinica/core/lib/storage";
 import * as Web from "@clinica/core/server/services/channels/web";
 import { ClinicMember, Ctx, Public, SignedIn, User } from "../auth/access.decorators";
 import { tenantSlug } from "../../core/http/request";
+import { redirectToMedia } from "../../core/http/media";
 import { SessionService } from "../auth/session.service";
 import { ZodPipe } from "../../core/http/zod.pipe";
 import { PrismaService } from "../../core/database/prisma.service";
@@ -127,9 +126,7 @@ export class AgentController {
     const meta = message?.metadata as AgentMessageMetadata | null | undefined;
     const path = meta?.voice?.storagePath ?? meta?.media?.storagePath;
     if (!path) throw new NotFoundException("not_found");
-    const url = await getPatientMediaSignedUrl(path);
-    if (!url) throw new HttpException("media_unavailable", 502);
-    res.redirect(url);
+    await redirectToMedia(res, path);
   }
 
   /** A member of the clinic, or a guest of the host's clinic. A platform admin has no

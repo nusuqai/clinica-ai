@@ -268,12 +268,7 @@ export default async function UserDetailPage({ params, searchParams }: PageProps
         <section className="mt-8">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-heading text-lg font-bold text-foreground">السجل العلاجي</h2>
-            <AdminRecordModal
-              mode="create"
-              patientId={user.id}
-              patientName={user.fullName}
-              visits={recordableVisits}
-            />
+            <AdminRecordModal mode="create" patientName={user.fullName} visits={recordableVisits} />
           </div>
           <RecordTimeline
             records={records}
@@ -290,12 +285,7 @@ export default async function UserDetailPage({ params, searchParams }: PageProps
               ) : null
             }
             recordAction={(record) => (
-              <AdminRecordModal
-                mode="edit"
-                patientId={user.id}
-                patientName={user.fullName}
-                record={record}
-              />
+              <AdminRecordModal mode="edit" patientName={user.fullName} record={record} />
             )}
           />
         </section>

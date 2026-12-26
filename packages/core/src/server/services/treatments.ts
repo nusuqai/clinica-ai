@@ -1,7 +1,9 @@
 import "#server-only";
 import { prisma } from "../../lib/prisma";
 import { ok, err, type Result } from "./_result";
-import { AppointmentStatus, ProcedureKind, type Prisma } from "@prisma/client";
+import type { z } from "zod";
+import { AppointmentStatus, Prisma, type ProcedureKind } from "@prisma/client";
+import type { recordFormSchema } from "../../lib/validations/treatment";
 import { updateAppointmentStatus } from "./appointments";
 import { paginate, type PageRequest, type Paginated } from "../../lib/pagination";
 
@@ -46,13 +48,13 @@ export interface TreatmentRecordInput {
 // shape they get back.
 export interface TreatmentRecordView {
   id: string;
-  visitDate: Date;
+  visitDate: string;
   chiefComplaint: string | null;
   diagnosis: string | null;
   clinicalNotes: string | null;
-  followUpDate: Date | null;
-  createdAt: Date;
-  updatedAt: Date;
+  followUpDate: string | null;
+  createdAt: string;
+  updatedAt: string;
   doctorId: string;
   doctorName: string;
   doctorSpecialty: string | null;
@@ -98,13 +100,13 @@ type RecordRow = Prisma.TreatmentRecordGetPayload<{ include: typeof recordInclud
 function toView(row: RecordRow): TreatmentRecordView {
   return {
     id: row.id,
-    visitDate: row.visitDate,
+    visitDate: row.visitDate.toISOString(),
     chiefComplaint: row.chiefComplaint,
     diagnosis: row.diagnosis,
     clinicalNotes: row.clinicalNotes,
-    followUpDate: row.followUpDate,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
+    followUpDate: row.followUpDate?.toISOString() ?? null,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
     doctorId: row.doctor.id,
     doctorName: row.doctor.fullName,
     doctorSpecialty: row.doctor.specialty?.name ?? null,
@@ -237,7 +239,7 @@ export async function getRecordForAppointment(
 
 export interface RevisionView {
   id: string;
-  editedAt: Date;
+  editedAt: string;
   editedByName: string;
   snapshot: unknown;
 }
@@ -254,7 +256,7 @@ export async function listRecordRevisions(
   });
   return rows.map((r) => ({
     id: r.id,
-    editedAt: r.editedAt,
+    editedAt: r.editedAt.toISOString(),
     editedByName: r.editedBy.fullName,
     snapshot: r.snapshot,
   }));
@@ -375,85 +377,71 @@ function cleanPrescriptions(rows: PrescriptionInput[]) {
     }));
 }
 
+const ALREADY_RECORDED = "يوجد سجل علاجي لهذه الزيارة بالفعل";
+
 // ─── Mutations ────────────────────────────────────────────────────────────────
 
+/** What the record form sends, as the service takes it. Days are UTC midnights, like
+ *  every visit day, so the day shown is the day that was typed. */
+export function recordInput(form: z.output<typeof recordFormSchema>): TreatmentRecordInput {
+  const number = (text: string) => (text ? Number(text) : null);
+  return {
+    ...form,
+    visitDate: new Date(form.visitDate),
+    followUpDate: form.followUpDate ? new Date(form.followUpDate) : null,
+    procedures: form.procedures.map((p) => ({ ...p, cost: number(p.cost) })),
+    prescriptions: form.prescriptions.map((p) => ({
+      ...p,
+      durationDays: number(p.durationDays),
+    })),
+  };
+}
+
 /**
- * Write the clinical record for a visit.
+ * Write the clinical record of a visit. The caller must already have checked that
+ * `author` may.
  *
- * `doctorId` is the TREATING doctor; `authorId` is whoever is typing — the
- * doctor themselves, or a clinic admin entering it on their behalf.
- *
- * `appointmentId` is optional — a walk-in or a back-filled paper note has no
- * scheduling row. When given, the appointment must belong to this clinic AND to
- * this doctor (and to `patientId`, if that was given too), and it supplies the
- * branch snapshot. Recording what happened also completes a still-open
- * appointment, so the two never disagree.
+ * The appointment decides the patient, the treating doctor and the branch. Its own
+ * doctor may record it while it is still open, which completes it, so the two never
+ * disagree. Anyone else (`forDoctor`) documents what was done: a COMPLETED visit only.
  */
 export async function createRecord(args: {
   clinicId: string;
-  doctorId: string;
-  /** The Profile writing it — the doctor, or an admin on the doctor's behalf. */
+  appointmentId: string;
   authorId: string;
-  /** Required without an appointment; with one, it must match the appointment's. */
-  patientId?: string;
-  appointmentId?: string | null;
+  /** Someone from the clinic's team is entering it on the doctor's behalf. */
+  forDoctor: boolean;
   input: TreatmentRecordInput;
 }): Promise<Result<{ id: string }>> {
   const invalid = validate(args.input);
   if (invalid) return err(invalid);
 
-  // An admin picks the doctor from a list, so the id is client-supplied: make
-  // sure it names a doctor of THIS clinic before filing anything against it.
-  const doctor = await prisma.doctor.findFirst({
-    where: { id: args.doctorId, clinicId: args.clinicId },
-    select: { id: true },
+  const appt = await prisma.appointment.findFirst({
+    where: { id: args.appointmentId, clinicId: args.clinicId },
+    select: {
+      patientId: true,
+      doctorId: true,
+      branchId: true,
+      status: true,
+      treatmentRecord: { select: { id: true } },
+    },
   });
-  if (!doctor) return err("الطبيب غير موجود في هذه العيادة");
-
-  let branchId: string | null = null;
-  let patientId = args.patientId ?? "";
-  let completeAppointment = false;
-
-  if (args.appointmentId) {
-    const appt = await prisma.appointment.findFirst({
-      where: { id: args.appointmentId, clinicId: args.clinicId, doctorId: args.doctorId },
-      select: { id: true, patientId: true, branchId: true, status: true },
-    });
-    if (!appt) return err("الموعد غير موجود أو غير مصرح");
-    if (args.patientId && appt.patientId !== args.patientId) {
-      return err("الموعد لا يخص هذا المريض");
-    }
-
-    const existing = await prisma.treatmentRecord.findUnique({
-      where: { appointmentId: appt.id },
-      select: { id: true },
-    });
-    if (existing) return err("يوجد سجل علاجي لهذه الزيارة بالفعل");
-
-    // The appointment is the authority on who the visit was for.
-    patientId = appt.patientId;
-    branchId = appt.branchId;
-    completeAppointment =
-      appt.status === AppointmentStatus.PENDING || appt.status === AppointmentStatus.CONFIRMED;
-  } else {
-    // Standalone record: the patient must at least be a member of this clinic,
-    // or we'd be filing history against someone who was never treated here.
-    const member = await prisma.clinicMember.findUnique({
-      where: { userId_clinicId: { userId: patientId, clinicId: args.clinicId } },
-      select: { userId: true },
-    });
-    if (!member) return err("المريض ليس عضواً في هذه العيادة");
-  }
+  if (!appt) return err("الموعد غير موجود");
+  if (args.forDoctor && appt.status !== AppointmentStatus.COMPLETED)
+    return err("يمكن إضافة سجل علاجي للمواعيد المكتملة فقط");
+  if (appt.treatmentRecord) return err(ALREADY_RECORDED);
+  const stillOpen =
+    appt.status === AppointmentStatus.PENDING || appt.status === AppointmentStatus.CONFIRMED;
 
   try {
     const record = await prisma.$transaction(async (tx) => {
       const created = await tx.treatmentRecord.create({
         data: {
           clinicId: args.clinicId,
-          patientId,
-          doctorId: args.doctorId,
-          branchId,
-          appointmentId: args.appointmentId ?? null,
+          patientId: appt.patientId,
+          doctorId: appt.doctorId,
+          branchId: appt.branchId,
+          appointmentId: args.appointmentId,
           visitDate: args.input.visitDate,
           chiefComplaint: args.input.chiefComplaint?.trim() || null,
           diagnosis: args.input.diagnosis?.trim() || null,
@@ -488,12 +476,15 @@ export async function createRecord(args: {
     // Deliberately outside the transaction above: the clinical record is the
     // thing that must not be lost. If this fails the record still stands and
     // the appointment can be completed by hand.
-    if (completeAppointment && args.appointmentId) {
+    if (stillOpen) {
       await updateAppointmentStatus(args.appointmentId, AppointmentStatus.COMPLETED);
     }
 
     return ok({ id: record.id });
   } catch (e) {
+    // Saved twice at once: the visit can hold one.
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")
+      return err(ALREADY_RECORDED);
     return err(e instanceof Error ? e.message : "فشل حفظ السجل العلاجي");
   }
 }
@@ -502,7 +493,7 @@ export async function createRecord(args: {
  * Edit a record, appending a revision snapshot of its previous state in the
  * SAME transaction — so the audit trail cannot drift from the record. The
  * caller must already have checked that `editorId` is allowed to edit this
- * record; the clinic + doctor filter here is the second line of defence.
+ * record.
  *
  * Child lines are replaced wholesale rather than diffed: the form submits the
  * full list every time, and the pre-edit state is preserved in the snapshot, so
@@ -511,8 +502,6 @@ export async function createRecord(args: {
 export async function updateRecord(args: {
   recordId: string;
   clinicId: string;
-  /** When set, the record must belong to this doctor. Omitted for admins. */
-  doctorId?: string;
   editorId: string;
   input: TreatmentRecordInput;
 }): Promise<Result<void>> {
@@ -520,14 +509,10 @@ export async function updateRecord(args: {
   if (invalid) return err(invalid);
 
   const current = await prisma.treatmentRecord.findFirst({
-    where: {
-      id: args.recordId,
-      clinicId: args.clinicId,
-      ...(args.doctorId ? { doctorId: args.doctorId } : {}),
-    },
+    where: { id: args.recordId, clinicId: args.clinicId },
     include: { procedures: true, prescriptions: true },
   });
-  if (!current) return err("السجل غير موجود أو غير مصرح");
+  if (!current) return err("السجل غير موجود");
 
   // The snapshot is display-only history, so it is stored as plain JSON with
   // Decimal/Date already stringified — it must stay readable after the model

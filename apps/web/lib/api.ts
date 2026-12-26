@@ -1,4 +1,5 @@
 import "server-only";
+import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { SESSION_COOKIE } from "@clinica/core/lib/auth/cookies";
 
@@ -92,4 +93,15 @@ export function withQuery(path: string, filters: object): string {
 export function dataOrThrow<T>(res: ApiResult<T>): T {
   if (!res.ok) throw new Error(res.error);
   return res.data;
+}
+
+/** An action's answer to its component, after refreshing the pages (by their route, like
+ *  "/doctor/appointments/[id]") that show what changed. */
+export function done(
+  res: ApiResult<unknown>,
+  ...pages: string[]
+): { success?: true; error?: string } {
+  if (!res.ok) return { error: res.error };
+  for (const page of pages) revalidatePath(page, "page");
+  return { success: true };
 }

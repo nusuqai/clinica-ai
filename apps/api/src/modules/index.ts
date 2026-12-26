@@ -3,10 +3,13 @@ import { AppointmentsModule } from "./appointments/appointments.module";
 import { AuthModule } from "./auth/auth.module";
 import { CatalogModule } from "./catalog/catalog.module";
 import { ClinicModule } from "./clinic/clinic.module";
+import { DoctorPortalModule } from "./doctor-portal/doctor-portal.module";
 import { DoctorsModule } from "./doctors/doctors.module";
 import { HealthModule } from "./health/health.module";
 import { InboxModule } from "./inbox/inbox.module";
 import { JobsModule } from "./jobs/jobs.module";
+import { MedicalRecordsModule } from "./medical-records/medical-records.module";
+import { OperationsModule } from "./operations/operations.module";
 import { PatientsModule } from "./patients/patients.module";
 import { QuickRepliesModule } from "./quick-replies/quick-replies.module";
 import { TeamModule } from "./team/team.module";
@@ -20,8 +23,11 @@ export const FEATURE_MODULES = [
   TeamModule,
   CatalogModule,
   DoctorsModule,
+  DoctorPortalModule,
   PatientsModule,
   AppointmentsModule,
+  MedicalRecordsModule,
+  OperationsModule,
   InboxModule,
   QuickRepliesModule,
   AiAgentModule,

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import type { AppointmentStatus } from "@prisma/client";
-import { api, dataOrThrow, route, withQuery, type ApiResult } from "@/lib/api";
+import { api, dataOrThrow, done, route, withQuery } from "@/lib/api";
 import type { DayModeTag } from "@clinica/core/lib/availability/modes";
 import type { Paginated } from "@clinica/core/lib/pagination";
 import type {
@@ -26,15 +26,6 @@ import type { DayQueueView } from "@clinica/core/server/services/queue";
 import type { searchPatients } from "@clinica/core/server/services/users";
 
 // The clinic dashboard: apps/api/src/modules/{doctors,appointments,patients,clinic}.
-
-type ActionResult = { success?: true; error?: string };
-
-/** Answers the component, and refreshes the pages that show what changed. */
-function done(res: ApiResult<unknown>, ...pages: string[]): ActionResult {
-  if (!res.ok) return { error: res.error };
-  for (const page of pages) revalidatePath(page, "page");
-  return { success: true };
-}
 
 const DOCTORS = "/admin/doctors";
 const DOCTOR = "/admin/doctors/[id]";

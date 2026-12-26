@@ -7,7 +7,3 @@ import { getClinicContext } from "@/lib/auth";
 export async function authorizeAppointmentView(appointmentId: string) {
   return Access.authorizeAppointmentView(await getClinicContext(), appointmentId);
 }
-
-export async function authorizeAppointmentStaffWrite(appointmentId: string) {
-  return Access.authorizeAppointmentStaffWrite(await getClinicContext(), appointmentId);
-}

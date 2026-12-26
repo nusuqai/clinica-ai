@@ -442,28 +442,6 @@ async function ownedQueue(queueId: string, doctorId?: string) {
   return q;
 }
 
-/** Advance "now serving" to a specific number, or by +1 when `to` is omitted. */
-export async function setCurrentOrder(
-  queueId: string,
-  to: number | null,
-  doctorId?: string
-): Promise<Result<{ currentOrder: number }>> {
-  try {
-    const q = await ownedQueue(queueId, doctorId);
-    if (!q) return err("الطابور غير موجود");
-    const next = to == null ? q.currentOrder + 1 : to;
-    if (next < 0) return err("رقم الدور غير صالح");
-    if (next > q.nextOrder - 1) return err("لا يوجد دور بهذا الرقم بعد");
-    const updated = await prisma.doctorDayQueue.update({
-      where: { id: queueId },
-      data: { currentOrder: next },
-    });
-    return ok({ currentOrder: updated.currentOrder });
-  } catch (e) {
-    return err(e instanceof Error ? e.message : "فشل تحديث الدور الحالي");
-  }
-}
-
 export async function toggleQueueTracking(
   queueId: string,
   track: boolean,

@@ -117,14 +117,6 @@ export async function doctorWorksAtBranch(doctorId: string, branchId: string): P
   return !!link;
 }
 
-export async function listDoctorBranchIds(doctorId: string): Promise<string[]> {
-  const rows = await prisma.doctorBranch.findMany({
-    where: { doctorId },
-    select: { branchId: true },
-  });
-  return rows.map((r) => r.branchId);
-}
-
 // ─── Mutations ──────────────────────────────────────────────────────────────
 
 function phoneCreateData(branchId: string, phones: BranchPhoneInput[], clinicId: string) {

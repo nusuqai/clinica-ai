@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { toFormData } from "../form-data";
 import { ruleDraftSchema } from "./availability";
 
 // The add/edit doctor modals, and the API routes they send to. Both share one shape (so
@@ -15,12 +14,14 @@ const optionalYears = z
   .trim()
   .regex(/^\d{0,2}$/, "أدخل رقماً صحيحاً.");
 
+/** "" (none), NEW_SPECIALTY, or the id of one. */
+const specialtyId = z.union([z.literal(""), z.literal(NEW_SPECIALTY), z.guid()], "اختر التخصص.");
+
 const doctorFormBase = z.object({
   fullName: z.string().trim().min(1, "أدخل اسم الطبيب."),
   title: z.string(),
   sex: z.string(),
-  /** "" (none), NEW_SPECIALTY, or the id of one. */
-  specialtyId: z.union([z.literal(""), z.literal(NEW_SPECIALTY), z.guid()], "اختر التخصص."),
+  specialtyId,
   newSpecialtyName: z.string().trim(),
   yearsOfExperience: optionalYears,
   requiresAdvanceBooking: z.boolean(),
@@ -66,19 +67,9 @@ export const doctorProfileSchema = z
   .object({
     fullName: z.string().trim().min(1, "أدخل اسمك الكامل."),
     phone: z.string().trim(),
-    specialtyId: z.string(),
+    specialtyId,
     newSpecialtyName: z.string().trim(),
     bio: z.string().trim(),
   })
   .refine(namesNewSpecialty, newSpecialtyIssue);
 export type DoctorProfileValues = z.infer<typeof doctorProfileSchema>;
-
-/** FormData for updateMyProfileAction (same specialty encoding as the modals). */
-export function doctorProfileToFormData(v: DoctorProfileValues): FormData {
-  const { specialtyId, newSpecialtyName, ...rest } = v;
-  const fd = toFormData(rest);
-  const isNew = specialtyId === NEW_SPECIALTY;
-  fd.set("specialtyId", isNew ? "" : specialtyId);
-  if (isNew) fd.set("newSpecialtyName", newSpecialtyName);
-  return fd;
-}

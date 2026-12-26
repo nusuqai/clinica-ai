@@ -86,17 +86,19 @@ test("server media reads back through a signed URL until it is deleted", async (
 
 test("attachments and logos keep their paths", async () => {
   const file = { fileName: "Scan.PDF", mimeType: "application/pdf", size: 5 };
-  const visit = await storage.createAppointmentAttachmentUploadUrl({
-    clinicId: "c1",
-    appointmentId: "a1",
-    ...file,
-  });
+  const owner = { clinicId: "c1", kind: "appointments", id: "a1" } as const;
+  const visit = await storage.createAttachmentUploadUrl(owner, file);
   assert.match(visit.path, /^c1\/appointments\/a1\/[0-9a-f-]{36}\.pdf$/);
-  const operation = await storage.createOperationAttachmentUploadUrl({
-    clinicId: "c1",
-    operationId: "o1",
-    ...file,
-  });
+  assert.ok(storage.isAttachmentPathOf(owner, visit.path));
+  for (const other of [
+    visit.path.replace("a1", "a2"),
+    visit.path.replace("a1/", "a1/../a2/"),
+    `${visit.path}/x`,
+  ]) {
+    assert.ok(!storage.isAttachmentPathOf(owner, other), other);
+  }
+  const caseOwner = { clinicId: "c1", kind: "operations", id: "o1" } as const;
+  const operation = await storage.createAttachmentUploadUrl(caseOwner, file);
   assert.match(operation.path, /^c1\/operations\/o1\/[0-9a-f-]{36}\.pdf$/);
 
   const logo = await storage.createClinicLogoUploadUrl({

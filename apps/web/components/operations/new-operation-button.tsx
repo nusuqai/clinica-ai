@@ -8,7 +8,8 @@ import { moneyInputHint } from "@clinica/core/lib/currency";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
-import { createOperationAction, searchOperationPatientsAction } from "@/server/actions/operations";
+import { searchPatientsAction } from "@/server/actions/admin";
+import { createOperationAction } from "@/server/actions/operations";
 import type { OperationFormOptions } from "@clinica/core/server/services/operations";
 
 type Patient = { id: string; fullName: string; phone: string | null };
@@ -58,7 +59,7 @@ export default function NewOperationButton({
     let cancelled = false;
     setSearching(true);
     const t = setTimeout(() => {
-      searchOperationPatientsAction(query)
+      searchPatientsAction(query)
         .then((rows) => !cancelled && setResults(rows))
         .catch(() => !cancelled && setResults([]))
         .finally(() => !cancelled && setSearching(false));
@@ -103,8 +104,7 @@ export default function NewOperationButton({
       });
       if (!res.ok) return setError(res.error);
       setOpen(false);
-      if (res.id) router.push(`/admin/operations/${res.id}`);
-      else router.refresh();
+      router.push(`/admin/operations/${res.id}`);
     });
   }
 

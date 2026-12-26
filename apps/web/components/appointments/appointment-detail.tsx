@@ -228,11 +228,9 @@ export default function AppointmentDetail({
             {canEdit && (
               <AppointmentRecordModal
                 appointmentId={appt.id}
-                patientId={appt.patient.id}
                 patientName={appt.patient.fullName}
                 defaultVisitDate={visitDate}
                 record={record}
-                role={viewerRole === Role.ADMIN ? "ADMIN" : "DOCTOR"}
               />
             )}
           </div>

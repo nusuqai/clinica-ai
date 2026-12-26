@@ -73,14 +73,6 @@ export const DAY_ONLY_PENDING_TIME_AR = "بانتظار تحديد الوقت";
 export const DAY_ONLY_PATIENT_NOTE_AR =
   "تم حجز اليوم، وسيتواصل معك فريق خدمة العملاء لتحديد الوقت المناسب لك.";
 
-/** Parse a form/string value into an AvailabilityMode, defaulting to SLOT_BASED. */
-export function parseMode(value: unknown): AvailabilityMode {
-  if (value === AvailabilityMode.ORDER_BASED) return AvailabilityMode.ORDER_BASED;
-  if (value === AvailabilityMode.ARRIVAL_BASED) return AvailabilityMode.ARRIVAL_BASED;
-  if (value === AvailabilityMode.DAY_ONLY) return AvailabilityMode.DAY_ONLY;
-  return AvailabilityMode.SLOT_BASED;
-}
-
 export type ModeTag = "slot" | "order" | "arrival" | "day";
 /** Tag of a day-booked mode (what bookQueueAppointment returns). */
 export type DayModeTag = Exclude<ModeTag, "slot">;

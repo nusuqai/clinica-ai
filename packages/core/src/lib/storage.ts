@@ -239,7 +239,7 @@ export async function deletePatientMediaObject(path: string): Promise<boolean> {
   }
 }
 
-// ─── Appointment attachments (lab results, x-rays, documents) ──────────────────
+// ─── Attachments (lab results, x-rays, documents) ──────────────────
 
 /** The original filename's extension, lower-cased, if it has a sane one;
  *  otherwise derived from the mime type. Keeps a downloaded lab/x-ray file
@@ -256,39 +256,36 @@ function extForAttachment(fileName: string, mime: string): string {
 /** Upper bound for one file on a visit or an operation case. */
 export const ATTACHMENT_MAX_BYTES = 25 * 1024 * 1024; // 25 MB
 
-function attachmentTarget(
-  folder: string,
-  args: { fileName: string; mimeType: string; size: number }
-): UploadTarget {
+/** What a file is attached to: a visit or an operation case. */
+export interface AttachmentOwner {
+  clinicId: string;
+  kind: "appointments" | "operations";
+  id: string;
+}
+
+const attachmentFolder = ({ clinicId, kind, id }: AttachmentOwner) => `${clinicId}/${kind}/${id}`;
+
+/** Upload slot for a file on a visit or an operation case. */
+export async function createAttachmentUploadUrl(
+  owner: AttachmentOwner,
+  file: { fileName: string; mimeType: string; size: number }
+): Promise<UploadTarget> {
+  const { fileName, mimeType, size } = file;
   return uploadTarget({
     bucket: PATIENT_MEDIA_BUCKET,
-    path: `${folder}/${crypto.randomUUID()}.${extForAttachment(args.fileName, args.mimeType)}`,
-    contentType: storedMime(args.mimeType),
-    size: args.size,
+    path: `${attachmentFolder(owner)}/${crypto.randomUUID()}.${extForAttachment(fileName, mimeType)}`,
+    contentType: storedMime(mimeType),
+    size,
     maxBytes: ATTACHMENT_MAX_BYTES,
   });
 }
 
-/** Upload slot for a visit attachment. */
-export async function createAppointmentAttachmentUploadUrl(args: {
-  clinicId: string;
-  appointmentId: string;
-  fileName: string;
-  mimeType: string;
-  size: number;
-}): Promise<UploadTarget> {
-  return attachmentTarget(`${args.clinicId}/appointments/${args.appointmentId}`, args);
-}
-
-/** Upload slot for a file on an operation case. */
-export async function createOperationAttachmentUploadUrl(args: {
-  clinicId: string;
-  operationId: string;
-  fileName: string;
-  mimeType: string;
-  size: number;
-}): Promise<UploadTarget> {
-  return attachmentTarget(`${args.clinicId}/operations/${args.operationId}`, args);
+/** Is this path one that `createAttachmentUploadUrl` gives out for `owner`? */
+export function isAttachmentPathOf(owner: AttachmentOwner, path: string): boolean {
+  const folder = `${attachmentFolder(owner)}/`;
+  return (
+    path.startsWith(folder) && /^[0-9a-f-]{36}\.[a-z0-9]{1,8}$/.test(path.slice(folder.length))
+  );
 }
 
 // ─── Clinic branding assets (logos) ────────────────────────────────────────────

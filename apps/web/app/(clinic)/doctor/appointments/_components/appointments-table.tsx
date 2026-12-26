@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import type { AppointmentStatus } from "@prisma/client";
-import type { DoctorAppointmentView } from "@clinica/core/server/services/appointments";
+import type { OwnAppointment } from "@clinica/core/server/services/doctorPortal";
 import type { Paginated } from "@clinica/core/lib/pagination";
 import { myAppointmentsPageAction } from "@/server/actions/doctor";
 import { useLoadMore } from "@/hooks/use-load-more";
@@ -26,15 +26,13 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Hint } from "@/components/ui/tooltip";
 import DayOnlyTime from "@/components/appointments/day-only-time";
 
-type Row = DoctorAppointmentView & { hasRecord: boolean };
-
 // The doctor's appointments table: first page from the server, the rest
 // loaded as the doctor scrolls (same filters).
 export default function AppointmentsTable({
   initial,
   filters,
 }: {
-  initial: Paginated<Row>;
+  initial: Paginated<OwnAppointment>;
   /** The filters `initial` was rendered with — later pages use the same. */
   filters: { status?: AppointmentStatus; patientQuery?: string; date?: string };
 }) {

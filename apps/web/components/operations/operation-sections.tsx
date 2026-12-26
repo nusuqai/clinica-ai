@@ -121,7 +121,7 @@ export function OperationChecklist({ op, editable }: { op: OperationDetail; edit
             <button
               type="button"
               disabled={!editable || isPending}
-              onClick={() => run(() => setChecklistItemDoneAction(op.id, c.id, !c.done))}
+              onClick={() => run(() => setChecklistItemDoneAction(c.id, !c.done))}
               className="flex flex-1 items-center gap-2 text-start disabled:cursor-default"
               aria-label={c.done ? "إلغاء علامة تم" : "تعليم كتم"}
             >
@@ -142,7 +142,7 @@ export function OperationChecklist({ op, editable }: { op: OperationDetail; edit
                 size="icon-sm"
                 aria-label="حذف البند"
                 className="opacity-0 group-hover:opacity-100"
-                onClick={() => run(() => removeChecklistItemAction(op.id, c.id))}
+                onClick={() => run(() => removeChecklistItemAction(c.id))}
               >
                 <Trash2 />
               </Button>
@@ -260,7 +260,7 @@ export function OperationPayments({ op, editable }: { op: OperationDetail; edita
                         destructive: true,
                       })
                     )
-                      run(() => removeOperationPaymentAction(op.id, p.id), "تم حذف الدفعة");
+                      run(() => removeOperationPaymentAction(p.id), "تم حذف الدفعة");
                   }}
                 >
                   <Trash2 />
@@ -541,7 +541,7 @@ export function OperationAttachments({ op, editable }: { op: OperationDetail; ed
                         }))
                       )
                         return;
-                      const res = await deleteOperationAttachmentAction(op.id, a.id);
+                      const res = await deleteOperationAttachmentAction(a.id);
                       if (!res.ok) toast.error(res.error);
                       router.refresh();
                     }}

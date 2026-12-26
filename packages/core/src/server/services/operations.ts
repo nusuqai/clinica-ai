@@ -8,6 +8,7 @@ import {
   SenderType,
 } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
+import { deletePatientMediaObject } from "../../lib/storage";
 import type { BranchScope } from "../../lib/branch-scope";
 import { normalizeHHMM } from "../../lib/availability/modes";
 import { isWithinWhatsappWindow } from "../../lib/meta/window";
@@ -30,7 +31,7 @@ import {
 import { err, ok, type Result } from "./_result";
 import { conversationRecipient, getWhatsappThread } from "./whatsappThread";
 import { resolveActiveSession } from "./agentSession";
-import { attachmentKind, type AttachmentKind } from "./attachments";
+import { attachmentKind, type AttachmentKind, type StoredFile } from "./attachments";
 
 /**
  * Operations (العمليات) — surgeries run as team-managed cases. Design and rules:
@@ -55,6 +56,19 @@ const OPEN_APPT: AppointmentStatus[] = [AppointmentStatus.PENDING, AppointmentSt
 export function operationScopeWhere(scope: BranchScope): Prisma.OperationWhereInput {
   if (scope === null) return {};
   return { OR: [{ branchId: null }, { branchId: { in: [...scope] } }] };
+}
+
+/** Does this case exist, where the member may see it? */
+export async function operationInScope(
+  operationId: string,
+  clinicId: string,
+  scope: BranchScope
+): Promise<boolean> {
+  return (
+    (await prisma.operation.count({
+      where: { id: operationId, clinicId, ...operationScopeWhere(scope) },
+    })) > 0
+  );
 }
 
 function inOpScope(scope: BranchScope, branchId: string | null): boolean {
@@ -971,6 +985,27 @@ export async function blockNewSlotsForOperations(
   for (const o of ops) await syncOperationBlocks(o.id);
 }
 
+/** The warnings `scheduleOperation` would give, before anything is saved. */
+export async function previewSchedule(
+  clinicId: string,
+  scope: BranchScope,
+  operationId: string,
+  input: { date: string; startTime: string; durationMin?: number | null }
+): Promise<Result<{ conflicts: string[] }>> {
+  const op = await loadScoped(clinicId, scope, operationId);
+  if (!op) return err(NOT_FOUND);
+  if (!op.doctorId) return ok({ conflicts: [] });
+  return ok({
+    conflicts: await scheduleConflicts(clinicId, {
+      doctorId: op.doctorId,
+      date: new Date(input.date),
+      startTime: input.startTime,
+      durationMin: input.durationMin ?? op.durationMin,
+      excludeOperationId: op.id,
+    }),
+  });
+}
+
 export async function scheduleOperation(
   clinicId: string,
   scope: BranchScope,
@@ -1211,15 +1246,10 @@ export async function removePayment(
 
 // ─── Attachments ──────────────────────────────────────────────────────────────
 
-export async function createOperationAttachment(args: {
-  clinicId: string;
-  operationId: string;
-  uploadedById: string;
-  storagePath: string;
-  fileName: string;
-  contentType: string;
-  size: number;
-}): Promise<{ id: string }> {
+/** Records an uploaded file (`finishUpload`) on a case. */
+export async function createOperationAttachment(
+  args: StoredFile & { clinicId: string; operationId: string; uploadedById: string }
+): Promise<{ id: string }> {
   const op = { id: args.operationId, clinicId: args.clinicId };
   const [row] = await prisma.$transaction([
     prisma.operationAttachment.create({
@@ -1231,43 +1261,34 @@ export async function createOperationAttachment(args: {
   return row;
 }
 
-export async function getOperationAttachment(attachmentId: string, clinicId: string) {
+/** One file of a case the member may see, or null. */
+export async function getOperationAttachment(
+  attachmentId: string,
+  clinicId: string,
+  scope: BranchScope
+) {
   return prisma.operationAttachment.findFirst({
-    where: { id: attachmentId, clinicId },
-    select: {
-      id: true,
-      operationId: true,
-      storagePath: true,
-      fileName: true,
-      operation: { select: { branchId: true } },
-    },
+    where: { id: attachmentId, clinicId, operation: operationScopeWhere(scope) },
+    select: { id: true, operationId: true, storagePath: true, fileName: true },
   });
 }
 
-/** Deletes the row; returns the storage path for the caller to remove, or null. */
+/** Deletes the row, then the object. */
 export async function deleteOperationAttachment(
   clinicId: string,
   scope: BranchScope,
   actorId: string | null,
   attachmentId: string
-): Promise<string | null> {
-  const a = await getOperationAttachment(attachmentId, clinicId);
-  if (!a || !inOpScope(scope, a.operation.branchId)) return null;
+): Promise<Result<void>> {
+  const a = await getOperationAttachment(attachmentId, clinicId, scope);
+  if (!a) return err("الملف غير موجود");
+  const op = { id: a.operationId, clinicId };
   await prisma.$transaction([
     prisma.operationAttachment.delete({ where: { id: a.id } }),
-    logEvent(
-      prisma,
-      { id: a.operationId, clinicId },
-      actorId,
-      "attachment",
-      `حذف ملف: ${a.fileName}`
-    ),
+    logEvent(prisma, op, actorId, "attachment", `حذف ملف: ${a.fileName}`),
   ]);
-  return a.storagePath;
-}
-
-export function operationInScope(scope: BranchScope, branchId: string | null): boolean {
-  return inOpScope(scope, branchId);
+  await deletePatientMediaObject(a.storagePath);
+  return ok(undefined);
 }
 
 // ─── Messages to the patient ──────────────────────────────────────────────────
@@ -1426,7 +1447,13 @@ export async function sendOperationMessage(
       );
   }
 
-  const wamid = await sendWhatsAppText(transport, recipient, text);
+  let wamid: Awaited<ReturnType<typeof sendWhatsAppText>>;
+  try {
+    wamid = await sendWhatsAppText(transport, recipient, text);
+  } catch (e) {
+    console.error("[operations] message send failed:", e);
+    return err("تعذّر إرسال الرسالة عبر واتساب");
+  }
   const sessionId = await resolveActiveSession(thread.id, clinicId).catch(() => null);
   await prisma.$transaction([
     prisma.message.create({

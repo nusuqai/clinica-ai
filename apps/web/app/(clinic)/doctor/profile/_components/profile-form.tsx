@@ -6,7 +6,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { updateMyProfileAction } from "@/server/actions/doctor";
 import {
   doctorProfileSchema,
-  doctorProfileToFormData,
   type DoctorProfileValues,
 } from "@clinica/core/lib/validations/doctor";
 import { Button } from "@/components/ui/button";
@@ -51,7 +50,7 @@ export default function ProfileForm({
     setError(null);
     setSuccess(false);
     startTransition(async () => {
-      const res = await updateMyProfileAction(doctorProfileToFormData(values));
+      const res = await updateMyProfileAction(values);
       if (res?.error) {
         setError(res.error);
         return;

@@ -28,9 +28,9 @@ const searchSchema = z.object({ query: z.string("بيانات غير صالحة"
 @Controller("patients")
 @RequirePermission("patients")
 export class PatientsController {
-  /** The patient picker of a booking. */
+  /** The patient picker of a booking or a new operation. */
   @Get("search")
-  @RequirePermission("appointments")
+  @RequirePermission("appointments", "operations")
   search(
     @Ctx() ctx: ClinicContext,
     @Query(new ZodPipe(searchSchema)) { query }: z.infer<typeof searchSchema>

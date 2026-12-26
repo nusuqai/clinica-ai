@@ -150,8 +150,7 @@ export default function CompleteVisitDialog({
     setError(null);
     const n = (v: string) => (v.trim() === "" ? null : Number(v));
     startTransition(async () => {
-      const res = await completeVisitAction({
-        appointmentId: draft.appointmentId,
+      const res = await completeVisitAction(draft.appointmentId, {
         lines: draft.lines.map((l) => ({
           itemId: l.itemId,
           remove: lines[l.itemId]?.remove || undefined,

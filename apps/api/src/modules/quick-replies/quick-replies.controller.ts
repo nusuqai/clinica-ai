@@ -1,18 +1,7 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpException,
-  NotFoundException,
-  Post,
-  Put,
-  Res,
-} from "@nestjs/common";
+import { Body, Controller, Delete, Get, NotFoundException, Post, Put, Res } from "@nestjs/common";
 import type { Response } from "express";
 import type { z } from "zod";
 import { can, type ClinicContext } from "@clinica/core/lib/auth-context";
-import { getPatientMediaSignedUrl } from "@clinica/core/lib/storage";
 import {
   quickReplySchema,
   quickReplyUploadSchema,
@@ -20,6 +9,7 @@ import {
 import * as QuickReplies from "@clinica/core/server/services/quickReplies";
 import { Ctx, RequirePermission } from "../auth/access.decorators";
 import { Id } from "../../core/http/id.param";
+import { redirectToMedia } from "../../core/http/media";
 import { unwrap } from "../../core/http/result";
 import { ZodPipe } from "../../core/http/zod.pipe";
 
@@ -42,9 +32,7 @@ export class QuickRepliesController {
   async media(@Ctx() ctx: ClinicContext, @Id() id: string, @Res() res: Response) {
     const path = await QuickReplies.quickReplyMediaPath(ctx.clinic.id, id);
     if (!path) throw new NotFoundException("not_found");
-    const url = await getPatientMediaSignedUrl(path);
-    if (!url) throw new HttpException("media_unavailable", 502);
-    res.redirect(url);
+    await redirectToMedia(res, path);
   }
 
   @Post("uploads")

@@ -36,7 +36,7 @@ service enforces them.
 - `OperationPayment`: deposits and installments (Decimal). Remaining = price − sum.
 - `OperationEvent`: append-only case history (who did what).
 - `OperationAttachment`: files in the private patient-media bucket under
-  `<clinicId>/operations/<operationId>/`. Served by `/api/operation-attachments/[id]`.
+  `<clinicId>/operations/<operationId>/`. Served by the API: `/api/operation-attachments/:id`.
 - Catalog: `ServiceKind.OPERATION` plus `Service.operationChecklist` and
   `Service.postOpInstructions`. `prepInstructions` holds the pre-op text. These
   are copied into each new case. An OPERATION service is always saved with

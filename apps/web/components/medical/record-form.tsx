@@ -6,7 +6,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus, Trash2 } from "lucide-react";
 import { ProcedureKind } from "@prisma/client";
 import { PROCEDURE_KIND_LABELS } from "@clinica/core/lib/labels";
-import type { TreatmentRecordPayload } from "@/server/actions/treatments";
 import type { TreatmentRecordView } from "@clinica/core/server/services/treatments";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
@@ -69,32 +68,6 @@ function formFromRecord(
   };
 }
 
-/** Empty optional strings go to the server as undefined, like the old form sent them. */
-const opt = (v: string) => v || undefined;
-
-function toPayload(v: RecordFormValues): TreatmentRecordPayload {
-  return {
-    visitDate: v.visitDate,
-    chiefComplaint: v.chiefComplaint,
-    diagnosis: v.diagnosis,
-    clinicalNotes: v.clinicalNotes,
-    followUpDate: v.followUpDate || null,
-    procedures: v.procedures.map((p) => ({
-      kind: p.kind,
-      name: p.name,
-      cost: opt(p.cost),
-      note: opt(p.note),
-    })),
-    prescriptions: v.prescriptions.map((p) => ({
-      drugName: p.drugName,
-      dose: opt(p.dose),
-      frequency: opt(p.frequency),
-      durationDays: opt(p.durationDays),
-      instructions: opt(p.instructions),
-    })),
-  };
-}
-
 /** A Date (or ISO string) as the "YYYY-MM-DD" an <input type="date"> wants. */
 export function toDateInput(value: Date | string | null | undefined): string {
   if (!value) return "";
@@ -113,7 +86,7 @@ interface RecordFormProps {
   defaultVisitDate?: Date | string | null;
   /** Rendered above the dates — e.g. the admin's doctor/appointment pickers. */
   header?: React.ReactNode;
-  onSubmit: (payload: TreatmentRecordPayload) => Promise<{ error?: string } | undefined>;
+  onSubmit: (values: RecordFormValues) => Promise<{ error?: string } | undefined>;
   onCancel: () => void;
 }
 
@@ -139,7 +112,7 @@ export default function RecordForm({
   const handleSave = form.handleSubmit((values) => {
     setError(null);
     startTransition(async () => {
-      const res = await onSubmit(toPayload(values));
+      const res = await onSubmit(values);
       if (res?.error) setError(res.error);
     });
   });

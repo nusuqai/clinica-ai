@@ -413,12 +413,12 @@ export async function medicalFile(clinicId: string, patientId: string) {
   return {
     patient: patient?.fullName ?? "",
     records: records.slice(0, 15).map((r) => ({
-      visitDate: r.visitDate.toISOString().slice(0, 10),
+      visitDate: r.visitDate.slice(0, 10),
       doctor: r.doctorName,
       chiefComplaint: r.chiefComplaint,
       diagnosis: r.diagnosis,
       notes: r.clinicalNotes,
-      followUpDate: r.followUpDate?.toISOString().slice(0, 10) ?? null,
+      followUpDate: r.followUpDate?.slice(0, 10) ?? null,
       procedures: r.procedures.map((p) => p.name),
       prescriptions: r.prescriptions.map((p) =>
         [p.drugName, p.dose, p.frequency].filter(Boolean).join(" ")

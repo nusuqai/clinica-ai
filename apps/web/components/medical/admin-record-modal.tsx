@@ -7,7 +7,7 @@ import Modal from "@/components/admin/modal";
 import RecordForm from "@/components/medical/record-form";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
-import { createRecordAsAdminAction, updateRecordAsAdminAction } from "@/server/actions/treatments";
+import { createRecordAction, updateRecordAction } from "@/server/actions/treatments";
 import type {
   RecordableVisit,
   TreatmentRecordView,
@@ -21,7 +21,6 @@ import { formatSlotDate } from "@clinica/core/lib/slot-time";
 // changes, and the change is audited like a doctor's edit.
 
 type AdminRecordModalProps = {
-  patientId: string;
   patientName: string;
 } & ({ mode: "create"; visits: RecordableVisit[] } | { mode: "edit"; record: TreatmentRecordView });
 
@@ -111,15 +110,11 @@ export default function AdminRecordModal(props: AdminRecordModalProps) {
                 </div>
               )
             }
-            onSubmit={async (payload) => {
+            onSubmit={async (values) => {
               const res =
                 props.mode === "edit"
-                  ? await updateRecordAsAdminAction(props.record.id, payload)
-                  : await createRecordAsAdminAction({
-                      patientId: props.patientId,
-                      appointmentId,
-                      payload,
-                    });
+                  ? await updateRecordAction(props.record.id, values)
+                  : await createRecordAction(appointmentId, values);
               if (res?.error) return { error: res.error };
               close();
               router.refresh();

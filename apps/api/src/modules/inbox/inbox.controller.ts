@@ -4,7 +4,6 @@ import {
   Delete,
   ForbiddenException,
   Get,
-  HttpException,
   NotFoundException,
   Post,
   Put,
@@ -16,13 +15,13 @@ import type { Response } from "express";
 import type { z } from "zod";
 import { can, type ClinicContext } from "@clinica/core/lib/auth-context";
 import { inboxNumberScope } from "@clinica/core/lib/inbox-scope";
-import { getPatientMediaSignedUrl } from "@clinica/core/lib/storage";
 import * as schemas from "@clinica/core/lib/validations/inbox";
 import * as Inbox from "@clinica/core/server/services/inbox";
 import * as Writes from "@clinica/core/server/services/inboxWrites";
 import * as Messages from "@clinica/core/server/services/messages";
 import { ClinicMember, Ctx, RequirePermission } from "../auth/access.decorators";
 import { Id } from "../../core/http/id.param";
+import { redirectToMedia } from "../../core/http/media";
 import { unwrap } from "../../core/http/result";
 import { enabledSchema } from "../../core/http/schemas";
 import { ZodPipe } from "../../core/http/zod.pipe";
@@ -95,9 +94,7 @@ export class InboxController {
     }
     const path = await Messages.messageMediaPath(ctx, id);
     if (!path) throw new NotFoundException("not_found");
-    const url = await getPatientMediaSignedUrl(path);
-    if (!url) throw new HttpException("media_unavailable", 502);
-    res.redirect(url);
+    await redirectToMedia(res, path);
   }
 
   // ─── Pins and labels: the member's own ─────────────────────────────────────

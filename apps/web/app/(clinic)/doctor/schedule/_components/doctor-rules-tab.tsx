@@ -26,11 +26,7 @@ import {
   useRuleForm,
   type RuleServiceOption,
 } from "@/components/availability/rule-fields";
-import {
-  ruleDraftToFormData,
-  ruleFormDefaults,
-  toRuleDraft,
-} from "@clinica/core/lib/validations/availability";
+import { ruleFormDefaults, toRuleDraft } from "@clinica/core/lib/validations/availability";
 
 export interface DoctorBranchHours {
   dayOfWeek: DayOfWeek;
@@ -83,9 +79,8 @@ export default function DoctorRulesTab({ rules, branches, services }: DoctorRule
 
   const handleAdd = form.handleSubmit((values) => {
     setError(null);
-    const formData = ruleDraftToFormData(toRuleDraft(values));
     startTransition(async () => {
-      const res = await createMyRuleAction(formData);
+      const res = await createMyRuleAction(toRuleDraft(values));
       if (res?.error) {
         setError(res.error);
         return;

@@ -10,19 +10,21 @@ button → server action (apps/web/server/actions) → API route (apps/api/src) 
 
 ## Progress
 
-| Area                                                          | API routes                                                                            | State   |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------- |
-| Catalog, offers, packages                                     | `/api/catalog`, `/api/offers`, `/api/patient-packages`                                | moved   |
-| Team and roles                                                | `/api/team`                                                                           | moved   |
-| AI settings                                                   | `/api/ai-settings`                                                                    | moved   |
-| Quick replies, with their images                              | `/api/quick-replies`                                                                  | moved   |
-| Inbox: conversations, replies, notes, reminders, files        | `/api/inbox`                                                                          | moved   |
-| Dashboard: doctors, schedules, appointments, patients, clinic | `/api/doctors`, `/api/appointments`, `/api/patients`, `/api/clinic`, `/api/knowledge` | moved   |
-| Doctor, treatments, operations, attachments, completion       |                                                                                       | in Next |
-| Patient: booking, profile, web chat history                   |                                                                                       | in Next |
-| WhatsApp numbers, message templates, team assistant, exports  |                                                                                       | in Next |
-| Platform console                                              |                                                                                       | in Next |
-| Pages that read the database themselves                       |                                                                                       | in Next |
+| Area                                                          | API routes                                                                                          | State   |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------- |
+| Catalog, offers, packages                                     | `/api/catalog`, `/api/offers`, `/api/patient-packages`                                              | moved   |
+| Team and roles                                                | `/api/team`                                                                                         | moved   |
+| AI settings                                                   | `/api/ai-settings`                                                                                  | moved   |
+| Quick replies, with their images                              | `/api/quick-replies`                                                                                | moved   |
+| Inbox: conversations, replies, notes, reminders, files        | `/api/inbox`                                                                                        | moved   |
+| Dashboard: doctors, schedules, appointments, patients, clinic | `/api/doctors`, `/api/appointments`, `/api/patients`, `/api/clinic`, `/api/knowledge`               | moved   |
+| The doctor's own dashboard                                    | `/api/doctor`                                                                                       | moved   |
+| Treatment records, visit files, finishing a visit             | `/api/appointments/:id/{record,attachments,completion}`, `/api/medical-records`, `/api/attachments` | moved   |
+| Operations, with their files                                  | `/api/operations`, `/api/operation-{checklist,payments,attachments}`                                | moved   |
+| Patient: booking, profile, web chat history                   |                                                                                                     | in Next |
+| WhatsApp numbers, message templates, team assistant, exports  |                                                                                                     | in Next |
+| Platform console                                              |                                                                                                     | in Next |
+| Pages that read the database themselves                       |                                                                                                     | in Next |
 
 ## Layout of `apps/api/src`
 
@@ -50,13 +52,20 @@ them. Once an area has no such import left, its services can move into its modul
 1. Put any rule or query still in the action into its service in `packages/core`.
 2. Write the route in `modules/<area>/` (a new area also goes in `modules/index.ts`): an access decorator, `@Ctx()` for the clinic and branches, `ZodPipe` for
    the body, `@Id()` for ids in the path, and `unwrap(...)` around the service's result.
-   A row the member can't reach is `mustFind(await …InScope(…), "…")`, a 404.
-3. Replace the action's body with a call through `api` (`apps/web/lib/api.ts`). Keep its name
+   A row the member can't reach is `mustFind(await …InScope(…), "…")`, a 404. Where several
+   roles may, each by its own rule (a visit's record: its doctor, or `medical_records`), the
+   rule is an `authorize…(ctx, id)` in core and the route calls `allowed(await authorize…)`.
+3. Replace the action's body with a call through `api` (`apps/web/lib/api.ts`), and answer
+   with `done(res, ...pages)`. Keep its name
    and answer, so the components don't change. Build paths with `route` whenever a value
    comes from the browser.
 4. Test the route: who is refused, another clinic's rows, a branch-limited member, bad input.
 5. A route the **browser** calls itself (an image, a download) also needs a line in the
    rewrites of `apps/web/next.config.ts` and in `API_ROUTES` of `apps/web/middleware.ts`.
+   A private file is `redirectToMedia(res, path)`.
+
+Files on a visit or an operation: `startUpload` gives the browser a slot, and `finishUpload`
+checks what landed before a row is made (`packages/core/src/server/services/attachments.ts`).
 
 ## Answers
 

@@ -4,6 +4,7 @@ import { prisma } from "../../lib/prisma";
 import { can, canAny, type ClinicContext } from "../../lib/auth-context";
 import { isDashboardRole } from "../../lib/permissions";
 import { inBranchScope } from "../../lib/branch-scope";
+import { FORBIDDEN, missing, type Refused } from "./_result";
 
 // THE access rules for a single appointment's detail page, in one place so the
 // doctor, admin and patient routes cannot drift apart. Kept out of any
@@ -25,7 +26,7 @@ export type AppointmentViewAccess =
           appointments but not medical records. */
       canViewRecords: boolean;
     }
-  | { ok: false; error: string };
+  | Refused;
 
 /**
  * Authorizes a READ of one appointment's full page.
@@ -41,7 +42,7 @@ export async function authorizeAppointmentView(
   ctx: ClinicContext | null,
   appointmentId: string
 ): Promise<AppointmentViewAccess> {
-  if (!ctx) return { ok: false, error: "غير مصرح" };
+  if (!ctx) return FORBIDDEN;
 
   const appt = await prisma.appointment.findFirst({
     where: { id: appointmentId, clinicId: ctx.clinic.id },
@@ -52,7 +53,7 @@ export async function authorizeAppointmentView(
       doctor: { select: { profileId: true } },
     },
   });
-  if (!appt) return { ok: false, error: "الموعد غير موجود" };
+  if (!appt) return missing("الموعد غير موجود");
 
   if (isDashboardRole(ctx.role)) {
     // "medical_records" is clinic-wide (a patient's full history, any branch),
@@ -61,10 +62,9 @@ export async function authorizeAppointmentView(
     const records = can(ctx, "medical_records");
     const viaAppointments = can(ctx, "appointments") && inBranchScope(ctx.branchIds, appt.branchId);
     if (!records && !viaAppointments) {
-      return {
-        ok: false,
-        error: canAny(ctx, ["appointments", "medical_records"]) ? "الموعد غير موجود" : "غير مصرح",
-      };
+      return canAny(ctx, ["appointments", "medical_records"])
+        ? missing("الموعد غير موجود")
+        : FORBIDDEN;
     }
     return {
       ok: true,
@@ -77,7 +77,7 @@ export async function authorizeAppointmentView(
   }
 
   if (ctx.role === Role.PATIENT) {
-    if (appt.patientId !== ctx.user.id) return { ok: false, error: "غير مصرح" };
+    if (appt.patientId !== ctx.user.id) return FORBIDDEN;
     return {
       ok: true,
       clinicId: ctx.clinic.id,
@@ -89,7 +89,7 @@ export async function authorizeAppointmentView(
   }
 
   if (ctx.role === Role.DOCTOR) {
-    if (appt.doctor.profileId !== ctx.user.id) return { ok: false, error: "غير مصرح" };
+    if (appt.doctor.profileId !== ctx.user.id) return FORBIDDEN;
     return {
       ok: true,
       clinicId: ctx.clinic.id,
@@ -100,29 +100,28 @@ export async function authorizeAppointmentView(
     };
   }
 
-  return { ok: false, error: "غير مصرح" };
+  return FORBIDDEN;
 }
 
 export type AppointmentStaffWrite =
-  { ok: true; clinicId: string; userId: string; role: Role } | { ok: false; error: string };
+  { ok: true; clinicId: string; userId: string; role: Role } | Refused;
 
 /**
- * Authorizes a staff WRITE against an appointment (uploading or deleting a visit
- * attachment). ADMIN — and STAFF holding "medical_records" — may write on any
- * appointment in their clinic; a DOCTOR only on their own. Patients never write
- * attachments.
+ * Authorizes a staff WRITE against an appointment's clinical side (its record and
+ * attachments). ADMIN — and STAFF holding "medical_records" — may write on any
+ * appointment in their clinic; a DOCTOR only on their own. Patients never do.
  */
 export async function authorizeAppointmentStaffWrite(
   ctx: ClinicContext | null,
   appointmentId: string
 ): Promise<AppointmentStaffWrite> {
-  if (!ctx) return { ok: false, error: "غير مصرح" };
+  if (!ctx) return FORBIDDEN;
 
   const appt = await prisma.appointment.findFirst({
     where: { id: appointmentId, clinicId: ctx.clinic.id },
     select: { id: true, doctor: { select: { profileId: true } } },
   });
-  if (!appt) return { ok: false, error: "الموعد غير موجود" };
+  if (!appt) return missing("الموعد غير موجود");
 
   if (can(ctx, "medical_records")) {
     return { ok: true, clinicId: ctx.clinic.id, userId: ctx.user.id, role: ctx.role };
@@ -132,5 +131,25 @@ export async function authorizeAppointmentStaffWrite(
     return { ok: true, clinicId: ctx.clinic.id, userId: ctx.user.id, role: ctx.role };
   }
 
-  return { ok: false, error: "غير مصرح" };
+  return FORBIDDEN;
+}
+
+/**
+ * Authorizes completing a visit: staff with "appointments", within their
+ * branches, or the DOCTOR whose visit it is.
+ */
+export async function authorizeCompletion(
+  ctx: ClinicContext,
+  appointmentId: string
+): Promise<{ ok: true } | Refused> {
+  const staff = can(ctx, "appointments");
+  if (!staff && ctx.role !== Role.DOCTOR) return FORBIDDEN;
+  const appt = await prisma.appointment.findFirst({
+    where: { id: appointmentId, clinicId: ctx.clinic.id },
+    select: { branchId: true, doctor: { select: { profileId: true } } },
+  });
+  const may =
+    appt &&
+    (staff ? inBranchScope(ctx.branchIds, appt.branchId) : appt.doctor.profileId === ctx.user.id);
+  return may ? { ok: true } : missing("الموعد غير موجود");
 }

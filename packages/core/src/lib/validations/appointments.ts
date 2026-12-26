@@ -60,3 +60,42 @@ export const bookOnBehalfSchema = z.object({
   scheduledTime: time.optional(),
 });
 export type BookOnBehalfValues = z.input<typeof bookOnBehalfSchema>;
+
+/** A doctor's own notes on their visit; empty clears them. */
+export const doctorNotesSchema = z.object({
+  notes: z.string(INVALID).trim().max(5000, "النص طويل جدًا"),
+});
+
+const quantity = z.number(INVALID).int(INVALID).min(0, INVALID).max(10_000_000, INVALID).nullish();
+const price = z.number(INVALID).min(0, INVALID).max(99_999_999, INVALID).nullish();
+/** Finishing a visit with what was done in it (`completeVisit`). */
+export const completeVisitSchema = z.object({
+  lines: z
+    .array(
+      z.object({
+        itemId: id,
+        remove: z.boolean(INVALID).optional(),
+        finalQuantity: quantity,
+        finalPrice: price,
+        preCheckDecision: z.enum(["APPROVED", "DECLINED"], INVALID).nullish(),
+        preCheckNote: z.string(INVALID).trim().max(500, "النص طويل جدًا").nullish(),
+      }),
+      INVALID
+    )
+    .max(50, INVALID),
+  add: z
+    .array(
+      z.object({
+        serviceId: id,
+        quantity: z.number(INVALID).int(INVALID).min(1, INVALID).nullish(),
+        patientPackageId: id.nullish(),
+        finalQuantity: quantity,
+        finalPrice: price,
+      }),
+      INVALID
+    )
+    .max(20, INVALID),
+  /** Unpaid packages to mark as paid. */
+  confirmPaymentFor: z.array(id, INVALID).max(20, INVALID),
+});
+export type CompleteVisitValues = z.input<typeof completeVisitSchema>;

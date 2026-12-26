@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Phone, Calendar, FileText } from "lucide-react";
-import type { DoctorPatient } from "@clinica/core/server/services/doctors";
+import type { OwnPatient } from "@clinica/core/server/services/doctorPortal";
 import type { Paginated } from "@clinica/core/lib/pagination";
 import { myPatientsPageAction } from "@/server/actions/doctor";
 import { useLoadMore } from "@/hooks/use-load-more";
@@ -26,7 +26,7 @@ export default function PatientsTable({
   initial,
   query,
 }: {
-  initial: Paginated<DoctorPatient & { id: string }>;
+  initial: Paginated<OwnPatient>;
   /** The search `initial` was rendered with — later pages use the same. */
   query: string;
 }) {

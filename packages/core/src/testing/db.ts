@@ -105,6 +105,40 @@ export async function makeBookableSlot(clinic: TestClinic, branchId = clinic.bra
   return { doctor, service, slot };
 }
 
+/** A doctor who can sign in, with one visit booked by a new patient, tomorrow. */
+export async function makeDoctorVisit(clinic: TestClinic, branchId = clinic.branchA.id) {
+  const [made, login, patient] = await Promise.all([
+    makeBookableSlot(clinic, branchId),
+    makeMember(clinic.id, { role: "DOCTOR" }),
+    makeMember(clinic.id, { role: "PATIENT" }),
+  ]);
+  const { doctor, service, slot } = made;
+  await prisma.doctor.update({ where: { id: doctor.id }, data: { profileId: login.id } });
+  const visit = await prisma.appointment.create({
+    data: {
+      clinicId: clinic.id,
+      doctorId: doctor.id,
+      patientId: patient.id,
+      branchId,
+      slotId: slot.id,
+      status: "CONFIRMED",
+      items: {
+        create: {
+          clinicId: clinic.id,
+          serviceId: service.id,
+          serviceName: service.name,
+          durationMin: 30,
+          unitPrice: 200,
+          total: 200,
+        },
+      },
+    },
+    include: { items: true },
+  });
+  await prisma.slot.update({ where: { id: slot.id }, data: { heldById: visit.id } });
+  return { ...made, login: login.id, patient, visit };
+}
+
 export async function closeDb() {
   await prisma.$disconnect();
 }

@@ -1,5 +1,16 @@
 import "#server-only";
 import { prisma } from "../../lib/prisma";
+import {
+  ATTACHMENT_MAX_BYTES,
+  createAttachmentUploadUrl,
+  deletePatientMediaObject,
+  isAttachmentPathOf,
+  statPatientMedia,
+  type AttachmentOwner,
+  type UploadTarget,
+} from "../../lib/storage";
+import type { NewFile, UploadedFile } from "../../lib/validations/attachments";
+import { ok, err, type Result } from "./_result";
 
 // Visit attachments — files (lab results, x-rays, documents) staff attach to an
 // appointment from its detail page. The bytes live in the private patient-media
@@ -24,9 +35,91 @@ export interface AttachmentView {
   contentType: string;
   size: number;
   kind: AttachmentKind;
-  createdAt: Date;
+  createdAt: string;
   uploadedByName: string;
 }
+
+// ─── Uploading ────────────────────────────────────────────────────────────────
+
+// The browser sends the bytes straight to storage: `startUpload` gives it a slot, and
+// `finishUpload` checks what landed before anything records it.
+
+const OPERATION_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "text/plain",
+];
+const ALLOWED_TYPES: Record<AttachmentOwner["kind"], ReadonlySet<string>> = {
+  operations: new Set(OPERATION_TYPES),
+  appointments: new Set([
+    ...OPERATION_TYPES,
+    "application/vnd.ms-excel",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/vnd.ms-powerpoint",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "text/csv",
+  ]),
+};
+const UNSUPPORTED = "نوع الملف غير مدعوم";
+const BAD_SIZE = "حجم الملف غير صالح";
+
+/** The type without its parameters, or null when `kind` doesn't take it. */
+function allowedType(kind: AttachmentOwner["kind"], mime: string): string | null {
+  const base = mime.split(";")[0].trim().toLowerCase();
+  return ALLOWED_TYPES[kind].has(base) ? base : null;
+}
+
+export async function startUpload(
+  owner: AttachmentOwner,
+  file: NewFile
+): Promise<Result<UploadTarget>> {
+  const mimeType = allowedType(owner.kind, file.mimeType);
+  if (!mimeType) return err(UNSUPPORTED);
+  if (!Number.isSafeInteger(file.size) || file.size <= 0 || file.size > ATTACHMENT_MAX_BYTES)
+    return err(BAD_SIZE);
+  return ok(await createAttachmentUploadUrl(owner, { ...file, mimeType }));
+}
+
+export interface StoredFile {
+  storagePath: string;
+  fileName: string;
+  contentType: string;
+  size: number;
+}
+
+export async function finishUpload(
+  owner: AttachmentOwner,
+  file: UploadedFile
+): Promise<Result<StoredFile>> {
+  const contentType = allowedType(owner.kind, file.contentType);
+  if (!contentType) return err(UNSUPPORTED);
+  if (!isAttachmentPathOf(owner, file.path)) return err("مسار غير صالح");
+  // The size comes from storage, not the browser.
+  const stored = await statPatientMedia(file.path);
+  if (!stored) return err("لم يكتمل رفع الملف");
+  if (stored.size > ATTACHMENT_MAX_BYTES) {
+    await deletePatientMediaObject(file.path);
+    return err(BAD_SIZE);
+  }
+  const fileName = cleanFileName(file.fileName) || "attachment";
+  return ok({ storagePath: file.path, fileName, contentType, size: stored.size });
+}
+
+/** A display name: never a path (the object has its own), and not too long. */
+function cleanFileName(name: string): string {
+  return name
+    .replace(/[/\\\r\n\t]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 200);
+}
+
+// ─── Visit attachments ────────────────────────────────────────────────────────
 
 /** One appointment's attachments, newest first, with the uploader's name. */
 export async function listAppointmentAttachments(
@@ -54,7 +147,7 @@ export async function listAppointmentAttachments(
     contentType: r.contentType,
     size: r.size,
     kind: r.kind as AttachmentKind,
-    createdAt: r.createdAt,
+    createdAt: r.createdAt.toISOString(),
     uploadedByName: r.uploadedBy.fullName,
   }));
 }
@@ -91,37 +184,21 @@ export async function listAttachmentsForAppointments(
       contentType: r.contentType,
       size: r.size,
       kind: r.kind as AttachmentKind,
-      createdAt: r.createdAt,
+      createdAt: r.createdAt.toISOString(),
       uploadedByName: r.uploadedBy.fullName,
     });
   }
   return grouped;
 }
 
-/** Persists an attachment row after the browser has uploaded the bytes. */
-export async function createAttachment(args: {
-  clinicId: string;
-  appointmentId: string;
-  uploadedById: string;
-  storagePath: string;
-  fileName: string;
-  contentType: string;
-  size: number;
-}): Promise<{ id: string }> {
-  const row = await prisma.appointmentAttachment.create({
-    data: {
-      clinicId: args.clinicId,
-      appointmentId: args.appointmentId,
-      uploadedById: args.uploadedById,
-      storagePath: args.storagePath,
-      fileName: args.fileName,
-      contentType: args.contentType,
-      size: args.size,
-      kind: attachmentKind(args.contentType),
-    },
+/** Records an uploaded file (`finishUpload`) on a visit. */
+export async function createAttachment(
+  args: StoredFile & { clinicId: string; appointmentId: string; uploadedById: string }
+): Promise<{ id: string }> {
+  return prisma.appointmentAttachment.create({
+    data: { ...args, kind: attachmentKind(args.contentType) },
     select: { id: true },
   });
-  return row;
 }
 
 /** One attachment row (with its storage path) — clinic-scoped. For read routes
@@ -139,33 +216,23 @@ export async function getAttachment(attachmentId: string, clinicId: string) {
   });
 }
 
-/** Renames an attachment's display file name (clinic-scoped). Only the name
- *  shown in the UI and used for download changes — the stored object path is
- *  left untouched, so no bytes move. Returns false if nothing matched this
- *  clinic. */
-export async function renameAttachmentRow(
-  attachmentId: string,
-  clinicId: string,
-  fileName: string
-): Promise<boolean> {
-  const res = await prisma.appointmentAttachment.updateMany({
-    where: { id: attachmentId, clinicId },
-    data: { fileName },
-  });
-  return res.count > 0;
+type Attachment = NonNullable<Awaited<ReturnType<typeof getAttachment>>>;
+
+/** Changes the name shown and used for the download, not the stored object. Keeps the
+ *  file's extension when it was left out, so it still opens in the right app. */
+export async function renameAttachment(file: Attachment, name: string): Promise<Result<void>> {
+  let fileName = cleanFileName(name);
+  if (!fileName) return err("اسم الملف غير صالح");
+  const dot = file.fileName.lastIndexOf(".");
+  const ext = dot > 0 ? file.fileName.slice(dot) : "";
+  if (!fileName.toLowerCase().endsWith(ext.toLowerCase()))
+    fileName = fileName.slice(0, 200 - ext.length) + ext;
+  await prisma.appointmentAttachment.updateMany({ where: { id: file.id }, data: { fileName } });
+  return ok(undefined);
 }
 
-/** Deletes an attachment row (clinic-scoped). Returns the storage path so the
- *  caller can remove the bucket object, or null if nothing matched. */
-export async function deleteAttachmentRow(
-  attachmentId: string,
-  clinicId: string
-): Promise<string | null> {
-  const row = await prisma.appointmentAttachment.findFirst({
-    where: { id: attachmentId, clinicId },
-    select: { id: true, storagePath: true },
-  });
-  if (!row) return null;
-  await prisma.appointmentAttachment.delete({ where: { id: row.id } });
-  return row.storagePath;
+/** Deletes the row, then the object. */
+export async function deleteAttachment(file: Attachment): Promise<void> {
+  await prisma.appointmentAttachment.deleteMany({ where: { id: file.id } });
+  await deletePatientMediaObject(file.storagePath);
 }
