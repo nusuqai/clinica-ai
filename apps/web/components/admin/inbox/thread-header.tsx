@@ -94,7 +94,7 @@ export function ThreadHeader({
     onDetailPatch({ assignedTo: assigneeId ? { id: assigneeId, name: name ?? "" } : null });
     startTransition(async () => {
       const res = await assignConversation(detail.id, assigneeId);
-      if (!res.ok) toast.error(res.error === "forbidden" ? "غير مسموح" : res.error);
+      if (!res.ok) toast.error(res.error);
       else if (assigneeId) toast.success(`تم الإسناد إلى ${name ?? "الزميل"}`);
       onChanged();
     });

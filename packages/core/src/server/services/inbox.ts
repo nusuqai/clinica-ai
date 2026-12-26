@@ -3,7 +3,7 @@ import { prisma } from "../../lib/prisma";
 import { NoteVisibility, Role, SenderType, StaffAlertKind, type Prisma } from "@prisma/client";
 import { notifyAssignment } from "./staff/notifications";
 
-// Inbox utilities — read side. Everything here is staff-only state layered on
+// Inbox utilities — read side (inboxWrites.ts changes them). Everything here is staff-only state layered on
 // top of conversations: per-user (pins, labels, private reminders/notes) or
 // clinic-wide (assignment, internal notes, shared reminders/notes, alerts).
 // The agent and the patient never read any of it.
@@ -152,7 +152,7 @@ export async function listMyLabels(clinicId: string, viewerId: string): Promise<
 export interface ReminderItem {
   id: string;
   conversationId: string;
-  dueAt: Date;
+  dueAt: string;
   note: string | null;
   visibility: NoteVisibility;
   createdById: string;
@@ -165,7 +165,7 @@ export async function listMyOpenReminders(
   clinicId: string,
   viewerId: string
 ): Promise<
-  { id: string; conversationId: string; dueAt: Date; note: string | null; contactName: string }[]
+  { id: string; conversationId: string; dueAt: string; note: string | null; contactName: string }[]
 > {
   const rows = await prisma.conversationReminder.findMany({
     where: { clinicId, createdById: viewerId, doneAt: null },
@@ -188,7 +188,7 @@ export async function listMyOpenReminders(
   return rows.map((r) => ({
     id: r.id,
     conversationId: r.conversationId,
-    dueAt: r.dueAt,
+    dueAt: r.dueAt.toISOString(),
     note: r.note,
     contactName:
       r.conversation.user?.fullName ??
@@ -210,7 +210,7 @@ export async function listConversationReminders(
   return rows.map((r) => ({
     id: r.id,
     conversationId: r.conversationId,
-    dueAt: r.dueAt,
+    dueAt: r.dueAt.toISOString(),
     note: r.note,
     visibility: r.visibility,
     createdById: r.createdById,
@@ -225,7 +225,7 @@ export interface InternalNoteItem {
   content: string;
   authorId: string | null;
   authorName: string | null;
-  createdAt: Date;
+  createdAt: string;
 }
 
 export async function listInternalNotes(conversationId: string): Promise<InternalNoteItem[]> {
@@ -239,7 +239,7 @@ export async function listInternalNotes(conversationId: string): Promise<Interna
     content: n.content,
     authorId: n.authorId,
     authorName: n.author?.fullName ?? null,
-    createdAt: n.createdAt,
+    createdAt: n.createdAt.toISOString(),
   }));
 }
 
@@ -253,7 +253,7 @@ export interface StaffAlertItem {
   recipientId: string;
   recipientName: string;
   actorName: string | null;
-  createdAt: Date;
+  createdAt: string;
 }
 
 /** Open alerts on a conversation (everyone sees who it was escalated to). */
@@ -276,7 +276,7 @@ export async function listOpenConversationAlerts(
     recipientId: a.recipientId,
     recipientName: a.recipient.fullName,
     actorName: a.actor?.fullName ?? null,
-    createdAt: a.createdAt,
+    createdAt: a.createdAt.toISOString(),
   }));
 }
 

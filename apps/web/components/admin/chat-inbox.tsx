@@ -39,7 +39,6 @@ import {
   retryWhatsappDelivery,
   resolveMessageEscalation,
   setSessionAiEnabled,
-  type SendAdminReplyResult,
 } from "@/server/actions/messages";
 import {
   addInternalNote,
@@ -74,6 +73,8 @@ import {
   fetchMessages,
   fetchInternalNotes,
 } from "@/server/actions/conversations";
+import type { ApiResult } from "@/lib/api";
+import type { SentReply } from "@clinica/core/server/services/staffReplies";
 import type { AgentMessageMetadata } from "@clinica/core/agent/types";
 import { Card } from "@/components/ui/card";
 import { Alert } from "@/components/ui/alert";
@@ -573,7 +574,7 @@ export default function ChatInbox({
     void assignConversation(conv.id, assigneeId).then((res) => {
       if (!res.ok) {
         patchConversation(conv.id, { assignedTo: previous });
-        toast.error(res.error === "forbidden" ? "غير مسموح" : "تعذّر إسناد المحادثة");
+        toast.error(res.error);
       } else if (!assigneeId) {
         toast.success("تم إلغاء الإسناد");
       } else {
@@ -693,7 +694,7 @@ export default function ChatInbox({
                   : null,
               agentName: row.aiAgentId ? (agentNames[row.aiAgentId] ?? null) : null,
               sessionId: row.sessionId,
-              createdAt: new Date(row.createdAt),
+              createdAt: row.createdAt,
               isRead: row.isRead,
               whatsappConfigId: row.whatsappConfigId ?? null,
               ...(voice
@@ -754,7 +755,7 @@ export default function ChatInbox({
         const updated: ConversationSummary = {
           ...prev[idx],
           lastMessage: row.content,
-          lastMessageAt: new Date(row.createdAt),
+          lastMessageAt: row.createdAt,
           unreadCount,
           needsMe:
             prev[idx].needsMe || (prev[idx].assignedTo?.id === currentUserId && unreadCount > 0),
@@ -833,7 +834,7 @@ export default function ChatInbox({
                     ? currentUserName
                     : (staffNames[row.authorId] ?? null)
                   : null,
-                createdAt: new Date(row.createdAt),
+                createdAt: row.createdAt,
               },
             ]
       );
@@ -853,7 +854,7 @@ export default function ChatInbox({
             row.authorId === currentUserId
               ? currentUserName
               : (staffNames[row.authorId] ?? "فريق العيادة"),
-          createdAt: new Date(row.createdAt),
+          createdAt: row.createdAt,
         };
         setMessages((prev) =>
           prev.map((m) =>
@@ -984,16 +985,16 @@ export default function ChatInbox({
 
   /** Reflects a send result on its optimistic bubble. */
   const settle = useCallback(
-    (clientId: string, result: SendAdminReplyResult) => {
+    (clientId: string, result: ApiResult<SentReply>) => {
       if (!result.ok) {
         patchPending(clientId, { status: "failed_sync" });
-        if (result.reason === "outside_window")
-          toast.error("انتهت نافذة الـ24 ساعة — أرسل قالبًا معتمدًا");
+        // Refused by a rule (the 24-hour window…): trying again won't help, so say why.
+        if (result.status === 422) toast.error(result.error);
         return;
       }
       patchPending(clientId, {
-        serverId: result.messageId,
-        status: result.whatsappSendFailed ? "failed_whatsapp" : "sent",
+        serverId: result.data.messageId,
+        status: result.data.whatsappSendFailed ? "failed_whatsapp" : "sent",
       });
       // A reply answers colleague escalations raised to me here.
       refreshNeedsMe();
@@ -1026,8 +1027,11 @@ export default function ChatInbox({
       { mimeType, size: file.size },
       sendFromRef.current
     );
-    if (!up.ok) return null;
-    return (await uploadToTarget(up.target, file)) ? up.target.path : null;
+    if (!up.ok) {
+      if (up.status === 422) toast.error(up.error);
+      return null;
+    }
+    return (await uploadToTarget(up.data, file)) ? up.data.path : null;
   };
 
   /** Uploads a staged file, then persists + relays it. */
@@ -1130,7 +1134,7 @@ export default function ChatInbox({
         clientId,
         conversationId: activeId,
         content: text,
-        createdAt: new Date(),
+        createdAt: new Date().toISOString(),
         status: "sending",
         replyTo: quote,
       },
@@ -1152,7 +1156,7 @@ export default function ChatInbox({
         content: text,
         authorId: currentUserId,
         authorName: currentUserName,
-        createdAt: new Date(),
+        createdAt: new Date().toISOString(),
         pending: true,
       },
     ]);
@@ -1206,7 +1210,7 @@ export default function ChatInbox({
           clientId,
           conversationId,
           content: caption,
-          createdAt: new Date(),
+          createdAt: new Date().toISOString(),
           status: "sending",
           media,
           replyTo: quote,
@@ -1226,7 +1230,7 @@ export default function ChatInbox({
       conversationId,
       // Matches the server placeholder so the realtime row reconciles with it.
       content: "[رسالة صوتية من الفريق]",
-      createdAt: new Date(),
+      createdAt: new Date().toISOString(),
       status: "sending",
       voice: { file, localUrl: URL.createObjectURL(file), durationSec },
       replyTo: quote,
@@ -1259,7 +1263,7 @@ export default function ChatInbox({
         clientId,
         conversationId: activeId,
         content: item.content,
-        createdAt: new Date(),
+        createdAt: new Date().toISOString(),
         status: "sending",
         replyTo: quote,
         quickReplyId: item.id,
@@ -1297,7 +1301,7 @@ export default function ChatInbox({
         clientId: crypto.randomUUID(),
         conversationId: activeId,
         content: msg.content,
-        createdAt: new Date(msg.createdAt),
+        createdAt: msg.createdAt,
         status: "sent",
         serverId: msg.messageId,
       },
@@ -1346,7 +1350,14 @@ export default function ChatInbox({
     const next = !selectedConversation.aiEnabled;
     setSelectedConversation((prev) => (prev ? { ...prev, aiEnabled: next } : prev));
     startAiToggle(async () => {
-      await setSessionAiEnabled(sessionId, next);
+      const res = await setSessionAiEnabled(sessionId, next);
+      if (!res.ok) {
+        toast.error(res.error);
+        setSelectedConversation((prev) =>
+          prev?.id === conversationId ? { ...prev, aiEnabled: !next } : prev
+        );
+        return;
+      }
       const fresh = await fetchConversationDetail(conversationId);
       if (fresh) setSelectedConversation(fresh);
     });

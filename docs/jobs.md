@@ -30,6 +30,7 @@ two, nothing is lost or sent twice, but messages could be saved out of order.
 | ------------- | ---------------------------------------------------- | -------------------------------------------------------------------- |
 | `inbound`     | one WhatsApp message, or "a phone was linked"        | 5 tries, then kept 7 days to look at                                 |
 | `replies`     | one conversation whose reply is due                  | `DEBOUNCE_MAX_RETRIES` tries, then escalated to the team             |
+| `transcripts` | one voice note from staff to write down              | 3 tries, then marked failed                                          |
 | `automations` | one reminder, feedback or follow-up message          | 3 tries, then again on the next sweep                                |
 | `history`     | one number's 90-day import; one at a time per clinic | 3 tries, then marked failed; staff can continue it from where it was |
 
@@ -38,14 +39,14 @@ WhatsApp's limits.
 
 ## Sweeps
 
-| Sweep                | Every  | Does                                                                     |
-| -------------------- | ------ | ------------------------------------------------------------------------ |
-| `sweep-history`      | 10 s   | starts imports that staff asked for, and those a restart cut short       |
-| `sweep-replies`      | 30 s   | replies whose job was lost                                               |
-| `sweep-alerts`       | 1 min  | grouped WhatsApp alerts to the team                                      |
-| `sweep-reports`      | 1 min  | scheduled data reports                                                   |
-| `sweep-appointments` | 15 min | no-shows, expired packages, and the messages now due                     |
-| `sweep-housekeeping` | 1 h    | deletes old sessions, codes, delivered alerts, reports and confirmations |
+| Sweep                | Every  | Does                                                                                                     |
+| -------------------- | ------ | -------------------------------------------------------------------------------------------------------- |
+| `sweep-history`      | 10 s   | starts imports that staff asked for, and those a restart cut short                                       |
+| `sweep-replies`      | 30 s   | replies whose job was lost                                                                               |
+| `sweep-alerts`       | 1 min  | grouped WhatsApp alerts to the team                                                                      |
+| `sweep-reports`      | 1 min  | scheduled data reports                                                                                   |
+| `sweep-appointments` | 15 min | no-shows, expired packages, and the messages now due                                                     |
+| `sweep-housekeeping` | 1 h    | deletes old sessions, codes, delivered alerts, reports and confirmations; transcripts whose job was lost |
 
 ## Adding a job
 

@@ -85,7 +85,7 @@ export function ReminderDialog({
         visibility,
       });
       if (!res.ok) {
-        toast.error(res.error === "forbidden" ? "غير مسموح" : res.error);
+        toast.error(res.error);
         return;
       }
       toast.success(`سيتم تذكيرك ${formatDateTime(at)}`);

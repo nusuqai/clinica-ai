@@ -38,6 +38,20 @@ test("an upload slot can't be used for another file", async () => {
   assert.equal((await upload(moved, "hello")).status, 403);
 });
 
+test("a path can't climb out of its folder", async () => {
+  const bytes = Buffer.from("secret");
+  await storage.uploadPatientMedia({
+    clinicId: "c2",
+    conversationId: "v2",
+    bytes,
+    contentType: "text/plain",
+  });
+  const [theirs] = [...server.objects.keys()].filter((k) => k.includes("/c2/v2/"));
+  const climbing = `c1/v1/../../${theirs.split("/").slice(1).join("/")}`;
+  assert.equal(await storage.statPatientMedia(climbing), null);
+  assert.equal(await storage.downloadPatientMedia(climbing), null);
+});
+
 test("empty and oversized files get no slot", async () => {
   await assert.rejects(slot("image/png", 0));
   await assert.rejects(slot("image/png", storage.PATIENT_MEDIA_MAX_BYTES + 1));

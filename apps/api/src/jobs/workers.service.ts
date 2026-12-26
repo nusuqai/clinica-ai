@@ -75,6 +75,7 @@ export class WorkersService implements OnApplicationBootstrap, OnModuleDestroy {
     // Mostly waiting (on OpenAI, WhatsApp), so many at once cost little.
     work("inbound", 50, (job) => p.inbound(job));
     work("replies", 25, (job) => p.reply(job));
+    work("transcripts", 5, (job) => p.transcript(job));
     work("automations", 10, (job) => p.automation(job));
     work("history", 3, (job) => p.history(job));
     work("sweep-replies", 1, () => p.overdueReplies());

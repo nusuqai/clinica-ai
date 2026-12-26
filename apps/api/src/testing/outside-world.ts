@@ -1,11 +1,17 @@
 /**
  * Stands in for the services the API calls with `fetch`: OpenAI and the Evolution
- * (WhatsApp Web) server. Anything else fails, so no test can reach the internet.
+ * (WhatsApp Web) server. Requests to S3_ENDPOINT go through, for tests that start a fake
+ * one. Anything else fails, so no test can reach the internet.
  */
 export interface SentMessage {
   instance: string;
   number: string;
+  /** The text, or a file's caption. */
   text: string;
+  /** A file's or voice note's content. */
+  file?: string;
+  /** The WhatsApp id of the message it quotes. */
+  quotes?: string;
 }
 
 export const outside = {
@@ -17,6 +23,8 @@ export const outside = {
   answer: async (_prompt: string): Promise<string> => "أهلاً",
   /** Return false to have a WhatsApp send fail. */
   sendWorks: (_message: SentMessage): boolean => true,
+  /** What a recording says. */
+  transcribe: async (): Promise<string> => "transcript",
   /** Other Evolution calls: `GET /instance/…`, `POST /chat/…`. */
   evolution: async (_path: string, _body: Record<string, unknown>): Promise<unknown> => ({}),
 };
@@ -28,20 +36,29 @@ const json = (data: unknown, status = 200) =>
   });
 
 let sentCount = 0;
+const realFetch = globalThis.fetch;
 
 globalThis.fetch = async (input, init) => {
   const request = new Request(input, init);
   const url = new URL(request.url);
+  if (url.origin === process.env.S3_ENDPOINT) return realFetch(input, init);
+  if (url.href === "https://api.openai.com/v1/audio/transcriptions") {
+    return json({ text: await outside.transcribe() });
+  }
   const body = JSON.parse((await request.text()) || "{}") as Record<string, unknown>;
 
   if (url.origin === process.env.EVOLUTION_API_URL) {
-    if (!url.pathname.startsWith("/message/sendText/")) {
+    if (!/^\/message\/send(Text|Media|WhatsAppAudio)\//.test(url.pathname)) {
       return json(await outside.evolution(url.pathname, body));
     }
-    const message = {
+    const file = body.media ?? body.audio;
+    const quoted = body.quoted as { key: { id: string } } | undefined;
+    const message: SentMessage = {
       instance: decodeURIComponent(url.pathname.split("/").at(-1)!),
       number: String(body.number),
-      text: String(body.text),
+      text: String(body.text ?? body.caption ?? ""),
+      ...(file ? { file: Buffer.from(String(file), "base64").toString() } : {}),
+      ...(quoted ? { quotes: quoted.key.id } : {}),
     };
     if (!outside.sendWorks(message)) return json({ response: { message: "down" } }, 500);
     outside.sent.push(message);

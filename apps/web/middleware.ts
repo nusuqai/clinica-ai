@@ -57,6 +57,7 @@ const API_ROUTES = [
   "/api/meta/",
   "/api/evolution/",
   "/api/quick-replies/",
+  "/api/inbox/",
 ];
 
 // API handlers scope themselves, and emailed auth links must resolve on whichever host

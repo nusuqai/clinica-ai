@@ -16,7 +16,7 @@ button → server action (apps/web/server/actions) → API route (apps/api/src) 
 | Team and roles                                               | `/api/team`                                            | moved   |
 | AI settings                                                  | `/api/ai-settings`                                     | moved   |
 | Quick replies, with their images                             | `/api/quick-replies`                                   | moved   |
-| Inbox: messages, conversations, notes, WhatsApp chat         |                                                        | in Next |
+| Inbox: conversations, replies, notes, reminders, files       | `/api/inbox`                                           | moved   |
 | Admin: appointments, doctors, branches, patients             |                                                        | in Next |
 | Doctor, treatments, operations, attachments, completion      |                                                        | in Next |
 | Patient: booking, profile, web chat history                  |                                                        | in Next |
@@ -41,7 +41,10 @@ button → server action (apps/web/server/actions) → API route (apps/api/src) 
 - Success: the data as JSON, or an empty body.
 - Failure: `{ "error": "…" }`, in Arabic and fit to show. 400 bad input, 401 not signed in,
   403 not allowed, 404 no such row, 422 refused by a rule.
-- Dates arrive in the web app as ISO text, not `Date`. Type them as `string`.
+- Dates arrive in the web app as ISO text, not `Date`. Have the service return
+  `toISOString()` and type them as `string`, so a page and an action give the same thing.
+- A call that waits on something slow (sending a file over WhatsApp) passes `timeoutMs`; the
+  default is a minute.
 
 The web server needs `API_URL` when it **runs**, not only when it is built. If the API is
 down, actions answer "تعذّر الاتصال بالخادم" instead of failing the page.

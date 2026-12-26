@@ -107,7 +107,7 @@ export function EscalateDialog({
         note,
       });
       if (!res.ok) {
-        toast.error(res.error === "forbidden" ? "غير مسموح" : res.error);
+        toast.error(res.error);
         return;
       }
       const name = teammates.find((t) => t.id === recipientId)?.fullName;

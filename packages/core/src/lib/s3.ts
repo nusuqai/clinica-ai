@@ -116,7 +116,10 @@ export class S3 {
     key: string,
     options: { expiresIn: number; headers?: Record<string, string>; query?: Record<string, string> }
   ): string {
-    const path = [bucket, ...key.split("/")].map(encode).join("/");
+    const segments = key.split("/");
+    // The URL would resolve these, and reach a file outside the folder the key names.
+    if (segments.some((s) => s === "." || s === "..")) throw new Error("invalid object key");
+    const path = [bucket, ...segments].map(encode).join("/");
     const url = `${this.config.endpoint.replace(/\/+$/, "")}/${path}`;
     return presignUrl(this.config, { method, url, ...options });
   }

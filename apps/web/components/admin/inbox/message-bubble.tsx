@@ -72,7 +72,7 @@ export function MessageBubble({
   const status = msg.pending?.status;
   const isFailed = status === "failed_sync" || status === "failed_whatsapp";
   const saved = !!msg.id;
-  const voiceSrc = msg.id ? `/api/admin/media/${msg.id}` : msg.voiceLocalUrl;
+  const voiceSrc = msg.id ? `/api/inbox/messages/${msg.id}/media` : msg.voiceLocalUrl;
   const transcribing = msg.voice?.status === "transcribing";
 
   // Saved messages get the tools: reply (quote), note, escalate to a colleague.
@@ -247,7 +247,7 @@ export function MessageBubble({
           {msg.media && (msg.id || msg.mediaLocalUrl) && (
             <div className="mb-1">
               {(() => {
-                const mediaUrl = msg.id ? `/api/admin/media/${msg.id}` : msg.mediaLocalUrl;
+                const mediaUrl = msg.id ? `/api/inbox/messages/${msg.id}/media` : msg.mediaLocalUrl;
                 return msg.media.kind === "image" ? (
                   <ChatImage
                     src={mediaUrl}

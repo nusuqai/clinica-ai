@@ -9,6 +9,8 @@ import { PatientPackagesController } from "./catalog/patient-packages.controller
 import { ErrorsFilter } from "./common/errors.filter";
 import { requestLog } from "./common/request-log.middleware";
 import { HealthController } from "./health/health.controller";
+import { InboxController } from "./inbox/inbox.controller";
+import { RepliesController } from "./inbox/replies.controller";
 import { JobsModule } from "./jobs/jobs.module";
 import { MeController } from "./me/me.controller";
 import { PrismaModule } from "./prisma/prisma.module";
@@ -25,6 +27,8 @@ import { WebhooksModule } from "./webhooks/webhooks.module";
     AgentController,
     AiSettingsController,
     CatalogController,
+    InboxController,
+    RepliesController,
     OffersController,
     PatientPackagesController,
     QuickRepliesController,

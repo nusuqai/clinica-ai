@@ -9,6 +9,11 @@ import { SESSION_COOKIE } from "@clinica/core/lib/auth/cookies";
 const API_URL = process.env.API_URL ?? "http://localhost:4000";
 const TIMEOUT_MS = 60_000;
 
+interface CallOptions {
+  /** For calls that wait on something slow. Default: a minute. */
+  timeoutMs?: number;
+}
+
 /** `error` is Arabic and can be shown as it is. */
 export type ApiResult<T = void> =
   { ok: true; data: T } | { ok: false; status: number; error: string };
@@ -16,7 +21,12 @@ export type ApiResult<T = void> =
 const UNREACHABLE = "تعذّر الاتصال بالخادم. حاول مرة أخرى.";
 
 /** Calls the API as the signed-in user, on the clinic this request came to. */
-async function call<T>(method: string, path: string, body?: unknown): Promise<ApiResult<T>> {
+async function call<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  { timeoutMs = TIMEOUT_MS }: CallOptions = {}
+): Promise<ApiResult<T>> {
   const [jar, incoming] = await Promise.all([cookies(), headers()]);
   const session = jar.get(SESSION_COOKIE)?.value;
   const host = incoming.get("x-forwarded-host") ?? incoming.get("host");
@@ -34,7 +44,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<Ap
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const text = await res.text();
     const data = text ? JSON.parse(text) : undefined;
@@ -48,7 +58,8 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<Ap
 
 export const api = {
   get: <T>(path: string) => call<T>("GET", path),
-  post: <T = void>(path: string, body?: unknown) => call<T>("POST", path, body),
+  post: <T = void>(path: string, body?: unknown, options?: CallOptions) =>
+    call<T>("POST", path, body, options),
   put: <T = void>(path: string, body?: unknown) => call<T>("PUT", path, body),
   patch: <T = void>(path: string, body?: unknown) => call<T>("PATCH", path, body),
   delete: <T = void>(path: string) => call<T>("DELETE", path),

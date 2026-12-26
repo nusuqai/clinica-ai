@@ -27,7 +27,11 @@ export interface ReplyJob {
   conversationId: string;
 }
 
-export type WorkQueue = "inbound" | "replies" | "automations" | "history";
+export interface TranscriptJob {
+  messageId: string;
+}
+
+export type WorkQueue = "inbound" | "replies" | "transcripts" | "automations" | "history";
 /** Repeating checks, each on a queue of its own so that a slow one holds up no other. */
 export type Sweep =
   | "sweep-replies"
@@ -56,6 +60,7 @@ const OPTIONS: Record<QueueName, JobsOptions> = {
   },
   // Retries are the conversation's own (services/debounce.ts), not the job's.
   replies: once,
+  transcripts: { ...once, attempts: 3, backoff: { type: "exponential", delay: 5000 } },
   automations: { ...once, attempts: 3, backoff: { type: "exponential", delay: 15_000 } },
   history: { ...once, attempts: 3, backoff: { type: "exponential", delay: 30_000 } },
   // A failed run isn't repeated: the next one is due soon anyway.
@@ -141,6 +146,20 @@ export class QueuesService implements OnApplicationShutdown {
         data: { conversationId } satisfies ReplyJob,
         opts: { jobId: `r-${conversationId}-overdue` },
       }))
+    );
+  }
+
+  /** Staff voice notes to write down. */
+  async addTranscripts(messageIds: string[]): Promise<void> {
+    if (messageIds.length === 0) return;
+    await withTimeout(
+      this.queues.transcripts.addBulk(
+        messageIds.map((messageId) => ({
+          name: "transcribe",
+          data: { messageId } satisfies TranscriptJob,
+          opts: { jobId: `t-${messageId}` },
+        }))
+      )
     );
   }
 

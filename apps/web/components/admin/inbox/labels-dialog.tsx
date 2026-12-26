@@ -13,13 +13,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import {
-  LABEL_COLOR_KEYS,
-  labelDotStyle,
-  labelForeground,
-  labelStyle,
-  type LabelColor,
-} from "@/lib/inbox-labels";
+import { LABEL_COLOR_KEYS, type LabelColor } from "@clinica/core/lib/inbox-label-colors";
+import { labelDotStyle, labelForeground, labelStyle } from "@/lib/inbox-labels";
 import {
   createLabel,
   deleteLabel,
@@ -231,9 +226,7 @@ export function LabelsDialog({
                     setEditing({
                       id: label.id,
                       name: label.name,
-                      color: (LABEL_COLOR_KEYS as string[]).includes(label.color)
-                        ? (label.color as LabelColor)
-                        : "gray",
+                      color: LABEL_COLOR_KEYS.find((c) => c === label.color) ?? "gray",
                     })
                   }
                 >

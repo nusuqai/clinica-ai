@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, beforeEach, test } from "node:test";
 import { prisma } from "@clinica/core/lib/prisma";
 import { makeClinic, makeMember, makeProfile, type TestClinic } from "@clinica/core/testing/db";
+import { startFakeS3 } from "@clinica/core/testing/s3";
 import { startTestApi, type Call, type TestApi } from "../testing/api";
 import { outside } from "../testing/outside-world";
 import { giveAgent } from "../testing/whatsapp";
@@ -10,15 +11,21 @@ import { giveAgent } from "../testing/whatsapp";
 let api: TestApi;
 let a: TestClinic;
 let b: TestClinic;
+let s3: Awaited<ReturnType<typeof startFakeS3>>;
 
 before(async () => {
+  s3 = await startFakeS3();
+  Object.assign(process.env, s3.env());
   api = await startTestApi();
   [a, b] = await Promise.all([makeClinic(), makeClinic()]);
   await Promise.all([giveAgent(a), giveAgent(b)]);
   outside.answer = async () => "a reply";
 });
 beforeEach(() => (outside.prompts = []));
-after(() => api.close());
+after(async () => {
+  await api.close();
+  await s3.close();
+});
 
 const say = (path: string, body: unknown, options: Call) =>
   api.call(path, { method: "POST", body: JSON.stringify(body), ...options });
@@ -141,6 +148,10 @@ test("a recording plays only for the owner of its conversation", async () => {
         metadata,
       },
     });
+  s3.objects.set("patient-media/x/y.webm", {
+    bytes: Buffer.from("sound"),
+    contentType: "audio/webm",
+  });
   const voice = await message({ voice: { storagePath: "x/y.webm" } });
   const plain = await message({});
   const play = (id: string, user?: string) => api.open(`agent/media/${id}`, { clinic: a, user });

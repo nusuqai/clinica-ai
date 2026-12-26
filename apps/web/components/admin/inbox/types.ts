@@ -37,7 +37,8 @@ export interface PendingMessage {
   clientId: string;
   conversationId: string;
   content: string;
-  createdAt: Date;
+  /** ISO. */
+  createdAt: string;
   status: PendingStatus;
   /** Set once the message row exists; lets it replace the server bubble. */
   serverId?: string;
@@ -110,7 +111,8 @@ export interface RenderedMessage {
   /** The AI employee behind an AGENT reply — shown above the bubble. */
   agentName?: string | null;
   sessionId: string | null;
-  createdAt: Date;
+  /** ISO. */
+  createdAt: string;
   pending?: PendingMessage;
   voice?: MessageItem["voice"];
   /** Local preview URL for a still-uploading voice note. */
@@ -135,7 +137,8 @@ export interface RenderedInternalNote {
   content: string;
   authorId: string | null;
   authorName: string | null;
-  createdAt: Date;
+  /** ISO. */
+  createdAt: string;
   pending?: boolean;
 }
 

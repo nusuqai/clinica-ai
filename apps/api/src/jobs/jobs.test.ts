@@ -2,11 +2,16 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, beforeEach, test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
+import type { Job } from "bullmq";
 import { prisma } from "@clinica/core/lib/prisma";
 import {
   startHistorySync,
   stopHistorySync,
 } from "@clinica/core/server/services/evolutionHistorySync";
+import {
+  pendingStaffVoices,
+  transcribeStaffVoice,
+} from "@clinica/core/server/services/staffReplies";
 import {
   makeBookableSlot,
   makeClinic,
@@ -14,6 +19,7 @@ import {
   makeProfile,
   type TestClinic,
 } from "@clinica/core/testing/db";
+import { startFakeS3 } from "@clinica/core/testing/s3";
 import { startTestApi, type TestApi } from "../testing/api";
 import { outside } from "../testing/outside-world";
 import {
@@ -24,15 +30,18 @@ import {
   type TestNumber,
 } from "../testing/whatsapp";
 import { ProcessorsService } from "./processors.service";
-import { QueuesService } from "./queues.service";
+import { QueuesService, type TranscriptJob } from "./queues.service";
 import { WorkersService } from "./workers.service";
 
 let api: TestApi;
 let clinic: TestClinic;
 let number: TestNumber;
+let s3: Awaited<ReturnType<typeof startFakeS3>>;
 const defaults = { ...outside };
 
 before(async () => {
+  s3 = await startFakeS3();
+  Object.assign(process.env, s3.env());
   api = await startTestApi({ jobs: true });
   clinic = await makeClinic();
   number = await makeNumber(clinic);
@@ -40,7 +49,10 @@ before(async () => {
 beforeEach(() => {
   Object.assign(outside, defaults, { sent: [], prompts: [] });
 });
-after(() => api.close().catch(() => {}));
+after(async () => {
+  await api.close().catch(() => {});
+  await s3.close();
+});
 
 const queues = () => api.app.get(QueuesService);
 const processors = () => api.app.get(ProcessorsService);
@@ -282,6 +294,60 @@ async function newNumber() {
   const other = await makeClinic();
   return makeNumber(other);
 }
+
+/** A voice note a member has just sent. */
+async function makeStaffVoice() {
+  const storagePath = `${clinic.id}/voices/${randomUUID()}.ogg`;
+  const bytes = Buffer.from("sound");
+  s3.objects.set(`patient-media/${storagePath}`, { bytes, contentType: "audio/ogg" });
+  const voice = { storagePath, mimeType: "audio/ogg", durationSec: 4, status: "transcribing" };
+  const { id } = await prisma.message.create({
+    data: {
+      clinic: { connect: { id: clinic.id } },
+      conversation: { create: { clinicId: clinic.id, channel: "WHATSAPP" } },
+      senderType: "ADMIN",
+      content: "placeholder",
+      metadata: { voice, reaction: "👍" },
+    },
+  });
+  return id;
+}
+const voiceOf = async (id: string) => {
+  const { content, metadata } = await prisma.message.findUniqueOrThrow({ where: { id } });
+  const { voice, reaction } = metadata as { voice: { status: string }; reaction: string };
+  return { content, status: voice.status, reaction };
+};
+
+test("a staff voice note is written down and charged once", async () => {
+  const id = await makeStaffVoice();
+  let calls = 0;
+  outside.transcribe = async () => {
+    if (++calls === 1) throw new Error("OpenAI is down");
+    return "come at five";
+  };
+  await queues().addTranscripts([id]);
+  await until("the transcript", async () => (await voiceOf(id)).status === "transcribed");
+  assert.deepEqual(await voiceOf(id), {
+    content: "come at five",
+    status: "transcribed",
+    reaction: "👍",
+  });
+  await transcribeStaffVoice(id);
+  assert.equal(calls, 2);
+  assert.equal(await prisma.aiUsageLog.count({ where: { messageId: id } }), 1);
+});
+
+test("a transcript whose job was lost is found again, and given up on when it can't be made", async () => {
+  const id = await makeStaffVoice();
+  assert.ok((await pendingStaffVoices()).includes(id));
+  outside.transcribe = async () => {
+    throw new Error("OpenAI is down");
+  };
+  const lastTry = { data: { messageId: id }, attemptsMade: 2, opts: { attempts: 3 } };
+  await assert.rejects(processors().transcript(lastTry as Job<TranscriptJob>));
+  assert.equal((await voiceOf(id)).status, "failed");
+  assert.ok(!(await pendingStaffVoices()).includes(id));
+});
 
 test("a history import runs to the end and wakes nobody", async () => {
   const mine = await newNumber();

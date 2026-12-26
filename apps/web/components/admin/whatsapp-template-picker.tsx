@@ -90,16 +90,10 @@ export default function WhatsappTemplatePicker({
       renderedText: rendered,
     });
     if (!res.ok) {
-      setError(
-        res.reason === "not_configured"
-          ? "لم يتم إعداد واتساب لهذه العيادة."
-          : res.reason === "send_failed"
-            ? "فشل إرسال القالب عبر واتساب."
-            : "تعذّر إرسال القالب."
-      );
+      setError(res.error);
       return;
     }
-    onSent({ messageId: res.messageId, createdAt: res.createdAt, content: rendered });
+    onSent({ ...res.data, content: rendered });
     onClose();
   });
 

@@ -2,11 +2,21 @@ import "#server-only";
 import { lastUsedWhatsappConfigId } from "../../lib/whatsapp/transport";
 import {
   conversationScopeWhere,
+  inboxNumberScope,
   messageScopeWhere,
   type InboxNumberScope,
 } from "../../lib/inbox-scope";
 import { prisma } from "../../lib/prisma";
-import { Channel, ConversationKind, Role, SenderType, type Prisma } from "@prisma/client";
+import {
+  Channel,
+  ConversationKind,
+  Role,
+  SenderType,
+  type Conversation,
+  type Prisma,
+} from "@prisma/client";
+import type { ClinicContext } from "../../lib/auth-context";
+import { err } from "./_result";
 import { personSearch, phoneDigits } from "./_search";
 import { quoteKindOf, quoteSnippet } from "../../lib/message-quote";
 import {
@@ -34,7 +44,8 @@ export interface ConversationSummary {
   /** Linked patient Profile id, or null for an anonymous (unclaimed) contact. */
   userId: string | null;
   lastMessage?: string;
-  lastMessageAt?: Date;
+  /** ISO, like every time in these types: they travel as JSON. */
+  lastMessageAt?: string;
   unreadCount: number;
   hasUnresolvedEscalation: boolean;
   /** Pinned to the top of THIS viewer's inbox (per user). */
@@ -44,7 +55,7 @@ export interface ConversationSummary {
   /** Who the conversation is assigned to (clinic-wide), if anyone. */
   assignedTo: { id: string; name: string } | null;
   /** The earliest open reminder the viewer can see, if any. */
-  nextReminderAt?: Date;
+  nextReminderAt?: string;
   /** That reminder has come due — the row floats to the top. */
   reminderDue: boolean;
   /** Waiting on THIS viewer (escalated/assigned to them, or their reminder is due). */
@@ -52,7 +63,7 @@ export interface ConversationSummary {
 }
 
 /** Voice fields the inbox needs to render a player (no URL — the audio streams
- *  through /api/admin/media/<id>, which signs it on demand). */
+ *  through /api/inbox/messages/<id>/media, which signs it on demand). */
 export interface MessageVoice {
   durationSec: number | null;
   transcript: string;
@@ -60,7 +71,7 @@ export interface MessageVoice {
 }
 
 /** Attachment fields the inbox needs to render/download a stored media object
- *  (image/video/document/sticker). The bytes stream through /api/admin/media/<id>. */
+ *  (image/video/document/sticker). The bytes stream through /api/inbox/messages/<id>/media. */
 export interface MessageMedia {
   kind: MediaAttachmentMetadata["kind"];
   mimeType: string;
@@ -110,7 +121,7 @@ export interface MessageItem {
    *  and replies sent before AI employees existed. */
   agentName: string | null;
   sessionId: string | null;
-  createdAt: Date;
+  createdAt: string;
   isRead: boolean;
   /** Present when the message is/contains a voice note. */
   voice?: MessageVoice;
@@ -136,13 +147,13 @@ export interface MessageNoteItem {
   visibility: "PRIVATE" | "CLINIC";
   authorId: string;
   authorName: string;
-  createdAt: Date;
+  createdAt: string;
 }
 
 export interface EscalationItem {
   reason: string | null;
-  createdAt: Date;
-  resolvedAt: Date | null;
+  createdAt: string;
+  resolvedAt: string | null;
   /** The team member whose action resolved it; null while open (or unknown). */
   resolvedByName: string | null;
 }
@@ -159,12 +170,12 @@ export interface ConversationDetail {
   aiEnabled: boolean;
   /** Who last paused / resumed the AI by hand for this session, if anyone. */
   aiToggledByName: string | null;
-  aiToggledAt: Date | null;
+  aiToggledAt: string | null;
   escalations: EscalationItem[];
   /** Timestamp of the contact's last inbound message. On WhatsApp this anchors
    *  the 24-hour customer-service window: free-form replies are only allowed
    *  while `now - lastInboundAt < 24h`. Null if the contact never wrote. */
-  lastInboundAt: Date | null;
+  lastInboundAt: string | null;
   /** The clinic number the patient last wrote to (else last used at all) — the
    *  inbox's default "send from" number. Null when none is recorded. */
   lastWhatsappConfigId: string | null;
@@ -197,6 +208,23 @@ async function customerConversationWhere(clinicId: string): Promise<Prisma.Conve
     kind: ConversationKind.CUSTOMER,
     OR: [{ userId: null }, { userId: { notIn: staffIds } }],
   };
+}
+
+export const CONVERSATION_NOT_FOUND = err("المحادثة غير موجودة");
+
+/** A conversation the caller can see in the inbox, or null: what every action on one
+ *  checks first. */
+export async function findInboxConversation(
+  ctx: ClinicContext,
+  id: string
+): Promise<Conversation | null> {
+  const [customers, scope] = await Promise.all([
+    customerConversationWhere(ctx.clinic.id),
+    inboxNumberScope(ctx),
+  ]);
+  return prisma.conversation.findFirst({
+    where: { AND: [{ id }, customers, conversationScopeWhere(scope)] },
+  });
 }
 
 export interface ConversationFilters {
@@ -342,13 +370,13 @@ export async function getConversations(
       contactPhone: c.user?.phone ?? c.whatsappPhone ?? undefined,
       userId: c.userId,
       lastMessage: c.messages[0]?.content ?? undefined,
-      lastMessageAt: c.messages[0]?.createdAt ?? undefined,
+      lastMessageAt: c.messages[0]?.createdAt.toISOString(),
       unreadCount,
       hasUnresolvedEscalation: c._count.escalations > 0,
       pinned: c.pins.length > 0,
       labels: c.labels.map((l) => l.label),
       assignedTo: c.assignedTo ? { id: c.assignedTo.id, name: c.assignedTo.fullName } : null,
-      ...(nextReminderAt ? { nextReminderAt } : {}),
+      ...(nextReminderAt ? { nextReminderAt: nextReminderAt.toISOString() } : {}),
       reminderDue: !!nextReminderAt && nextReminderAt <= now,
       needsMe:
         !!viewerId &&
@@ -459,7 +487,7 @@ export async function getMessages(
       senderName: m.senderType === SenderType.ADMIN ? (m.sender?.fullName ?? null) : null,
       agentName: m.aiAgent?.name ?? null,
       sessionId: m.sessionId,
-      createdAt: m.createdAt,
+      createdAt: m.createdAt.toISOString(),
       isRead: m.isRead,
       whatsappConfigId: m.whatsappConfigId,
       ...(voice
@@ -496,7 +524,7 @@ export async function getMessages(
               visibility: n.visibility,
               authorId: n.authorId,
               authorName: n.author.fullName,
-              createdAt: n.createdAt,
+              createdAt: n.createdAt.toISOString(),
             })),
           }
         : {}),
@@ -589,14 +617,14 @@ export async function getConversationDetail(
     activeSessionId: latestSession?.id ?? null,
     aiEnabled: latestSession?.aiEnabled ?? true,
     aiToggledByName: latestSession?.aiToggledBy?.fullName ?? null,
-    aiToggledAt: latestSession?.aiToggledAt ?? null,
+    aiToggledAt: latestSession?.aiToggledAt?.toISOString() ?? null,
     escalations: (latestSession?.escalations ?? []).map((e) => ({
       reason: e.reason,
-      createdAt: e.createdAt,
-      resolvedAt: e.resolvedAt,
+      createdAt: e.createdAt.toISOString(),
+      resolvedAt: e.resolvedAt?.toISOString() ?? null,
       resolvedByName: e.resolvedBy?.fullName ?? null,
     })),
-    lastInboundAt: c.messages[0]?.createdAt ?? null,
+    lastInboundAt: c.messages[0]?.createdAt.toISOString() ?? null,
     lastWhatsappConfigId,
     lastInboundAtByNumber: Object.fromEntries(
       inboundByNumber
@@ -609,6 +637,17 @@ export async function getConversationDetail(
     reminders,
     staffAlerts,
   };
+}
+
+/** Where a message's recording or attachment is stored; null when it has none or the
+ *  caller may not see it. */
+export async function messageMediaPath(ctx: ClinicContext, id: string): Promise<string | null> {
+  const message = await prisma.message.findFirst({
+    where: { id, clinicId: ctx.clinic.id, ...messageScopeWhere(await inboxNumberScope(ctx)) },
+    select: { metadata: true },
+  });
+  const meta = message?.metadata as AgentMessageMetadata | null | undefined;
+  return meta?.voice?.storagePath ?? meta?.media?.storagePath ?? null;
 }
 
 export async function markConversationRead(

@@ -6,10 +6,10 @@
 // names built from data are invisible to Tailwind's scanner, so some swatches
 // rendered transparent. Inline styles always paint.
 //
-// Keys are persisted on `inbox_labels.color` — never rename or remove one;
-// only append.
+// The keys are listed in @clinica/core/lib/inbox-label-colors.
 
 import type { CSSProperties } from "react";
+import type { LabelColor } from "@clinica/core/lib/inbox-label-colors";
 
 interface LabelSwatch {
   /** Fill. */
@@ -20,7 +20,7 @@ interface LabelSwatch {
   border: string;
 }
 
-export const LABEL_COLORS = {
+const LABEL_COLORS: Record<LabelColor, LabelSwatch> = {
   gray: { bg: "#64748b", fg: "#ffffff", border: "#475569" },
   red: { bg: "#ef4444", fg: "#ffffff", border: "#dc2626" },
   orange: { bg: "#f97316", fg: "#ffffff", border: "#ea580c" },
@@ -36,18 +36,10 @@ export const LABEL_COLORS = {
   indigo: { bg: "#6366f1", fg: "#ffffff", border: "#4f46e5" },
   purple: { bg: "#9333ea", fg: "#ffffff", border: "#7e22ce" },
   rose: { bg: "#e11d48", fg: "#ffffff", border: "#be123c" },
-} as const satisfies Record<string, LabelSwatch>;
-
-export type LabelColor = keyof typeof LABEL_COLORS;
-
-export const LABEL_COLOR_KEYS = Object.keys(LABEL_COLORS) as LabelColor[];
-
-export function isLabelColor(value: unknown): value is LabelColor {
-  return typeof value === "string" && value in LABEL_COLORS;
-}
+};
 
 function swatch(color: string): LabelSwatch {
-  return isLabelColor(color) ? LABEL_COLORS[color] : LABEL_COLORS.gray;
+  return LABEL_COLORS[color as LabelColor] ?? LABEL_COLORS.gray;
 }
 
 /** Inline style for a label chip (fill + text + edge). */

@@ -43,7 +43,7 @@ export function MessageNoteDialog({
     startTransition(async () => {
       const res = await addMessageNote({ messageId: message.id, content, visibility });
       if (!res.ok) {
-        toast.error(res.error === "forbidden" ? "غير مسموح" : res.error);
+        toast.error(res.error);
         return;
       }
       onSaved();

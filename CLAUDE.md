@@ -3,7 +3,7 @@
 ## Layout (npm workspaces)
 
 - `apps/web`: the Next.js app. `@/…` imports resolve here.
-- `apps/api`: the NestJS API. It is replacing the server side of `apps/web` and Supabase step by step; today it serves `/api/health`, `/api/me`, `/api/auth` (signing in), `/api/realtime` (the live inbox), `/api/agent` (the chat) and the WhatsApp webhooks, the areas listed in `docs/api.md`, and runs the background jobs.
+- `apps/api`: the NestJS API. It is replacing the server side of `apps/web` and Supabase step by step; today it serves `/api/health`, `/api/me`, `/api/auth` (signing in), `/api/realtime` (the live inbox), `/api/agent` (the chat), `/api/inbox` (the team's conversations) and the WhatsApp webhooks, the areas listed in `docs/api.md`, and runs the background jobs.
 - `packages/core`: services, AI agent and shared `lib`, imported as `@clinica/core/…`. Framework-free: no `next/*`, no React, no Nest. Use relative imports inside it, and `import "#server-only"` for modules that must not reach the browser.
 - `packages/db`: Prisma schema and migrations.
 

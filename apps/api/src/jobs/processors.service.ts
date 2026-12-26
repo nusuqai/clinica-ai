@@ -19,10 +19,20 @@ import {
 import { recordPhoneMessage } from "@clinica/core/server/services/evolutionSync";
 import { runDataReportSweep } from "@clinica/core/server/services/exports/delivery";
 import { purgeOldRecords } from "@clinica/core/server/services/housekeeping";
+import {
+  failStaffVoice,
+  pendingStaffVoices,
+  transcribeStaffVoice,
+} from "@clinica/core/server/services/staffReplies";
 import { runStaffAlertSweep } from "@clinica/core/server/services/staff/notifications";
 import { processInboundWhatsApp } from "@clinica/core/server/services/whatsappIngest";
 import { KeyedSerial } from "./keyed-serial";
-import { QueuesService, type InboundJob, type ReplyJob } from "./queues.service";
+import {
+  QueuesService,
+  type InboundJob,
+  type ReplyJob,
+  type TranscriptJob,
+} from "./queues.service";
 
 const OVERDUE_REPLIES_LIMIT = 200;
 
@@ -90,6 +100,15 @@ export class ProcessorsService {
     });
   }
 
+  async transcript({ data, attemptsMade, opts }: Job<TranscriptJob>): Promise<void> {
+    try {
+      await transcribeStaffVoice(data.messageId);
+    } catch (e) {
+      if (attemptsMade + 1 >= (opts.attempts ?? 1)) await failStaffVoice(data.messageId);
+      throw e;
+    }
+  }
+
   automation({ data }: Job<Automation>): Promise<string> {
     return sendAutomation(data);
   }
@@ -139,6 +158,7 @@ export class ProcessorsService {
   }
 
   async housekeeping() {
+    await this.queues.addTranscripts(await pendingStaffVoices());
     await purgeOldRecords();
   }
 }

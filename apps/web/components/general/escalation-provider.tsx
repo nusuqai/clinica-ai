@@ -166,6 +166,8 @@ export default function EscalationProvider({
       console.error("[inbox] reminders load failed:", err);
       return;
     }
+    // Couldn't check: keep the timers already set.
+    if (!reminders) return;
     for (const t of timersRef.current.values()) clearTimeout(t);
     timersRef.current.clear();
 
