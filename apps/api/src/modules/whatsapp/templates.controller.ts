@@ -4,6 +4,7 @@ import type { z } from "zod";
 import type { ClinicContext } from "@clinica/core/lib/auth-context";
 import * as schemas from "@clinica/core/lib/validations/whatsapp";
 import * as Templates from "@clinica/core/server/services/appointmentTemplates";
+import { clinicMessageTemplates } from "@clinica/core/server/services/officialWhatsapp";
 import { Ctx, RequirePermission } from "../auth/access.decorators";
 import { unwrap } from "../../core/http/result";
 import { ZodPipe } from "../../core/http/zod.pipe";
@@ -18,7 +19,7 @@ export class TemplatesController {
   @Get("templates")
   @RequirePermission("messages", "whatsapp")
   async templates(@Ctx() ctx: ClinicContext) {
-    return unwrap(await Templates.clinicMessageTemplates(ctx.clinic.id));
+    return unwrap(await clinicMessageTemplates(ctx.clinic.id));
   }
 
   @Get("reminders")

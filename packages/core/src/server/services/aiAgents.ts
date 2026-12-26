@@ -9,10 +9,10 @@ import {
   type AgentShift,
 } from "../../lib/ai-agent-shifts";
 import type { AgentPersona } from "../../agent/types";
-import { ok, err, type Result } from "./_result";
+import { ok, err, missing, type Refused, type Result } from "./_result";
 
 // A clinic's AI employees: named assistants with a persona and working hours.
-// They are set up by the platform team (server/actions/platformAiAgents.ts) —
+// They are set up by the platform team (the platform console) —
 // the persona is prompt text, so like the knowledge base it is authored by the
 // people who tune the agent, not by the clinic.
 //
@@ -319,7 +319,7 @@ export async function updateAiAgent(
   clinicId: string,
   agentId: string,
   input: AiAgentInput
-): Promise<Result> {
+): Promise<Result | Refused> {
   const clean = cleanAgentInput(input);
   if (!clean.ok) return clean;
   const { hours, ...data } = clean.data;
@@ -329,7 +329,7 @@ export async function updateAiAgent(
         where: { id: agentId, clinicId },
         select: { id: true },
       });
-      if (!current) return err(NOT_FOUND);
+      if (!current) return missing(NOT_FOUND);
       const overlap = await checkNoOverlap(tx, clinicId, clean.data, agentId);
       if (!overlap.ok) return overlap;
       await tx.aiAgentHours.deleteMany({ where: { agentId } });
@@ -345,10 +345,10 @@ export async function updateAiAgent(
   }
 }
 
-export async function deleteAiAgent(clinicId: string, agentId: string): Promise<Result> {
+export async function deleteAiAgent(clinicId: string, agentId: string): Promise<Result | Refused> {
   // Messages keep their rows; the FK nulls their aiAgentId.
   const { count } = await prisma.aiAgent.deleteMany({ where: { id: agentId, clinicId } });
-  return count > 0 ? ok(undefined) : err(NOT_FOUND);
+  return count > 0 ? ok(undefined) : missing(NOT_FOUND);
 }
 
 // ─── Routing ──────────────────────────────────────────────────────────────────

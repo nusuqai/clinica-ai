@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DayOfWeek } from "@prisma/client";
 
 // Forms on the platform console (/platform).
 
@@ -53,6 +54,10 @@ export const createClinicSchema = z.object({
   kind: z.enum(["CENTER", "SOLO_DOCTOR"]),
 });
 export type CreateClinicValues = z.infer<typeof createClinicSchema>;
+/** `requestId`: the pending request this approves. */
+export const newClinicSchema = createClinicSchema.extend({
+  requestId: z.guid("الطلب غير موجود").nullish(),
+});
 
 /** The clinic's basics, as the platform console's Info tab edits them. */
 export const updateClinicSchema = z.object({
@@ -62,6 +67,22 @@ export const updateClinicSchema = z.object({
   ...brandColors,
 });
 export type UpdateClinicValues = z.infer<typeof updateClinicSchema>;
+export const clinicPatchSchema = updateClinicSchema
+  .extend({ isActive: z.boolean("بيانات غير صالحة") })
+  .partial();
+export type ClinicPatchInput = z.input<typeof clinicPatchSchema>;
+
+export const clinicKindSchema = z.object({
+  kind: z.enum(["CENTER", "SOLO_DOCTOR"], "نوع العيادة غير صالح"),
+});
+
+/** A logo about to be uploaded. `clinicId` is left out while creating the clinic. */
+export const logoFileSchema = z.object({
+  clinicId: z.guid("بيانات غير صالحة").nullish(),
+  mimeType: z.string("بيانات غير صالحة"),
+  size: z.number("بيانات غير صالحة").int("بيانات غير صالحة").min(1, "الملف فارغ"),
+});
+export type LogoFileInput = z.input<typeof logoFileSchema>;
 
 /**
  * A clinic admin created straight from the platform console: the login works
@@ -101,6 +122,9 @@ export const knowledgeDocSchema = z.object({
 });
 export type KnowledgeDocValues = z.infer<typeof knowledgeDocSchema>;
 
+/** In one go; the balance is a 32-bit number. */
+const MAX_UNITS = 10_000_000;
+
 /** One field of the credits panel: a whole number of AI units, sent as a string. */
 export function unitsSchema(kind: "positive" | "signed" | "nonNegative") {
   const check = {
@@ -117,13 +141,35 @@ export function unitsSchema(kind: "positive" | "signed" | "nonNegative") {
     units: z
       .string()
       .trim()
-      .refine((v) => /^-?\d+$/.test(v) && check(Number(v)), message),
+      .refine((v) => /^-?\d+$/.test(v) && check(Number(v)), message)
+      .refine((v) => Math.abs(Number(v)) <= MAX_UNITS, "العدد كبير جداً."),
   });
 }
 export type UnitsValues = { units: string };
 
 const metaId = (what: string) =>
   z.string().trim().min(1, `أدخل ${what}.`).regex(/^\d+$/, `${what} أرقام فقط.`);
+
+/** A clinic's AI employee. The rules between its fields (hours that overlap, caps) are in
+ *  server/services/aiAgents.ts. */
+const cap = z.number("الحد اليومي يجب أن يكون رقماً صحيحاً").nullish();
+export const aiAgentSchema = z.object({
+  name: z.string("اسم الموظف مطلوب"),
+  jobTitle: z.string("بيانات غير صالحة").nullish(),
+  persona: z.string("بيانات غير صالحة").nullish(),
+  isActive: z.boolean("بيانات غير صالحة"),
+  alwaysOn: z.boolean("بيانات غير صالحة"),
+  hours: z.array(
+    z.object({
+      dayOfWeek: z.enum(DayOfWeek, "بيانات غير صالحة"),
+      startTime: z.string("أوقات الدوام غير صحيحة"),
+      endTime: z.string("أوقات الدوام غير صحيحة"),
+    }),
+    "بيانات غير صالحة"
+  ),
+  dailyUnitCap: cap,
+  dailyUnitCapPerConversation: cap,
+});
 
 /** Meta Cloud API connection. The token may be left blank once one is saved. */
 export function whatsappConnectionSchema(hasToken: boolean) {
@@ -183,3 +229,7 @@ export const sendTemplateSchema = z.object({
   variables: z.array(z.string().trim().min(1, "أدخل قيمة هذا المتغيّر.")),
 });
 export type SendTemplateValues = z.infer<typeof sendTemplateSchema>;
+export const sendNamedTemplateSchema = sendTemplateSchema.extend({
+  name: z.string().min(1),
+  language: z.string().min(1),
+});

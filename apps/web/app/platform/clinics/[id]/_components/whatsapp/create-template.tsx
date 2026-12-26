@@ -6,11 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus, Trash2 } from "lucide-react";
 import { createClinicTemplateAction } from "@/server/actions/platformWhatsapp";
 import { countVariables } from "@clinica/core/lib/meta/template-render";
-import type {
-  TemplateButton,
-  TemplateButtonType,
-  TemplateCategory,
-} from "@clinica/core/lib/meta/whatsapp";
+import type { TemplateButtonType, TemplateCategory } from "@clinica/core/lib/meta/whatsapp";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Label } from "@/components/ui/label";
@@ -55,16 +51,6 @@ const EMPTY_TEMPLATE: CreateTemplateValues = {
 
 type TemplateControl = Control<CreateTemplateValues>;
 
-/** The form's buttons as Meta expects them: only the field each type uses. */
-function toTemplateButtons(buttons: CreateTemplateValues["buttons"]): TemplateButton[] {
-  return buttons.map((b) => ({
-    type: b.type,
-    text: b.text,
-    ...(b.type === "URL" && { url: b.url }),
-    ...(b.type === "PHONE_NUMBER" && { phoneNumber: b.phoneNumber }),
-  }));
-}
-
 /**
  * Create-a-template form. Submits the template to Meta for approval and shows a
  * live WhatsApp-style preview of the body as the admin types, with the example
@@ -90,17 +76,7 @@ export default function CreateTemplate({
 
   const handleSubmit = form.handleSubmit(async (v) => {
     setMessage(null);
-    const res = await createClinicTemplateAction({
-      clinicId,
-      name: v.name,
-      category: v.category,
-      language: v.language,
-      headerText: v.headerText || undefined,
-      bodyText: v.bodyText,
-      footerText: v.footerText || undefined,
-      buttons: v.buttons.length > 0 ? toTemplateButtons(v.buttons) : undefined,
-      bodyExamples: v.examples.length > 0 ? v.examples : undefined,
-    });
+    const res = await createClinicTemplateAction({ clinicId, ...v });
     if (res.ok) {
       setMessage({
         ok: true,
@@ -347,7 +323,7 @@ function LivePreview({ control }: { control: TemplateControl }) {
       bodyText={bodyText}
       variables={examples}
       footerText={footerText}
-      buttons={toTemplateButtons(buttons)}
+      buttons={buttons}
       className="md:sticky md:top-4"
     />
   );

@@ -1,73 +1,51 @@
 "use server";
 
-import { requirePlatformAdmin } from "@/lib/auth";
+import { api, route, type ApiResult } from "@/lib/api";
 import { revalidatePlatform } from "@/lib/platform/revalidate";
-import {
-  setClinicAiEnabled,
-  setClinicVoiceReplyEnabled,
-  setClinicImageAnalysisEnabled,
-  setClinicImageAutoReplyEnabled,
-  setClinicDebounceSeconds,
-  DEBOUNCE_SECONDS_MIN,
-  DEBOUNCE_SECONDS_MAX,
-} from "@clinica/core/server/services/aiCredit";
 
-// The clinic AI switches (server/actions/ai.ts) as the platform console uses
-// them: same services, but the clinic is named explicitly — the console runs on
-// the root domain, with no tenant host to read it from.
+// The clinic's AI switches (server/actions/ai.ts), for the clinic the console has open:
+// apps/api/src/modules/platform.
 
-type ActionError = { ok: false; reason: "error"; message?: string };
+type ActionError = { ok: false; reason: "error"; message: string };
 
-async function toggle(
+async function save<T = void>(
   clinicId: string,
-  enabled: boolean,
-  set: (clinicId: string, enabled: boolean) => Promise<unknown>
-): Promise<{ ok: true; enabled: boolean } | ActionError> {
-  await requirePlatformAdmin();
-  try {
-    await set(clinicId, enabled);
-    revalidatePlatform();
-    return { ok: true, enabled };
-  } catch (err) {
-    console.error("Failed to update clinic AI setting:", err);
-    return { ok: false, reason: "error" };
-  }
+  setting: string,
+  value: object
+): Promise<Extract<ApiResult<T>, { ok: true }> | ActionError> {
+  const path = route`platform/clinics/${clinicId}/ai-settings/${setting}`;
+  const res = await api.put<T>(path, value);
+  if (!res.ok) return { ok: false, reason: "error", message: res.error };
+  revalidatePlatform();
+  return res;
+}
+
+async function toggle(clinicId: string, setting: string, enabled: boolean) {
+  const res = await save(clinicId, setting, { enabled });
+  return res.ok ? { ok: true as const, enabled } : res;
 }
 
 export async function platformToggleClinicAiAction(clinicId: string, enabled: boolean) {
-  return toggle(clinicId, enabled, setClinicAiEnabled);
+  return toggle(clinicId, "agent", enabled);
 }
 
 export async function platformToggleClinicVoiceReplyAction(clinicId: string, enabled: boolean) {
-  return toggle(clinicId, enabled, setClinicVoiceReplyEnabled);
+  return toggle(clinicId, "voice-reply", enabled);
 }
 
 export async function platformToggleClinicImageAnalysisAction(clinicId: string, enabled: boolean) {
-  return toggle(clinicId, enabled, setClinicImageAnalysisEnabled);
+  return toggle(clinicId, "image-analysis", enabled);
 }
 
 export async function platformToggleClinicImageAutoReplyAction(clinicId: string, enabled: boolean) {
-  return toggle(clinicId, enabled, setClinicImageAutoReplyEnabled);
+  return toggle(clinicId, "image-auto-reply", enabled);
 }
 
+/** Returns the value actually stored. */
 export async function platformSetClinicDebounceSecondsAction(
   clinicId: string,
   seconds: number
 ): Promise<{ ok: true; seconds: number } | ActionError> {
-  await requirePlatformAdmin();
-  if (!Number.isFinite(seconds)) {
-    return {
-      ok: false,
-      reason: "error",
-      message: `أدخل رقماً بين ${DEBOUNCE_SECONDS_MIN} و ${DEBOUNCE_SECONDS_MAX} ثانية.`,
-    };
-  }
-  try {
-    const stored = await setClinicDebounceSeconds(clinicId, seconds);
-    revalidatePlatform();
-    return { ok: true, seconds: stored };
-  } catch (err) {
-    console.error("Failed to set clinic debounce seconds:", err);
-    return { ok: false, reason: "error" };
-  }
+  const res = await save<{ seconds: number }>(clinicId, "debounce", { seconds });
+  return res.ok ? { ok: true, seconds: res.data.seconds } : res;
 }

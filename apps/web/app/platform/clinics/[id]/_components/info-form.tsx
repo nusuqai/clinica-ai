@@ -6,7 +6,6 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { setClinicKindAction, updateClinic } from "@/server/actions/clinics";
-import { toFormData } from "@clinica/core/lib/form-data";
 import {
   updateClinicSchema,
   type UpdateClinicValues,
@@ -55,7 +54,7 @@ export default function InfoForm({
   const save = form.handleSubmit((values) =>
     start(async () => {
       setError(null);
-      const res = await updateClinic(clinic.id, toFormData(values));
+      const res = await updateClinic(clinic.id, values);
       if ("error" in res && res.error) {
         setError(res.error);
         return;

@@ -13,8 +13,10 @@ import { MedicalRecordsModule } from "./medical-records/medical-records.module";
 import { OperationsModule } from "./operations/operations.module";
 import { PatientPortalModule } from "./patient-portal/patient-portal.module";
 import { PatientsModule } from "./patients/patients.module";
+import { PlatformModule } from "./platform/platform.module";
 import { QuickRepliesModule } from "./quick-replies/quick-replies.module";
 import { SiteModule } from "./site/site.module";
+import { StaffAssistantModule } from "./staff-assistant/staff-assistant.module";
 import { TeamModule } from "./team/team.module";
 import { WebhooksModule } from "./webhooks/webhooks.module";
 import { WhatsappModule } from "./whatsapp/whatsapp.module";
@@ -39,6 +41,8 @@ export const FEATURE_MODULES = [
   AiAgentModule,
   WhatsappModule,
   ExportsModule,
+  StaffAssistantModule,
+  PlatformModule,
   WebhooksModule,
   JobsModule,
 ];

@@ -1,7 +1,8 @@
 import "#server-only";
 import { prisma } from "../../lib/prisma";
 import { Prisma, type KnowledgeDoc } from "@prisma/client";
-import { ok, err, type Result } from "./_result";
+import type { KnowledgeDocValues } from "../../lib/validations/platform";
+import { err, missing, ok, type Refused, type Result } from "./_result";
 import { mapPage, paginate, type PageRequest, type Paginated } from "../../lib/pagination";
 
 /** One row in the knowledge catalog (no heavy `content` field). */
@@ -96,15 +97,6 @@ export async function getKnowledgeDocById(
   return prisma.knowledgeDoc.findFirst({ where: { id, clinicId } });
 }
 
-export interface CreateKnowledgeDocInput {
-  clinicId: string;
-  slug: string;
-  title: string;
-  summary: string;
-  content: string;
-  isActive?: boolean;
-}
-
 /** Normalize a raw slug into a stable handle (lowercase, dashed, url-safe). */
 function normalizeSlug(raw: string): string {
   return raw
@@ -114,95 +106,64 @@ function normalizeSlug(raw: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-function validate(input: {
-  slug: string;
-  title: string;
-  summary: string;
-  content: string;
-}): string | null {
-  if (!input.slug) return "المعرّف (slug) مطلوب ويجب أن يحتوي على أحرف إنجليزية أو أرقام.";
-  if (!input.title.trim()) return "العنوان مطلوب.";
-  if (!input.summary.trim()) return "الوصف المختصر مطلوب.";
-  if (!input.content.trim()) return "المحتوى مطلوب.";
-  return null;
+/** The document's columns; null when nothing of the slug is left. */
+function docFields(input: KnowledgeDocValues) {
+  const slug = normalizeSlug(input.slug);
+  return slug ? { ...input, slug, content: input.content.trim() } : null;
+}
+const NO_SLUG = "المعرّف (slug) مطلوب ويجب أن يحتوي على أحرف إنجليزية أو أرقام.";
+const NO_DOC = "المستند غير موجود";
+
+/** Runs a write, and turns "this slug exists" into a message. */
+async function uniqueSlug<T>(write: () => Promise<T>): Promise<Result<T>> {
+  try {
+    return ok(await write());
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+      return err("يوجد مستند آخر بنفس المعرّف (slug) في هذه العيادة.");
+    }
+    throw e;
+  }
 }
 
 export async function createKnowledgeDoc(
-  input: CreateKnowledgeDocInput
+  clinicId: string,
+  input: KnowledgeDocValues
 ): Promise<Result<{ id: string }>> {
-  const slug = normalizeSlug(input.slug);
-  const fields = {
-    slug,
-    title: input.title.trim(),
-    summary: input.summary.trim(),
-    content: input.content.trim(),
-  };
-  const invalid = validate(fields);
-  if (invalid) return err(invalid);
-  try {
-    const doc = await prisma.knowledgeDoc.create({
-      data: {
-        clinicId: input.clinicId,
-        ...fields,
-        isActive: input.isActive ?? true,
-      },
-    });
-    return ok({ id: doc.id });
-  } catch (e) {
-    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
-      return err("يوجد مستند آخر بنفس المعرّف (slug) في هذه العيادة.");
-    }
-    return err(e instanceof Error ? e.message : "فشل إنشاء المستند");
-  }
+  const data = docFields(input);
+  if (!data) return err(NO_SLUG);
+  return uniqueSlug(() =>
+    prisma.knowledgeDoc.create({ data: { clinicId, ...data }, select: { id: true } })
+  );
 }
 
-export interface UpdateKnowledgeDocInput {
-  id: string;
-  slug: string;
-  title: string;
-  summary: string;
-  content: string;
-  isActive: boolean;
+export async function updateKnowledgeDoc(
+  clinicId: string,
+  id: string,
+  input: KnowledgeDocValues
+): Promise<Result | Refused> {
+  const data = docFields(input);
+  if (!data) return err(NO_SLUG);
+  const saved = await uniqueSlug(() =>
+    prisma.knowledgeDoc.updateMany({ where: { id, clinicId }, data })
+  );
+  if (!saved.ok) return saved;
+  return saved.data.count ? ok(undefined) : missing(NO_DOC);
 }
 
-export async function updateKnowledgeDoc(input: UpdateKnowledgeDocInput): Promise<Result<void>> {
-  const slug = normalizeSlug(input.slug);
-  const fields = {
-    slug,
-    title: input.title.trim(),
-    summary: input.summary.trim(),
-    content: input.content.trim(),
-  };
-  const invalid = validate(fields);
-  if (invalid) return err(invalid);
-  try {
-    await prisma.knowledgeDoc.update({
-      where: { id: input.id },
-      data: { ...fields, isActive: input.isActive },
-    });
-    return ok(undefined);
-  } catch (e) {
-    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
-      return err("يوجد مستند آخر بنفس المعرّف (slug) في هذه العيادة.");
-    }
-    return err(e instanceof Error ? e.message : "فشل تعديل المستند");
-  }
+export async function setKnowledgeDocActive(
+  clinicId: string,
+  id: string,
+  isActive: boolean
+): Promise<Result | Refused> {
+  const { count } = await prisma.knowledgeDoc.updateMany({
+    where: { id, clinicId },
+    data: { isActive },
+  });
+  return count ? ok(undefined) : missing(NO_DOC);
 }
 
-export async function setKnowledgeDocActive(id: string, isActive: boolean): Promise<Result<void>> {
-  try {
-    await prisma.knowledgeDoc.update({ where: { id }, data: { isActive } });
-    return ok(undefined);
-  } catch (e) {
-    return err(e instanceof Error ? e.message : "فشل تحديث حالة المستند");
-  }
-}
-
-export async function deleteKnowledgeDoc(id: string): Promise<Result<void>> {
-  try {
-    await prisma.knowledgeDoc.delete({ where: { id } });
-    return ok(undefined);
-  } catch (e) {
-    return err(e instanceof Error ? e.message : "فشل حذف المستند");
-  }
+export async function deleteKnowledgeDoc(clinicId: string, id: string): Promise<Result | Refused> {
+  const { count } = await prisma.knowledgeDoc.deleteMany({ where: { id, clinicId } });
+  return count ? ok(undefined) : missing(NO_DOC);
 }

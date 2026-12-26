@@ -1,8 +1,12 @@
 import "#server-only";
 import { Role, StaffEvent } from "@prisma/client";
+import type { z } from "zod";
 import { prisma } from "../../../lib/prisma";
 import { ROLE_LABELS } from "../../../lib/labels";
 import { STAFF_EVENT_META } from "../../../lib/staff/events";
+import type { alertTemplateSchema } from "../../../lib/validations/staff-assistant";
+import { err, ok, type Refused, type Result } from "../_result";
+import { approvedTemplate } from "../officialWhatsapp";
 import { clampBatchMinutes, getStaffAssistantConfig, type StaffAssistantConfig } from "./access";
 
 /**
@@ -77,7 +81,7 @@ export async function saveAssistantSettings(
   clinicId: string,
   input: { enabled: boolean; batchMinutes: number }
 ): Promise<void> {
-  const data = { enabled: !!input.enabled, batchMinutes: clampBatchMinutes(input.batchMinutes) };
+  const data = { enabled: input.enabled, batchMinutes: clampBatchMinutes(input.batchMinutes) };
   await prisma.staffAssistantSettings.upsert({
     where: { clinicId },
     create: { clinicId, ...data },
@@ -104,9 +108,9 @@ export async function setEventRecipients(
   clinicId: string,
   event: StaffEvent,
   memberIds: string[]
-): Promise<{ ok: true } | { ok: false; error: string }> {
+): Promise<Result> {
   const meta = STAFF_EVENT_META[event];
-  if (meta.personal) return { ok: false, error: "هذا التنبيه يصل لصاحبه فقط" };
+  if (meta.personal) return err("هذا التنبيه يصل لصاحبه فقط");
   const valid = await prisma.clinicMember.findMany({
     where: {
       clinicId,
@@ -121,26 +125,42 @@ export async function setEventRecipients(
       data: valid.map((m) => ({ clinicId, event, memberId: m.id })),
     }),
   ]);
-  return { ok: true };
+  return ok(undefined);
 }
 
-export async function saveAlertTemplate(
+/** The template that announces alerts on an official number outside its 24h window. */
+export async function bindAlertTemplate(
   clinicId: string,
-  binding: { name: string; languageCode: string; variableMap: string[]; bodyText: string } | null
+  { name, languageCode, variableMap }: z.output<typeof alertTemplateSchema>
+): Promise<Result | Refused> {
+  const template = await approvedTemplate(clinicId, {
+    templateName: name,
+    languageCode,
+    variableMap,
+  });
+  if (!template.ok) return template;
+  await saveAlertTemplate(clinicId, {
+    alertTemplateName: name,
+    alertTemplateLanguage: languageCode,
+    alertVariableMap: variableMap,
+    alertBodyText: template.data.bodyText,
+  });
+  return ok(undefined);
+}
+
+export async function clearAlertTemplate(clinicId: string): Promise<void> {
+  await saveAlertTemplate(clinicId, {
+    alertTemplateName: null,
+    alertTemplateLanguage: null,
+    alertVariableMap: [],
+    alertBodyText: "",
+  });
+}
+
+async function saveAlertTemplate(
+  clinicId: string,
+  data: Omit<StaffAssistantConfig, "enabled" | "batchMinutes">
 ): Promise<void> {
-  const data = binding
-    ? {
-        alertTemplateName: binding.name,
-        alertTemplateLanguage: binding.languageCode,
-        alertVariableMap: binding.variableMap,
-        alertBodyText: binding.bodyText,
-      }
-    : {
-        alertTemplateName: null,
-        alertTemplateLanguage: null,
-        alertVariableMap: [],
-        alertBodyText: "",
-      };
   await prisma.staffAssistantSettings.upsert({
     where: { clinicId },
     create: { clinicId, ...data },

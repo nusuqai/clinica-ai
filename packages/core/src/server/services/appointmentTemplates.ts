@@ -3,11 +3,11 @@ import type { AppointmentTemplatePurpose } from "@prisma/client";
 import type { z } from "zod";
 import { prisma } from "../../lib/prisma";
 import { CUSTOM_TEMPLATE_NAME } from "../../lib/appointment-templates";
-import { listMessageTemplates, type MessageTemplate } from "../../lib/meta/whatsapp";
-import { getClinicWhatsappCredentials } from "../../lib/meta/whatsapp-config";
+import type { MessageTemplate } from "../../lib/meta/whatsapp";
 import { getClinicWhatsappProviders } from "../../lib/whatsapp/transport";
 import type { customTemplateSchema, templateBindingSchema } from "../../lib/validations/whatsapp";
-import { err, missing, ok, type Refused, type Result } from "./_result";
+import { missing, ok, type Refused, type Result } from "./_result";
+import { approvedTemplate } from "./officialWhatsapp";
 
 /**
  * The messages a clinic sends by itself around a visit (ClinicAppointmentTemplate), at
@@ -30,20 +30,6 @@ export interface AppointmentTemplateBinding {
   leadMinutes: number;
   delayMinutes: number;
   updatedAt: string;
-}
-
-/** The templates on the clinic's Meta account; `missing` without an official number. */
-export async function clinicMessageTemplates(
-  clinicId: string
-): Promise<Result<MessageTemplate[]> | Refused> {
-  const account = await getClinicWhatsappCredentials(clinicId);
-  if (!account) return missing("لم يتم إعداد واتساب الرسمي لهذه العيادة بعد.");
-  try {
-    return ok(await listMessageTemplates(account.accessToken, account.wabaId));
-  } catch (e) {
-    console.error("Failed to list templates:", e);
-    return err(e instanceof Error ? e.message : "تعذّر تحميل القوالب.");
-  }
 }
 
 export async function appointmentTemplateBindings(
@@ -71,20 +57,10 @@ export async function bindTemplate(
   purpose: AppointmentTemplatePurpose,
   input: z.output<typeof templateBindingSchema>
 ): Promise<Result | Refused> {
-  const templates = await clinicMessageTemplates(clinicId);
-  if (!templates.ok) return templates;
-  const template = templates.data.find(
-    (t) => t.name === input.templateName && t.language === input.languageCode
-  );
-  if (!template) return err("القالب غير موجود");
-  if (template.status !== "APPROVED") return err("القالب ليس معتمداً بعد");
-  if (template.variableCount !== input.variableMap.length) {
-    return err(
-      `القالب يحتوي على ${template.variableCount} متغيّراً، لكن تم ربط ${input.variableMap.length}`
-    );
-  }
+  const template = await approvedTemplate(clinicId, input);
+  if (!template.ok) return template;
   // The text is kept so the inbox can show the exact message without asking Meta.
-  const { bodyText, headerText, footerText } = template;
+  const { bodyText, headerText, footerText } = template.data;
   await save(clinicId, purpose, { ...input, bodyText, headerText, footerText });
   return ok(undefined);
 }

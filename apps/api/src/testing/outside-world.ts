@@ -29,6 +29,8 @@ export const outside = {
   evolution: async (_path: string, _body: Record<string, unknown>): Promise<unknown> => ({}),
   /** Reads from Meta: `/v23.0/<account>/message_templates`. */
   meta: async (_path: string, _token: string | null): Promise<unknown> => ({}),
+  /** Changes on Meta: `POST` a template or a message, `DELETE` a template. */
+  metaWrite: async (_method: string, _url: URL, _body: Record<string, unknown>) => ({}) as unknown,
 };
 
 const json = (data: unknown, status = 200) =>
@@ -54,6 +56,9 @@ globalThis.fetch = async (input, init) => {
   }
   const body = JSON.parse((await request.text()) || "{}") as Record<string, unknown>;
 
+  if (url.origin === "https://graph.facebook.com") {
+    return json(await outside.metaWrite(request.method, url, body));
+  }
   if (isEvolution) {
     if (!/^\/message\/send(Text|Media|WhatsAppAudio)\//.test(url.pathname)) {
       return json(await outside.evolution(url.pathname, body));

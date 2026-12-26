@@ -23,6 +23,7 @@ const env = {
   S3_ENDPOINT: "http://127.0.0.1:9",
   S3_ACCESS_KEY_ID: "test",
   S3_SECRET_ACCESS_KEY: "test",
+  CLINIC_ASSETS_PUBLIC_URL: "http://127.0.0.1:9/clinic-assets",
   WHATSAPP_TOKEN_ENC_KEY: Buffer.alloc(32, 1).toString("base64"),
 };
 

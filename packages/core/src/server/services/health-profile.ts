@@ -6,17 +6,17 @@ import {
   hasAnswer,
   missingRequired,
   parseAnswer,
-  questionInputSchema,
-  sectionInputSchema,
   type AnswersMap,
   type AnswerValue,
   type HealthAnswerSource,
   type HealthQuestionAudience,
   type HealthQuestionView,
   type HealthSectionView,
+  type QuestionInputParsed,
   type QuestionSnapshot,
+  type SectionInputParsed,
 } from "../../lib/health-profile";
-import { ok, err, type Result } from "./_result";
+import { ok, err, missing, type Refused, type Result } from "./_result";
 
 // Dynamic patient health profile — DB layer. Shared rules live in
 // lib/health-profile.ts; storage rules are documented in prisma/schema.prisma
@@ -137,9 +137,6 @@ export async function formSummaryByClinic(): Promise<
 
 // ─── Builder: sections ───────────────────────────────────────────────────────
 
-const firstIssue = (e: { issues: { message: string }[] }) =>
-  e.issues[0]?.message ?? "بيانات غير صالحة";
-
 async function nextSectionOrder(clinicId: string): Promise<number> {
   const agg = await prisma.healthProfileSection.aggregate({
     where: { clinicId },
@@ -158,15 +155,13 @@ async function nextQuestionOrder(sectionId: string): Promise<number> {
 
 export async function createSection(
   clinicId: string,
-  input: unknown
+  input: SectionInputParsed
 ): Promise<Result<{ id: string }>> {
-  const parsed = sectionInputSchema.safeParse(input);
-  if (!parsed.success) return err(firstIssue(parsed.error));
   const row = await prisma.healthProfileSection.create({
     data: {
       clinicId,
-      title: parsed.data.title,
-      description: parsed.data.description ?? null,
+      title: input.title,
+      description: input.description ?? null,
       sortOrder: await nextSectionOrder(clinicId),
     },
     select: { id: true },
@@ -174,23 +169,25 @@ export async function createSection(
   return ok(row);
 }
 
-export async function updateSection(clinicId: string, id: string, input: unknown): Promise<Result> {
-  const parsed = sectionInputSchema.safeParse(input);
-  if (!parsed.success) return err(firstIssue(parsed.error));
+export async function updateSection(
+  clinicId: string,
+  id: string,
+  input: SectionInputParsed
+): Promise<Result | Refused> {
   const res = await prisma.healthProfileSection.updateMany({
     where: { id, clinicId },
-    data: { title: parsed.data.title, description: parsed.data.description ?? null },
+    data: { title: input.title, description: input.description ?? null },
   });
-  return res.count ? ok(undefined) : err("القسم غير موجود");
+  return res.count ? ok(undefined) : missing("القسم غير موجود");
 }
 
 /** Delete if nothing in it was ever answered, else archive (answers stay readable). */
 export async function removeSection(
   clinicId: string,
   id: string
-): Promise<Result<{ archived: boolean }>> {
+): Promise<Result<{ archived: boolean }> | Refused> {
   const section = await prisma.healthProfileSection.findFirst({ where: { id, clinicId } });
-  if (!section) return err("القسم غير موجود");
+  if (!section) return missing("القسم غير موجود");
   const answered = await prisma.patientHealthAnswer.count({
     where: { question: { sectionId: id } },
   });
@@ -202,12 +199,12 @@ export async function removeSection(
   return ok({ archived: false });
 }
 
-export async function restoreSection(clinicId: string, id: string): Promise<Result> {
+export async function restoreSection(clinicId: string, id: string): Promise<Result | Refused> {
   const res = await prisma.healthProfileSection.updateMany({
     where: { id, clinicId },
     data: { archivedAt: null },
   });
-  return res.count ? ok(undefined) : err("القسم غير موجود");
+  return res.count ? ok(undefined) : missing("القسم غير موجود");
 }
 
 /** Swap with the neighbour above/below (active sections only). */
@@ -215,7 +212,7 @@ export async function moveSection(
   clinicId: string,
   id: string,
   dir: "up" | "down"
-): Promise<Result> {
+): Promise<Result | Refused> {
   const list = await prisma.healthProfileSection.findMany({
     where: { clinicId, archivedAt: null },
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
@@ -231,9 +228,9 @@ async function reorder(
   id: string,
   dir: "up" | "down",
   write: (id: string, sortOrder: number) => Prisma.PrismaPromise<unknown>
-): Promise<Result> {
+): Promise<Result | Refused> {
   const i = list.findIndex((r) => r.id === id);
-  if (i === -1) return err("العنصر غير موجود");
+  if (i === -1) return missing("العنصر غير موجود");
   const j = dir === "up" ? i - 1 : i + 1;
   if (j < 0 || j >= list.length) return ok(undefined);
   const ids = list.map((r) => r.id);
@@ -266,7 +263,7 @@ async function checkParent(
 }
 
 /** Columns that only apply to some types, reset for the others. */
-function typedColumns(v: ReturnType<typeof questionInputSchema.parse>) {
+function typedColumns(v: QuestionInputParsed) {
   return {
     minValue: v.type === "NUMBER" ? v.minValue : null,
     maxValue: v.type === "NUMBER" ? v.maxValue : null,
@@ -278,12 +275,8 @@ function typedColumns(v: ReturnType<typeof questionInputSchema.parse>) {
 
 export async function createQuestion(
   clinicId: string,
-  input: unknown
+  v: QuestionInputParsed
 ): Promise<Result<{ id: string }>> {
-  const parsed = questionInputSchema.safeParse(input);
-  if (!parsed.success) return err(firstIssue(parsed.error));
-  const v = parsed.data;
-
   const section = await prisma.healthProfileSection.findFirst({
     where: { id: v.sectionId, clinicId, archivedAt: null },
     select: { id: true },
@@ -327,17 +320,13 @@ export async function createQuestion(
 export async function updateQuestion(
   clinicId: string,
   id: string,
-  input: unknown
-): Promise<Result> {
-  const parsed = questionInputSchema.safeParse(input);
-  if (!parsed.success) return err(firstIssue(parsed.error));
-  const v = parsed.data;
-
+  v: QuestionInputParsed
+): Promise<Result | Refused> {
   const current = await prisma.healthProfileQuestion.findFirst({
     where: { id, clinicId },
     include: { options: true, _count: { select: { followUps: { where: { archivedAt: null } } } } },
   });
-  if (!current) return err("السؤال غير موجود");
+  if (!current) return missing("السؤال غير موجود");
   if (v.sectionId !== current.sectionId) return err("لا يمكن نقل السؤال إلى قسم آخر.");
 
   if (v.type !== current.type) {
@@ -408,12 +397,12 @@ export async function updateQuestion(
 export async function removeQuestion(
   clinicId: string,
   id: string
-): Promise<Result<{ archived: boolean }>> {
+): Promise<Result<{ archived: boolean }> | Refused> {
   const q = await prisma.healthProfileQuestion.findFirst({
     where: { id, clinicId },
     select: { id: true },
   });
-  if (!q) return err("السؤال غير موجود");
+  if (!q) return missing("السؤال غير موجود");
   const answered = await prisma.patientHealthAnswer.count({
     where: { OR: [{ questionId: id }, { question: { parentId: id } }] },
   });
@@ -430,12 +419,12 @@ export async function removeQuestion(
   return ok({ archived: false });
 }
 
-export async function restoreQuestion(clinicId: string, id: string): Promise<Result> {
+export async function restoreQuestion(clinicId: string, id: string): Promise<Result | Refused> {
   const q = await prisma.healthProfileQuestion.findFirst({
     where: { id, clinicId },
     select: { parent: { select: { archivedAt: true } }, section: { select: { archivedAt: true } } },
   });
-  if (!q) return err("السؤال غير موجود");
+  if (!q) return missing("السؤال غير موجود");
   if (q.parent?.archivedAt) return err("استعد السؤال الأساسي أولاً.");
   if (q.section.archivedAt) return err("استعد القسم أولاً.");
   await prisma.healthProfileQuestion.update({ where: { id }, data: { archivedAt: null } });
@@ -447,12 +436,12 @@ export async function moveQuestion(
   clinicId: string,
   id: string,
   dir: "up" | "down"
-): Promise<Result> {
+): Promise<Result | Refused> {
   const q = await prisma.healthProfileQuestion.findFirst({
     where: { id, clinicId },
     select: { sectionId: true, parentId: true },
   });
-  if (!q) return err("السؤال غير موجود");
+  if (!q) return missing("السؤال غير موجود");
   const siblings = await prisma.healthProfileQuestion.findMany({
     where: { sectionId: q.sectionId, parentId: q.parentId, archivedAt: null },
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],

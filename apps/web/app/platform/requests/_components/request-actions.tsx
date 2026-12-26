@@ -36,7 +36,8 @@ export default function RequestActions({ request }: { request: RequestSummary })
         confirmText: "رفض",
         destructive: true,
         onConfirm: async () => {
-          await rejectClinicRequest(request.id);
+          const res = await rejectClinicRequest(request.id);
+          if (res.error) return { error: res.error };
           toast.success("تم رفض الطلب");
           router.refresh();
         },

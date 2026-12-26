@@ -1,83 +1,45 @@
 "use server";
 
+import { api, route, type ApiResult } from "@/lib/api";
 import { revalidatePlatform } from "@/lib/platform/revalidate";
-import { requirePlatformAdmin } from "@/lib/auth";
-import * as KnowledgeService from "@clinica/core/server/services/knowledge";
+import type { KnowledgeDocValues } from "@clinica/core/lib/validations/platform";
 
-/**
- * Knowledge-base authoring is platform-admin work.
- *
- * The documents themselves are clinic content, but two of their fields are
- * really retrieval tuning rather than writing: `slug` is the handle the agent
- * passes to `get_knowledge`, and `summary` is what the model reads to decide
- * whether to open a document at all. Get the summary wrong and the assistant
- * silently never retrieves the doc — a failure that surfaces only as a bad
- * answer to a patient. So the platform team owns this, and a clinic admin sees
- * a read-only view at /admin/knowledge.
- *
- * Mirrors server/actions/platformWhatsapp.ts: `requirePlatformAdmin` plus an
- * explicit `clinicId`, since the console runs on the root domain where there is
- * no tenant to infer from the host.
- */
+// What a clinic's AI agent can look up: apps/api/src/modules/platform. The clinic reads
+// it at /admin/knowledge.
 
-export async function createClinicKnowledgeDocAction(input: {
-  clinicId: string;
-  slug: string;
-  title: string;
-  summary: string;
-  content: string;
-  isActive?: boolean;
-}) {
-  await requirePlatformAdmin();
-  const result = await KnowledgeService.createKnowledgeDoc(input);
-  if (!result.ok) return { error: result.error };
+type Saved = { success: true; error?: undefined } | { error: string };
+type Doc = { clinicId: string; id: string };
+
+function saved(res: ApiResult<unknown>): Saved {
+  if (!res.ok) return { error: res.error };
   revalidatePlatform();
-  return { success: true as const, id: result.data.id };
+  return { success: true };
 }
 
-export async function updateClinicKnowledgeDocAction(input: {
-  clinicId: string;
-  id: string;
-  slug: string;
-  title: string;
-  summary: string;
-  content: string;
-  isActive: boolean;
-}) {
-  await requirePlatformAdmin();
-  // Ownership check: the doc must belong to the clinic named in the input, so a
-  // mistyped id can't edit another clinic's document.
-  const doc = await KnowledgeService.getKnowledgeDocById(input.clinicId, input.id);
-  if (!doc) return { error: "المستند غير موجود" };
+const doc = ({ clinicId, id }: Doc) => route`platform/clinics/${clinicId}/knowledge/${id}`;
 
-  const result = await KnowledgeService.updateKnowledgeDoc(input);
-  if (!result.ok) return { error: result.error };
-  revalidatePlatform();
-  return { success: true as const };
+export async function createClinicKnowledgeDocAction({
+  clinicId,
+  ...input
+}: { clinicId: string } & KnowledgeDocValues): Promise<Saved> {
+  return saved(await api.post<unknown>(route`platform/clinics/${clinicId}/knowledge`, input));
 }
 
-export async function toggleClinicKnowledgeDocActiveAction(input: {
-  clinicId: string;
-  id: string;
-  isActive: boolean;
-}) {
-  await requirePlatformAdmin();
-  const doc = await KnowledgeService.getKnowledgeDocById(input.clinicId, input.id);
-  if (!doc) return { error: "المستند غير موجود" };
-
-  const result = await KnowledgeService.setKnowledgeDocActive(input.id, input.isActive);
-  if (!result.ok) return { error: result.error };
-  revalidatePlatform();
-  return { success: true as const };
+export async function updateClinicKnowledgeDocAction({
+  clinicId,
+  id,
+  ...input
+}: Doc & KnowledgeDocValues): Promise<Saved> {
+  return saved(await api.put(doc({ clinicId, id }), input));
 }
 
-export async function deleteClinicKnowledgeDocAction(input: { clinicId: string; id: string }) {
-  await requirePlatformAdmin();
-  const doc = await KnowledgeService.getKnowledgeDocById(input.clinicId, input.id);
-  if (!doc) return { error: "المستند غير موجود" };
+export async function toggleClinicKnowledgeDocActiveAction({
+  isActive,
+  ...of
+}: Doc & { isActive: boolean }): Promise<Saved> {
+  return saved(await api.patch(`${doc(of)}/active`, { isActive }));
+}
 
-  const result = await KnowledgeService.deleteKnowledgeDoc(input.id);
-  if (!result.ok) return { error: result.error };
-  revalidatePlatform();
-  return { success: true as const };
+export async function deleteClinicKnowledgeDocAction(of: Doc): Promise<Saved> {
+  return saved(await api.delete(doc(of)));
 }

@@ -262,6 +262,7 @@ export const sectionInputSchema = z.object({
   description: optionalText(500),
 });
 export type SectionInput = z.input<typeof sectionInputSchema>;
+export type SectionInputParsed = z.output<typeof sectionInputSchema>;
 
 const optionalNumber = z
   .union([z.number(), z.string()])
@@ -279,8 +280,8 @@ const optionalNumber = z
 
 export const questionInputSchema = z
   .object({
-    sectionId: z.string().uuid(),
-    parentId: z.string().uuid().nullable().optional(),
+    sectionId: z.guid("بيانات غير صالحة"),
+    parentId: z.guid("بيانات غير صالحة").nullable().optional(),
     showWhen: z.boolean().nullable().optional(),
     label: z.string().trim().min(1, "نص السؤال مطلوب.").max(300, "السؤال طويل جداً."),
     helpText: optionalText(500),
@@ -296,7 +297,7 @@ export const questionInputSchema = z
     options: z
       .array(
         z.object({
-          id: z.string().uuid().nullable().optional(),
+          id: z.guid("بيانات غير صالحة").nullable().optional(),
           label: z.string().trim().min(1, "نص الخيار مطلوب.").max(120, "الخيار طويل جداً."),
         })
       )
@@ -323,6 +324,9 @@ export const questionInputSchema = z
   });
 export type QuestionInput = z.input<typeof questionInputSchema>;
 export type QuestionInputParsed = z.output<typeof questionInputSchema>;
+
+/** One place up or down among its neighbours. */
+export const moveSchema = z.object({ dir: z.enum(["up", "down"], "بيانات غير صالحة") });
 
 // ─── Form state helpers (web forms keep raw strings) ─────────────────────────
 

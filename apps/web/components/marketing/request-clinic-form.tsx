@@ -5,7 +5,6 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle } from "lucide-react";
 import { submitClinicRequest } from "@/server/actions/clinics";
-import { toFormData } from "@clinica/core/lib/form-data";
 import {
   clinicRequestSchema,
   type ClinicRequestValues,
@@ -40,8 +39,8 @@ export function RequestClinicForm() {
   const handleSubmit = form.handleSubmit((values) => {
     start(async () => {
       setError(null);
-      const res = await submitClinicRequest(toFormData(values));
-      if (res && "error" in res && res.error) setError(res.error);
+      const res = await submitClinicRequest(values);
+      if (res.error) setError(res.error);
       else setDone(true);
     });
   });

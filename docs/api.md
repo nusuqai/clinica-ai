@@ -27,8 +27,8 @@ button → server action (apps/web/server/actions) → API route (apps/api/src) 
 | Chat history                                                  | `/api/agent/messages`, `/api/agent/staff/messages`, `/api/agent/guest/:id/messages`                 | moved   |
 | WhatsApp numbers, Meta templates, reminders                   | `/api/whatsapp`                                                                                     | moved   |
 | Patient-data export, daily report                             | `/api/exports`                                                                                      | moved   |
-| Team assistant                                                |                                                                                                     | in Next |
-| Platform console                                              |                                                                                                     | in Next |
+| Team assistant                                                | `/api/team-assistant`                                                                               | moved   |
+| Platform console                                              | `/api/platform`, `/api/clinic-requests`                                                             | moved   |
 | Pages that read the database themselves                       |                                                                                                     | in Next |
 
 ## Layout of `apps/api/src`
@@ -68,6 +68,12 @@ them. Once an area has no such import left, its services can move into its modul
 5. A route the **browser** calls itself (an image, a download) also needs a line in the
    rewrites of `apps/web/next.config.ts` and in `API_ROUTES` of `apps/web/middleware.ts`.
    A private file is `redirectToMedia(res, path)`.
+
+What a clinic does for itself and the platform console does for any clinic is written once, as
+an abstract class of routes (`whatsapp/number-routes.ts`, `ai-agent/ai-setting-routes.ts`) that
+each side extends with its own path and access rule. Its handlers take the clinic from
+`@Target()`: the caller's own, or the `:clinicId` in a platform admin's path. Every console
+route uses it, so a clinic that doesn't exist is a 404.
 
 A route open to everyone (`@Public`) takes the clinic from the address: `hostClinic(req)`, 404
 without one. What it may show is picked field by field in the service (`publicSite.ts`).

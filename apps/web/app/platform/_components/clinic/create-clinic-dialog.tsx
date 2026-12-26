@@ -6,7 +6,6 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { createClinic } from "@/server/actions/clinics";
-import { toFormData } from "@clinica/core/lib/form-data";
 import {
   createClinicSchema,
   type CreateClinicValues,
@@ -71,20 +70,17 @@ export function CreateClinicDialog({
   const submit = form.handleSubmit((values) =>
     start(async () => {
       setError(null);
-      const fd = toFormData(values);
-      if (requestId) fd.set("requestId", requestId);
-      const res = await createClinic(fd);
-      if (!res || ("error" in res && res.error)) {
-        setError((res && "error" in res && res.error) || "تعذّر إنشاء العيادة.");
+      const res = await createClinic(values, requestId);
+      if (!res.ok) {
+        setError(res.error);
         return;
       }
-      if ("success" in res && res.success) {
-        toast.success(requestId ? "تمت الموافقة وإنشاء العيادة" : "تم إنشاء العيادة");
-        if (!res.emailSent) toast.warning("تعذّر إرسال دعوة مدير العيادة — أرسلها يدوياً.");
-        if (!res.domainReady) toast.warning("لم يُفعَّل نطاق العيادة بعد — راجع سجل الخادم.");
-        onOpenChange(false);
-        router.push(`/platform/clinics/${res.clinicId}`);
-      }
+      const { clinicId, emailSent, domainReady } = res.clinic;
+      toast.success(requestId ? "تمت الموافقة وإنشاء العيادة" : "تم إنشاء العيادة");
+      if (!emailSent) toast.warning("تعذّر إرسال دعوة مدير العيادة — أرسلها يدوياً.");
+      if (!domainReady) toast.warning("لم يُفعَّل نطاق العيادة بعد — راجع سجل الخادم.");
+      onOpenChange(false);
+      router.push(`/platform/clinics/${clinicId}`);
     })
   );
 

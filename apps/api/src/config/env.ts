@@ -16,6 +16,14 @@ const envSchema = z
     /** Sign-up codes and password links. Only development may skip sending them. */
     RESEND_API_KEY: z.string().optional(),
     EMAIL_FROM: z.string().optional(),
+    /** Who hears about platform problems; every platform admin unless set. */
+    PLATFORM_ALERT_EMAIL: z.string().optional(),
+    /** While the web app is on Vercel: a new clinic's address is registered there. */
+    VERCEL_API_TOKEN: z.string().optional(),
+    VERCEL_PROJECT_ID: z.string().optional(),
+    VERCEL_TEAM_ID: z.string().optional(),
+    /** Where clinic logos are served from (docs/storage.md). */
+    CLINIC_ASSETS_PUBLIC_URL: z.string().optional(),
     /** Background jobs (docs/jobs.md). */
     REDIS_URL: z.url({ protocol: /^rediss?$/ }),
     REDIS_PREFIX: z

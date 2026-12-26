@@ -1,97 +1,46 @@
 "use server";
 
+import { api, route, type ApiResult } from "@/lib/api";
 import { revalidatePlatform } from "@/lib/platform/revalidate";
-import { requirePlatformAdmin } from "@/lib/auth";
-import {
-  topUpClinicUnits,
-  adjustClinicUnits,
-  setClinicLowUnitsThreshold,
-} from "@clinica/core/server/services/aiCredit";
 
-type ActionError = { ok: false; reason: "error"; message: string };
+// The AI units a clinic may spend, one per reply: apps/api/src/modules/platform. Counts
+// are sent as typed; the API takes whole numbers only.
 
-/** Parses a unit count. Units are indivisible, so anything fractional or
- *  non-numeric is rejected outright rather than rounded into the ledger. */
-function parseUnits(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  if (!/^-?\d+$/.test(trimmed)) return null;
-  const n = Number(trimmed);
-  return Number.isSafeInteger(n) ? n : null;
+type Saved = { ok: true } | { ok: false; message: string };
+
+function saved(res: ApiResult<unknown>): Saved {
+  if (!res.ok) return { ok: false, message: res.error };
+  revalidatePlatform();
+  return { ok: true };
 }
 
-/**
- * Grant units to a clinic — the clinic-facing meter, one unit per agent reply.
- * This is how a clinic is "charged 1000 units": the platform grants them here,
- * and every answer the agent sends takes one back.
- */
 export async function topUpClinicUnitsAction(input: {
   clinicId: string;
   units: string;
   note?: string;
-}): Promise<{ ok: true; unitBalance: number } | ActionError> {
-  const admin = await requirePlatformAdmin();
-  const units = parseUnits(input.units);
-  if (units === null || units <= 0) {
-    return { ok: false, reason: "error", message: "عدد الوحدات يجب أن يكون رقماً صحيحاً موجباً." };
-  }
-  try {
-    const unitBalance = await topUpClinicUnits(
-      input.clinicId,
-      units,
-      admin.id,
-      input.note?.trim() || undefined
-    );
-    revalidatePlatform();
-    return { ok: true, unitBalance };
-  } catch (err) {
-    console.error("Failed to top up clinic units:", err);
-    return { ok: false, reason: "error", message: "تعذر تنفيذ العملية." };
-  }
+}): Promise<Saved> {
+  const { clinicId, ...body } = input;
+  return saved(await api.post<unknown>(route`platform/clinics/${clinicId}/units/top-up`, body));
 }
 
-/** Signed unit correction (may be negative) — e.g. refunding a broken run. */
+/** A correction, up or down (e.g. refunding a broken run). */
 export async function adjustClinicUnitsAction(input: {
   clinicId: string;
   units: string;
   note?: string;
-}): Promise<{ ok: true; unitBalance: number } | ActionError> {
-  const admin = await requirePlatformAdmin();
-  const units = parseUnits(input.units);
-  if (units === null || units === 0) {
-    return { ok: false, reason: "error", message: "أدخل عدداً صحيحاً موجباً أو سالباً غير صفري." };
-  }
-  try {
-    const unitBalance = await adjustClinicUnits(
-      input.clinicId,
-      units,
-      admin.id,
-      input.note?.trim() || undefined
-    );
-    revalidatePlatform();
-    return { ok: true, unitBalance };
-  } catch (err) {
-    console.error("Failed to adjust clinic units:", err);
-    return { ok: false, reason: "error", message: "تعذر تنفيذ العملية." };
-  }
+}): Promise<Saved> {
+  const { clinicId, ...body } = input;
+  return saved(await api.post<unknown>(route`platform/clinics/${clinicId}/units/adjustment`, body));
 }
 
-/** The unit count below which the clinic admin sees a low-balance warning. */
+/** The count below which the clinic's admins are warned. */
 export async function setClinicLowUnitsThresholdAction(input: {
   clinicId: string;
   threshold: string;
-}): Promise<{ ok: true; threshold: number } | ActionError> {
-  await requirePlatformAdmin();
-  const threshold = parseUnits(input.threshold);
-  if (threshold === null || threshold < 0) {
-    return { ok: false, reason: "error", message: "حد التنبيه يجب أن يكون رقماً صحيحاً غير سالب." };
-  }
-  try {
-    await setClinicLowUnitsThreshold(input.clinicId, threshold);
-    revalidatePlatform();
-    return { ok: true, threshold };
-  } catch (err) {
-    console.error("Failed to set clinic low-units threshold:", err);
-    return { ok: false, reason: "error", message: "تعذر تنفيذ العملية." };
-  }
+}): Promise<Saved> {
+  return saved(
+    await api.put(route`platform/clinics/${input.clinicId}/units/low-threshold`, {
+      units: input.threshold,
+    })
+  );
 }

@@ -72,7 +72,7 @@ export default function ConnectionConfig({ clinicId, initialConfig, appUrl }: Pr
       clinicId,
       phoneNumberId,
       wabaId,
-      accessToken: accessToken || undefined,
+      accessToken,
     });
     if (res.ok) {
       form.reset({ phoneNumberId, wabaId, accessToken: "" });

@@ -317,6 +317,9 @@ const LOGO_EXT: Record<string, string> = {
   "image/vnd.microsoft.icon": "ico",
 };
 
+export const isClinicLogoType = (mimeType: string): boolean =>
+  Object.hasOwn(LOGO_EXT, baseMime(mimeType));
+
 /**
  * Mints a one-time signed upload URL for a clinic logo, so the platform admin's
  * browser uploads straight to Storage. Returns the object's PUBLIC url too —
@@ -331,7 +334,7 @@ export async function createClinicLogoUploadUrl(args: {
   size: number;
 }): Promise<UploadTarget & { publicUrl: string }> {
   const ext = LOGO_EXT[baseMime(args.mimeType)];
-  if (!ext) throw new Error("نوع الملف غير مدعوم. استخدم PNG أو JPG أو WEBP أو SVG أو ICO.");
+  if (!ext) throw new Error(`not a logo type: ${args.mimeType}`);
   const publicBase = requireEnv("CLINIC_ASSETS_PUBLIC_URL").replace(/\/+$/, "");
   const target = uploadTarget({
     bucket: CLINIC_ASSETS_BUCKET,

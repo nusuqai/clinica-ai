@@ -19,6 +19,8 @@
     "api:prod": "dotenv -e .env.prod -v JOBS_ENABLED=false -- npm run dev -w @clinica/api",
     "redis:up": "docker compose -f docker/redis/docker-compose.yml up -d --wait",
     "redis:down": "docker compose -f docker/redis/docker-compose.yml down",
+    "db:up": "docker compose -f docker/postgres/docker-compose.yml up -d --wait",
+    "db:down": "docker compose -f docker/postgres/docker-compose.yml down",
     "build": "npm run build -w @clinica/web",
     "build:local": "dotenv -e .env.local -- npm run build -w @clinica/web",
     "build:dev": "dotenv -e .env.dev -- npm run build -w @clinica/web",

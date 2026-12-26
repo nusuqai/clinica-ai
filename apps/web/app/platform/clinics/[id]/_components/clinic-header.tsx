@@ -39,9 +39,7 @@ export default function ClinicHeader({ clinic }: { clinic: ClinicHeaderData }) {
   const setActive = (next: boolean) =>
     start(async () => {
       const run = async () => {
-        const fd = new FormData();
-        fd.set("isActive", String(next));
-        const res = await updateClinic(clinic.id, fd);
+        const res = await updateClinic(clinic.id, { isActive: next });
         if ("error" in res && res.error) return { error: res.error };
         toast.success(next ? "تم تفعيل العيادة" : "تم إيقاف العيادة");
         router.refresh();

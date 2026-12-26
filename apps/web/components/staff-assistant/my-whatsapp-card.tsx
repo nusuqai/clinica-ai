@@ -7,8 +7,8 @@ import {
   createMyLinkCodeAction,
   getMyWhatsappStateAction,
   unlinkMyWhatsappAction,
-  type MyWhatsappState,
 } from "@/server/actions/staff-assistant";
+import type { MyWhatsappState } from "@clinica/core/server/services/staff/myWhatsapp";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
