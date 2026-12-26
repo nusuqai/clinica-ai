@@ -141,6 +141,7 @@ export async function getRecentActivity(
             channel: true,
             whatsappName: true,
             whatsappPhone: true,
+            whatsappUserId: true,
             user: { select: { fullName: true } },
           },
         },
@@ -173,7 +174,11 @@ export async function getRecentActivity(
         m.conversation.user?.fullName ??
         m.conversation.whatsappName ??
         m.conversation.whatsappPhone ??
-        (m.conversation.channel === Channel.WEB ? "زائر" : "غير معروف"),
+        (m.conversation.channel === Channel.WEB
+          ? "زائر"
+          : m.conversation.whatsappUserId
+            ? "رقم مخفي"
+            : "غير معروف"),
       subLabel: m.content.slice(0, 60),
       createdAt: m.createdAt,
     })),

@@ -4,7 +4,11 @@ import { prisma } from "@/lib/prisma";
 import { MEDIA_NOTICES } from "@/lib/meta/inbound";
 import { markdownToWhatsApp } from "@/lib/meta/whatsapp";
 import type { InboundWhatsAppMessage } from "@/lib/meta/whatsapp-inbound";
-import { downloadMessageMedia, findChatMessages } from "@/lib/evolution/client";
+import {
+  downloadMessageMedia,
+  findChatMessages,
+  findSavedContactName,
+} from "@/lib/evolution/client";
 import { parseEvolutionRecord, type EvolutionRecord } from "@/lib/evolution/inbound";
 import { outboundMediaKind, uploadPatientMedia } from "@/lib/supabase/storage";
 import { resolveActiveSession } from "@/server/services/agentSession";
@@ -87,6 +91,7 @@ export async function importChatHistory(
   let complete = true;
   let conversationId: string | null = null;
   let hasPhone = false;
+  const savedLookup = { savedNameFor: (p: string) => findSavedContactName(instanceName, p) };
 
   for (let page = 1; ; page++) {
     if (!(await shouldContinue())) {
@@ -105,7 +110,7 @@ export async function importChatHistory(
         // Prefer a patient-sent message: it carries the contact's own name.
         const named = rows.find((r) => !r.record.fromMe) ?? rows[0];
         const { phone, userId, name } = named.record.envelope;
-        const conv = await resolveConversation(clinicId, { phone, userId, name });
+        const conv = await resolveConversation(clinicId, { phone, userId, name }, savedLookup);
         conversationId = conv.id;
         // The name the clinic saved for this contact in its phone wins over
         // the contact's own profile name, and is kept from now on.
@@ -129,7 +134,11 @@ export async function importChatHistory(
         );
         if (withPhone) {
           const { phone, userId } = withPhone.record.envelope;
-          const conv = await resolveConversation(clinicId, { phone, userId, name: "" });
+          const conv = await resolveConversation(
+            clinicId,
+            { phone, userId, name: "" },
+            savedLookup
+          );
           conversationId = conv.id;
           hasPhone = !!conv.whatsappPhone;
         }
@@ -287,11 +296,15 @@ export async function recordPhoneMessage(
   const content = placeholderContent(envelope.message);
   if (content === null) return; // reactions / bookkeeping
 
-  const conversation = await resolveConversation(clinicId, {
-    phone: envelope.phone,
-    userId: envelope.userId,
-    name: "", // the clinic's own pushName must not become the contact's name
-  });
+  const conversation = await resolveConversation(
+    clinicId,
+    {
+      phone: envelope.phone,
+      userId: envelope.userId,
+      name: "", // the clinic's own pushName must not become the contact's name
+    },
+    { savedNameFor: (p) => findSavedContactName(instanceName, p) }
+  );
   if (await claimOwnEcho(conversation.id, record)) return;
 
   const media = await storePhoneMedia(clinicId, conversation.id, instanceName, envelope.message);

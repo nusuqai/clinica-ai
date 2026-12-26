@@ -170,7 +170,7 @@ export async function estimateCost(
     let unknownCount = 0;
     let currency = "USD";
     for (const r of templated) {
-      const rate = rates.find((x) => r.phone.startsWith(x.code));
+      const rate = rates.find((x) => r.address.startsWith(x.code));
       if (!rate) {
         unknownCount++;
         continue;
@@ -295,7 +295,7 @@ export async function createCampaign(
         clinicId,
         campaignId: c.id,
         whatsappConfigId: r.whatsappConfigId,
-        phone: r.phone,
+        address: r.address,
         name: r.name,
         source:
           r.source === "PASTED" ? CampaignRecipientSource.PASTED : CampaignRecipientSource.CONTACT,
@@ -573,7 +573,7 @@ export async function listCampaignRecipients(
     ...(q
       ? {
           OR: [
-            { phone: { contains: q.replace(/\D/g, "") || q } },
+            { address: { contains: q.replace(/\D/g, "") || q } },
             { name: { contains: q, mode: "insensitive" } },
           ],
         }
@@ -587,7 +587,7 @@ export async function listCampaignRecipients(
       take: pageSize,
       select: {
         id: true,
-        phone: true,
+        address: true,
         name: true,
         status: true,
         skipReason: true,

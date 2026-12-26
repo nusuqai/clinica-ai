@@ -338,7 +338,7 @@ export async function getConversations(
         c.user?.fullName ??
         c.whatsappName ??
         c.whatsappPhone ??
-        (c.channel === Channel.WEB ? "زائر" : "غير معروف"),
+        (c.channel === Channel.WEB ? "زائر" : c.whatsappUserId ? "رقم مخفي" : "غير معروف"),
       contactPhone: c.user?.phone ?? c.whatsappPhone ?? undefined,
       userId: c.userId,
       lastMessage: c.messages[0]?.content ?? undefined,
@@ -583,7 +583,7 @@ export async function getConversationDetail(
       c.user?.fullName ??
       c.whatsappName ??
       c.whatsappPhone ??
-      (c.channel === Channel.WEB ? "زائر" : "غير معروف"),
+      (c.channel === Channel.WEB ? "زائر" : c.whatsappUserId ? "رقم مخفي" : "غير معروف"),
     contactPhone: c.user?.phone ?? c.whatsappPhone ?? undefined,
     userId: c.userId,
     activeSessionId: latestSession?.id ?? null,

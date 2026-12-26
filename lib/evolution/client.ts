@@ -423,21 +423,46 @@ export async function listDirectChats(instanceName: string): Promise<string[]> {
  * Evolution stores them). Contacts that aren't saved, or have no name, are
  * left out — their profile name is all we know.
  */
+type StoredContact = { remoteJid?: string; pushName?: string | null; isSaved?: boolean };
+
+/** The address-book name of one stored contact, or null when it isn't one. */
+function savedNameOf(c: StoredContact): string | null {
+  const jid = c.remoteJid ?? "";
+  const name = c.pushName?.trim();
+  if (!c.isSaved || !name) return null;
+  if (!jid.endsWith("@s.whatsapp.net") && !jid.endsWith("@lid")) return null;
+  // A name that's just the number isn't a saved name.
+  if (name.replace(/[\s+()-]/g, "") === jid.split("@")[0]) return null;
+  return name;
+}
+
 export async function listSavedContactNames(instanceName: string): Promise<Record<string, string>> {
-  const res = await evo<
-    Array<{ remoteJid?: string; pushName?: string | null; isSaved?: boolean; type?: string }>
-  >("POST", `/chat/findContacts/${enc(instanceName)}`, {});
+  const res = await evo<StoredContact[]>("POST", `/chat/findContacts/${enc(instanceName)}`, {});
   const names: Record<string, string> = {};
   for (const c of Array.isArray(res) ? res : []) {
-    const jid = c.remoteJid ?? "";
-    const name = c.pushName?.trim();
-    if (!c.isSaved || !name) continue;
-    if (!jid.endsWith("@s.whatsapp.net") && !jid.endsWith("@lid")) continue;
-    // A name that's just the number isn't a saved name.
-    if (name.replace(/[\s+()-]/g, "") === jid.split("@")[0]) continue;
-    names[jid] = name;
+    const name = savedNameOf(c);
+    if (name) names[c.remoteJid!] = name;
   }
   return names;
+}
+
+/**
+ * The name the clinic saved for this phone in the linked phone's address book,
+ * or null. For a hidden-number chat that later reveals its phone: the address
+ * book is keyed by phone, so the saved name only matches once the phone is known.
+ */
+export async function findSavedContactName(
+  instanceName: string,
+  phone: string
+): Promise<string | null> {
+  const res = await evo<StoredContact[]>("POST", `/chat/findContacts/${enc(instanceName)}`, {
+    where: { remoteJid: `${phone.replace(/\D/g, "")}@s.whatsapp.net` },
+  });
+  for (const c of Array.isArray(res) ? res : []) {
+    const name = savedNameOf(c);
+    if (name) return name;
+  }
+  return null;
 }
 
 export interface StoredMessagesPage {

@@ -62,6 +62,8 @@ The two WhatsApp connections behave differently, so a campaign has two shapes:
    saving. After a successful send a pasted number gets an inbox conversation
    (`getWhatsappThread`), so replies thread normally.
 
+**Hidden numbers.** WhatsApp hides many contacts' phone numbers (an Evolution `…@lid` chat id, or a Meta BSUID). Every inbox conversation is still listed: a recipient and an opt-out are keyed by an _address_, the phone digits or that chat id (`lib/campaigns/shared.ts`). The dashboard shows «رقم مخفي». A `…@lid` is only reachable from WhatsApp Web numbers and a BSUID only from the official number; otherwise the person is skipped as `HIDDEN_NUMBER`. A hidden chat whose "name" is just its id digits counts as having no name. Pasted phones can't be matched to a hidden chat.
+
 ### 4.2 One list per number (the chosen way)
 
 1. Pick the numbers that will send. Only connected numbers of the campaign's type.
@@ -294,8 +296,12 @@ like escalations). They go to the campaign creator and the clinic admins by defa
 - **Expected finish time**: from what is left, the gap, the cap, the hours and
   Meta's limit. Updated as it runs.
 - **Appointments from the campaign**: appointments booked by **this campaign's
-  recipients only** (matched by patient, or by phone for pasted numbers that later
-  registered).
+  recipients only** (matched by patient, by a chat of theirs (hidden numbers), or
+  by phone for pasted numbers that later registered). Each such appointment shows
+  a «حملة: <name>» label on the board card, its popup and its detail page.
+- **Live refresh**: while the campaign runs, the page re-reads the numbers and the
+  recipients table every `max(gapMinSec, 10)` seconds (the sender's cron tick is
+  10 s, so nothing changes faster), skipping hidden tabs.
   - They must be booked within the **attribution window** after their message,
     default 7 days and editable per campaign.
   - If two campaigns qualify, the most recent one gets it.

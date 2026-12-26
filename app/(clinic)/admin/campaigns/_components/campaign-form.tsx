@@ -469,7 +469,7 @@ export default function CampaignForm({
         <Section
           step={2}
           title="المستلمون"
-          hint="حدد من جهات الاتصال، والنظام يوزعهم على الأرقام: رقم فرعهم، ثم الرقم الذي تحدثوا معه، ثم الأقل حملاً. يمكنك تغيير رقم أي شخص."
+          hint="حدد من جهات الاتصال، والنظام يوزعهم على الأرقام: رقم فرعهم، ثم الرقم الذي تحدثوا معه، ثم الأقل حملاً. يمكنك تغيير رقم أي شخص، أو كل المحددين مرة واحدة."
         >
           {chosen.length === 0 ? (
             <p className="font-sans text-sm text-muted-foreground">
@@ -485,6 +485,16 @@ export default function CampaignForm({
                 onSelectedChange={setSelected}
                 assignment={assignment}
                 onOverride={(id, cfg) => setOverrides((m) => new Map(m).set(id, cfg))}
+                onOverrideMany={(ids, cfg) =>
+                  setOverrides((m) => {
+                    const next = new Map(m);
+                    for (const id of ids) {
+                      if (cfg) next.set(id, cfg);
+                      else next.delete(id);
+                    }
+                    return next;
+                  })
+                }
               />
               <div className="mt-5 space-y-3">
                 <p className="font-sans text-sm font-medium text-foreground">أرقام ملصقة</p>

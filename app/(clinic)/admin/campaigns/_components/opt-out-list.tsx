@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { formatAddress } from "@/lib/campaigns/shared";
 import {
   addOptOutsAction,
   listOptOutsAction,
@@ -20,6 +21,7 @@ type Row = Awaited<ReturnType<typeof listOptOutsAction>>[number];
 
 const SOURCE_LABEL: Record<MarketingOptOutSource, string> = {
   KEYWORD: "ردّ بكلمة الإيقاف",
+  AI: "طلبه من المساعد الذكي",
   META: "من واتساب (Meta)",
   STAFF: "أضافه الفريق",
 };
@@ -58,19 +60,19 @@ export default function OptOutList({ initial }: { initial: Row[] }) {
       setRows(await listOptOutsAction(query));
     });
 
-  const remove = (phone: string) =>
+  const remove = (address: string, label: string) =>
     confirm({
       title: "إزالة من قائمة الإيقاف",
       description: (
         <>
-          إزالة <span dir="ltr">+{phone}</span> من القائمة؟
+          إزالة <span dir="ltr">{label}</span> من القائمة؟
         </>
       ),
       warning: "سيعود الرقم لاستلام الحملات. تأكد أنه طلب ذلك.",
       onConfirm: async () => {
-        const r = await removeOptOutAction(phone);
+        const r = await removeOptOutAction(address);
         if (!r.ok) return { error: r.error };
-        setRows((rs) => rs.filter((x) => x.phone !== phone));
+        setRows((rs) => rs.filter((x) => x.address !== address));
       },
     });
 
@@ -107,8 +109,14 @@ export default function OptOutList({ initial }: { initial: Row[] }) {
               )}
               {rows.map((r) => (
                 <tr key={r.id} className="hover:bg-muted/30">
-                  <td className="px-4 py-2.5 text-foreground" dir="ltr">
-                    <span className="block text-start">+{r.phone}</span>
+                  <td className="px-4 py-2.5">
+                    {r.name && <p className="text-foreground">{r.name}</p>}
+                    <p
+                      className={r.name ? "text-xs text-muted-foreground" : "text-foreground"}
+                      dir="ltr"
+                    >
+                      <span className="block text-start">{formatAddress(r.address)}</span>
+                    </p>
                   </td>
                   <td className="px-4 py-2.5 text-xs text-muted-foreground">
                     {SOURCE_LABEL[r.source]}
@@ -129,7 +137,7 @@ export default function OptOutList({ initial }: { initial: Row[] }) {
                   <td className="px-4 py-2.5">
                     <button
                       type="button"
-                      onClick={() => remove(r.phone)}
+                      onClick={() => remove(r.address, r.name ?? formatAddress(r.address))}
                       className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-destructive"
                       aria-label="إزالة"
                     >

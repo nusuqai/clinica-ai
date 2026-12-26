@@ -63,6 +63,11 @@ const queueInfoInclude = {
   queue: { select: { currentOrder: true, trackCurrentOrder: true } },
 } as const;
 
+// The campaign a booking is credited to (docs/bulk-messages.md §10), for its label.
+const campaignInclude = {
+  campaignRecipient: { select: { campaign: { select: { id: true, name: true } } } },
+} as const;
+
 type WithQueueInfo = {
   queueId: string | null;
   orderNumber: number | null;
@@ -186,6 +191,8 @@ export interface AdminAppointment {
   arrived: boolean;
   dayOnly: boolean;
   scheduledTime: string | null;
+  /** The campaign this booking came from, if any. */
+  campaign: { id: string; name: string } | null;
 }
 
 // The doctor carries its own name and links to a Specialty; keep the
@@ -410,6 +417,7 @@ export async function listAppointments(
           patient: { select: { fullName: true, phone: true } },
           doctor: doctorNameSelect,
           ...queueInfoInclude,
+          ...campaignInclude,
         },
         orderBy: filters.upcoming
           ? upcomingOrder
@@ -423,9 +431,10 @@ export async function listAppointments(
       });
       return rows.map((row) => {
         const q = queueView(row);
-        row = withVisitEnd(row);
+        const { campaignRecipient, ...rest } = withVisitEnd(row);
         return {
-          ...reshapeDoctor(row),
+          ...reshapeDoctor(rest),
+          campaign: campaignRecipient?.campaign ?? null,
           orderNumber: q.orderNumber,
           bookingDate: q.bookingDate,
           isOrderBased: q.isOrderBased,
@@ -494,6 +503,8 @@ export interface AppointmentDetailView {
   branchId: string | null;
   status: AppointmentStatus;
   createdAt: Date;
+  /** The campaign this booking came from, if any. */
+  campaign: { id: string; name: string } | null;
   patient: { id: string; fullName: string; phone: string | null };
   doctor: {
     fullName: string;
@@ -578,6 +589,7 @@ export async function getAppointmentForDetail(
         },
       },
       ...queueInfoInclude,
+      ...campaignInclude,
     },
   });
   if (!row) return null;
@@ -589,6 +601,7 @@ export async function getAppointmentForDetail(
     branchId: row.branchId,
     status: row.status,
     createdAt: row.createdAt,
+    campaign: row.campaignRecipient?.campaign ?? null,
     patient: row.patient,
     doctor: {
       fullName: row.doctor.fullName,

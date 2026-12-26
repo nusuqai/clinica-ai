@@ -16,8 +16,10 @@ import type { WhatsAppTransport } from "@/lib/whatsapp/transport";
 import { routeStaffInbound } from "@/server/services/staff/ingest";
 import { markCampaignReply } from "@/server/services/messageStatus";
 import { OPT_OUT_CONFIRMATION, detectOptOutReply } from "@/server/services/campaigns/optOut";
+import { contactAddress } from "@/lib/campaigns/shared";
 import { resolveActiveSession } from "@/server/services/agentSession";
 import { sendWhatsAppText } from "@/lib/whatsapp/transport";
+import { findSavedContactName } from "@/lib/evolution/client";
 
 /**
  * Routes one inbound WhatsApp message to its handler — shared by the Meta Cloud
@@ -49,11 +51,13 @@ export async function processInboundWhatsApp(
 
   const conversation = staffRoute
     ? { id: staffRoute.staffConversationId }
-    : await resolveConversation(creds.clinicId, {
-        phone,
-        userId,
-        name,
-      });
+    : await resolveConversation(
+        creds.clinicId,
+        { phone, userId, name },
+        creds.provider === "EVOLUTION"
+          ? { savedNameFor: (p) => findSavedContactName(creds.instanceName, p) }
+          : {}
+      );
 
   if (!staffRoute) {
     // Campaigns: a reply counts as a response; «إيقاف» / «stop» opts out.
@@ -64,7 +68,8 @@ export async function processInboundWhatsApp(
       const optedOut = await detectOptOutReply({
         clinicId: creds.clinicId,
         conversationId: conversation.id,
-        phone,
+        // Either id may be the one on file; campaigns check both (audience.ts altAddress).
+        address: contactAddress(phone, userId),
         text: message.text,
       }).catch((e) => {
         console.error("[campaigns] opt-out check failed:", e);
@@ -249,8 +254,20 @@ async function answerOptOut(
  */
 export async function resolveConversation(
   clinicId: string,
-  { phone, userId, name }: { phone: string | null; userId: string | null; name: string }
+  { phone, userId, name }: { phone: string | null; userId: string | null; name: string },
+  opts: {
+    /** Evolution: the clinic's address-book name for a phone (null if not saved).
+     *  Asked only when a conversation first learns its phone. */
+    savedNameFor?: (phone: string) => Promise<string | null>;
+  } = {}
 ) {
+  const savedName = async (p: string): Promise<string | null> =>
+    opts.savedNameFor
+      ? opts.savedNameFor(p).catch((e) => {
+          console.warn("[wa] saved-name lookup failed:", e);
+          return null;
+        })
+      : null;
   let conversation =
     (userId &&
       (await prisma.conversation.findUnique({
@@ -284,6 +301,7 @@ export async function resolveConversation(
   );
 
   if (!conversation) {
+    const saved = phone ? await savedName(phone) : null;
     conversation = await prisma.conversation.create({
       data: {
         clinicId,
@@ -291,7 +309,8 @@ export async function resolveConversation(
         whatsappPhone: phone,
         whatsappUserId: userId,
         // A thread opened by the clinic's own message has no contact name yet.
-        whatsappName: name || phone,
+        whatsappName: saved ?? (name || phone),
+        whatsappNameSaved: !!saved,
       },
     });
     console.log(`[wa-debug] conversation CREATED id=${conversation.id}`);
@@ -300,13 +319,27 @@ export async function resolveConversation(
 
   // Backfill any identifier/name we now know but the stored row is missing, so
   // the phone and BSUID views of the same person stay one thread.
-  const patch: { whatsappPhone?: string; whatsappUserId?: string; whatsappName?: string } = {};
+  const patch: {
+    whatsappPhone?: string;
+    whatsappUserId?: string;
+    whatsappName?: string;
+    whatsappNameSaved?: boolean;
+  } = {};
   if (phone && !conversation.whatsappPhone) patch.whatsappPhone = phone;
   if (userId && !conversation.whatsappUserId) patch.whatsappUserId = userId;
   // A name the clinic saved in its phone (history sync) isn't replaced by the
   // contact's profile name.
   if (name && !conversation.whatsappNameSaved && conversation.whatsappName !== name) {
     patch.whatsappName = name;
+  }
+  // A hidden-number chat just revealed its phone: the clinic's address book is
+  // keyed by phone, so a name saved for it can match only now.
+  if (patch.whatsappPhone && !conversation.whatsappNameSaved) {
+    const saved = await savedName(patch.whatsappPhone);
+    if (saved) {
+      patch.whatsappName = saved;
+      patch.whatsappNameSaved = true;
+    }
   }
   if (Object.keys(patch).length > 0) {
     try {

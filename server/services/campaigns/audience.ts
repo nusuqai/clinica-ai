@@ -9,7 +9,8 @@ import {
 import { prisma } from "@/lib/prisma";
 import { isValidPhone, phoneFromChat } from "@/lib/phone";
 import * as evolution from "@/lib/evolution/client";
-import { optedOutPhones } from "./optOut";
+import { addressFits, contactAddress, contactName } from "@/lib/campaigns/shared";
+import { optedOutAddresses } from "./optOut";
 
 /**
  * Who a campaign can reach (docs/bulk-messages.md §4): the clinic's WhatsApp
@@ -20,7 +21,10 @@ import { optedOutPhones } from "./optOut";
 
 export interface CampaignContact {
   conversationId: string;
-  phone: string;
+  /** Phone digits, or the chat id when WhatsApp hides the number. */
+  address: string;
+  /** The phone when known (search + display); null for a hidden number. */
+  phone: string | null;
   name: string;
   profileId: string | null;
   /** The clinic number the contact last wrote to. */
@@ -37,7 +41,9 @@ export interface CampaignContact {
 
 interface ContactRow {
   conversationId: string;
-  phone: string;
+  phone: string | null;
+  userId: string | null;
+  fullName: string | null;
   name: string | null;
   profileId: string | null;
   lastConfigId: string | null;
@@ -49,16 +55,16 @@ interface ContactRow {
   totalAppointments: number;
 }
 
-/** Every WhatsApp contact of the clinic (customers only, with a phone). */
+/** Every WhatsApp customer conversation of the clinic — hidden numbers included. */
 export async function listCampaignContacts(clinicId: string): Promise<CampaignContact[]> {
   const rows = await prisma.$queryRaw<ContactRow[]>`
     WITH conv AS (
-      SELECT c."id", c."whatsappPhone", c."whatsappName", c."userId"
+      SELECT c."id", c."whatsappPhone", c."whatsappUserId", c."whatsappName", c."userId"
         FROM "conversations" c
        WHERE c."clinicId" = ${clinicId}::uuid
          AND c."channel" = 'WHATSAPP'
          AND c."kind" = 'CUSTOMER'
-         AND c."whatsappPhone" IS NOT NULL
+         AND (c."whatsappPhone" IS NOT NULL OR c."whatsappUserId" IS NOT NULL)
     ),
     lastin AS (
       SELECT DISTINCT ON (m."conversationId") m."conversationId", m."whatsappConfigId", m."createdAt"
@@ -90,7 +96,9 @@ export async function listCampaignContacts(clinicId: string): Promise<CampaignCo
     )
     SELECT conv."id"::text                       AS "conversationId",
            conv."whatsappPhone"                  AS "phone",
-           COALESCE(p."fullName", conv."whatsappName") AS "name",
+           conv."whatsappUserId"                 AS "userId",
+           p."fullName"                          AS "fullName",
+           conv."whatsappName"                   AS "name",
            conv."userId"::text                   AS "profileId",
            lastin."whatsappConfigId"::text       AS "lastConfigId",
            lastin."createdAt"                    AS "lastInboundAt",
@@ -108,19 +116,28 @@ export async function listCampaignContacts(clinicId: string): Promise<CampaignCo
      ORDER BY lastin."createdAt" DESC NULLS LAST
      LIMIT 20000`;
 
-  return rows.map((r) => ({
-    conversationId: r.conversationId,
-    phone: r.phone,
-    name: r.name?.trim() || r.phone,
-    profileId: r.profileId,
-    lastConfigId: r.lastConfigId,
-    lastInboundAt: r.lastInboundAt?.toISOString() ?? null,
-    homeBranchId: r.homeBranchId,
-    homeBranchManual: !!r.homeBranchManual,
-    completedVisits: r.completedVisits,
-    lastVisitAt: r.lastVisitAt?.toISOString() ?? null,
-    everBooked: r.totalAppointments > 0,
-  }));
+  return rows.flatMap((r) => {
+    const address = contactAddress(r.phone, r.userId);
+    if (!address) return [];
+    const phone = r.phone?.replace(/\D/g, "") || null;
+    return [
+      {
+        conversationId: r.conversationId,
+        address,
+        phone,
+        name:
+          r.fullName?.trim() || contactName(r.name, r.userId) || (phone ? `+${phone}` : "بدون اسم"),
+        profileId: r.profileId,
+        lastConfigId: r.lastConfigId,
+        lastInboundAt: r.lastInboundAt?.toISOString() ?? null,
+        homeBranchId: r.homeBranchId,
+        homeBranchManual: !!r.homeBranchManual,
+        completedVisits: r.completedVisits,
+        lastVisitAt: r.lastVisitAt?.toISOString() ?? null,
+        everBooked: r.totalAppointments > 0,
+      },
+    ];
+  });
 }
 
 /** Staff pin a patient's home branch (null = back to "most visited"). */
@@ -174,7 +191,8 @@ export interface AudienceOptions {
 
 export interface ResolvedRecipient {
   whatsappConfigId: string;
-  phone: string;
+  /** Phone digits, or the hidden-number chat id (lib/campaigns/shared.ts). */
+  address: string;
   name: string | null;
   source: "CONTACT" | "PASTED";
   profileId: string | null;
@@ -186,7 +204,7 @@ export interface ResolvedRecipient {
 
 export interface ResolvedAudience {
   recipients: ResolvedRecipient[];
-  /** Phones dropped from one list because another list also had them. */
+  /** People dropped from one list because another list also had them. */
   duplicatesMerged: number;
   invalidPasted: string[];
 }
@@ -218,6 +236,7 @@ export async function resolveAudience(
         select: {
           id: true,
           whatsappPhone: true,
+          whatsappUserId: true,
           whatsappName: true,
           userId: true,
           user: { select: { fullName: true } },
@@ -239,20 +258,22 @@ export async function resolveAudience(
   const lastConfig = new Map(lastIn.map((r) => [r.conversationId, r.whatsappConfigId]));
 
   type Candidate = Omit<ResolvedRecipient, "skipReason" | "needsTemplate">;
-  const byPhone = new Map<string, Candidate>();
+  const byAddress = new Map<string, Candidate>();
+  // A contact known by both a phone and a hidden id: an opt-out under either counts.
+  const altAddress = new Map<string, string>();
   let duplicatesMerged = 0;
   const invalidPasted: string[] = [];
 
   const offer = (c: Candidate, preferIfLastChat: boolean) => {
-    const existing = byPhone.get(c.phone);
+    const existing = byAddress.get(c.address);
     if (!existing) {
-      byPhone.set(c.phone, c);
+      byAddress.set(c.address, c);
       return;
     }
     duplicatesMerged++;
     // Keep the contact entry (it has a conversation) and the number it last chatted on.
     if (preferIfLastChat || (existing.source === "PASTED" && c.source === "CONTACT")) {
-      byPhone.set(c.phone, { ...c, name: c.name ?? existing.name });
+      byAddress.set(c.address, { ...c, name: c.name ?? existing.name });
     }
   };
 
@@ -260,13 +281,15 @@ export async function resolveAudience(
     if (!usable.has(list.whatsappConfigId)) continue;
     for (const convId of list.conversationIds) {
       const conv = convById.get(convId);
-      const phone = conv?.whatsappPhone?.replace(/\D/g, "");
-      if (!conv || !phone) continue;
+      const address = conv && contactAddress(conv.whatsappPhone, conv.whatsappUserId);
+      if (!conv || !address) continue;
+      if (conv.whatsappUserId && conv.whatsappUserId !== address)
+        altAddress.set(address, conv.whatsappUserId);
       offer(
         {
           whatsappConfigId: list.whatsappConfigId,
-          phone,
-          name: conv.user?.fullName ?? conv.whatsappName ?? null,
+          address,
+          name: conv.user?.fullName ?? contactName(conv.whatsappName, conv.whatsappUserId),
           source: "CONTACT",
           profileId: conv.userId,
           conversationId: conv.id,
@@ -283,7 +306,7 @@ export async function resolveAudience(
       offer(
         {
           whatsappConfigId: list.whatsappConfigId,
-          phone,
+          address: phone,
           name: null,
           source: "PASTED",
           profileId: null,
@@ -295,7 +318,9 @@ export async function resolveAudience(
   }
 
   // Pasted phones that are already contacts: link them to their conversation.
-  const pastedOnly = [...byPhone.values()].filter((c) => c.source === "PASTED").map((c) => c.phone);
+  const pastedOnly = [...byAddress.values()]
+    .filter((c) => c.source === "PASTED")
+    .map((c) => c.address);
   if (pastedOnly.length) {
     const known = await prisma.conversation.findMany({
       where: { clinicId, whatsappPhone: { in: pastedOnly } },
@@ -308,7 +333,7 @@ export async function resolveAudience(
       },
     });
     for (const k of known) {
-      const c = byPhone.get(k.whatsappPhone!);
+      const c = byAddress.get(k.whatsappPhone!);
       if (c) {
         c.conversationId = k.id;
         c.profileId = k.userId;
@@ -317,20 +342,22 @@ export async function resolveAudience(
     }
   }
 
-  const phones = [...byPhone.keys()];
+  const addresses = [...byAddress.keys()];
   const [optedOut, recent, busy] = await Promise.all([
-    opts.includeOptedOut ? Promise.resolve(new Set<string>()) : optedOutPhones(clinicId, phones),
-    recentlyMessaged(clinicId, phones, opts.cooldownDays),
-    inActiveCampaign(clinicId, phones),
+    opts.includeOptedOut
+      ? Promise.resolve(new Set<string>())
+      : optedOutAddresses(clinicId, [...addresses, ...altAddress.values()]),
+    recentlyMessaged(clinicId, addresses, opts.cooldownDays),
+    inActiveCampaign(clinicId, addresses),
   ]);
 
   // Not on WhatsApp (Evolution only — Meta tells us at send time, 131026).
   const notOnWhatsapp = new Set<string>();
   if (opts.checkWhatsapp && opts.provider === WhatsappProvider.EVOLUTION) {
-    const toCheck = [...byPhone.values()].filter((c) => c.source === "PASTED");
+    const toCheck = [...byAddress.values()].filter((c) => c.source === "PASTED");
     const byConfig = new Map<string, string[]>();
     for (const c of toCheck)
-      byConfig.set(c.whatsappConfigId, [...(byConfig.get(c.whatsappConfigId) ?? []), c.phone]);
+      byConfig.set(c.whatsappConfigId, [...(byConfig.get(c.whatsappConfigId) ?? []), c.address]);
     for (const [configId, list] of byConfig) {
       const instance = configs.find((c) => c.id === configId)?.evolutionInstanceName;
       if (!instance) continue;
@@ -348,7 +375,7 @@ export async function resolveAudience(
   // Official numbers: who is inside the 24h window on their number.
   const windowOpen = new Set<string>();
   if (opts.provider === WhatsappProvider.META_CLOUD) {
-    const convIds = [...byPhone.values()]
+    const convIds = [...byAddress.values()]
       .map((c) => c.conversationId)
       .filter((x): x is string => !!x);
     if (convIds.length) {
@@ -365,17 +392,23 @@ export async function resolveAudience(
     }
   }
 
-  const recipients: ResolvedRecipient[] = [...byPhone.values()].map((c) => ({
+  const isOptedOut = (a: string) => {
+    const alt = altAddress.get(a);
+    return optedOut.has(a) || (!!alt && optedOut.has(alt));
+  };
+  const recipients: ResolvedRecipient[] = [...byAddress.values()].map((c) => ({
     ...c,
-    skipReason: optedOut.has(c.phone)
+    skipReason: isOptedOut(c.address)
       ? CampaignSkipReason.OPTED_OUT
-      : busy.has(c.phone)
-        ? CampaignSkipReason.OTHER_CAMPAIGN
-        : recent.has(c.phone)
-          ? CampaignSkipReason.RECENT
-          : notOnWhatsapp.has(c.phone)
-            ? CampaignSkipReason.NOT_ON_WHATSAPP
-            : null,
+      : !addressFits(c.address, opts.provider)
+        ? CampaignSkipReason.HIDDEN_NUMBER
+        : busy.has(c.address)
+          ? CampaignSkipReason.OTHER_CAMPAIGN
+          : recent.has(c.address)
+            ? CampaignSkipReason.RECENT
+            : notOnWhatsapp.has(c.address)
+              ? CampaignSkipReason.NOT_ON_WHATSAPP
+              : null,
     needsTemplate:
       opts.provider === WhatsappProvider.META_CLOUD &&
       !(c.conversationId && windowOpen.has(`${c.conversationId}:${c.whatsappConfigId}`)),
@@ -384,39 +417,39 @@ export async function resolveAudience(
   return { recipients, duplicatesMerged, invalidPasted };
 }
 
-/** Phones a campaign messaged within the last `days` days. */
+/** Addresses a campaign messaged within the last `days` days. */
 async function recentlyMessaged(
   clinicId: string,
-  phones: string[],
+  addresses: string[],
   days: number
 ): Promise<Set<string>> {
-  if (days <= 0 || phones.length === 0) return new Set();
+  if (days <= 0 || addresses.length === 0) return new Set();
   const rows = await prisma.campaignRecipient.findMany({
     where: {
       clinicId,
-      phone: { in: phones },
+      address: { in: addresses },
       sentAt: { gte: new Date(Date.now() - days * 86400_000) },
     },
-    select: { phone: true },
-    distinct: ["phone"],
+    select: { address: true },
+    distinct: ["address"],
   });
-  return new Set(rows.map((r) => r.phone));
+  return new Set(rows.map((r) => r.address));
 }
 
-/** Phones still waiting to be messaged by another campaign. */
-async function inActiveCampaign(clinicId: string, phones: string[]): Promise<Set<string>> {
-  if (phones.length === 0) return new Set();
+/** Addresses still waiting to be messaged by another campaign. */
+async function inActiveCampaign(clinicId: string, addresses: string[]): Promise<Set<string>> {
+  if (addresses.length === 0) return new Set();
   const rows = await prisma.campaignRecipient.findMany({
     where: {
       clinicId,
-      phone: { in: phones },
+      address: { in: addresses },
       status: { in: [RS.PENDING, RS.PAUSED] },
       campaign: { status: { in: [CS.SCHEDULED, CS.RUNNING, CS.PAUSED] } },
     },
-    select: { phone: true },
-    distinct: ["phone"],
+    select: { address: true },
+    distinct: ["address"],
   });
-  return new Set(rows.map((r) => r.phone));
+  return new Set(rows.map((r) => r.address));
 }
 
 /** A patient's home branch for the patient page: the manual pick, else the

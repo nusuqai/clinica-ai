@@ -3129,6 +3129,9 @@ enum CampaignSkipReason {
   OTHER_CAMPAIGN
   NOT_ON_WHATSAPP
   INVALID
+  // The number is hidden and this kind of sender can't reach that id (an
+  // Evolution "…@lid" from an official number, or a Meta BSUID from Evolution).
+  HIDDEN_NUMBER
 }
 
 enum CampaignRecipientSource {
@@ -3145,6 +3148,8 @@ enum MarketingOptOutSource {
   META
   // Added by staff on the opted-out page.
   STAFF
+  // The AI understood a stop request in other words (agent/tools/optOut.ts).
+  AI
 }
 
 model Campaign {
@@ -3239,8 +3244,10 @@ model CampaignRecipient {
   campaignId       String                  @db.Uuid
   // The number that sends to them; changes when staff move a paused recipient.
   whatsappConfigId String                  @db.Uuid
-  // wa_id digits (lib/phone.ts normalizePhone).
-  phone            String
+  // Who it goes to (lib/campaigns/shared.ts contactAddress): wa_id digits, or
+  // the chat's id when WhatsApp hides the number (an Evolution "…@lid" or a
+  // Meta BSUID). One key for dedupe, cooldown and opt-outs.
+  address          String
   // Display name at the time (conversation's saved/WhatsApp name or patient name).
   name             String?
   source           CampaignRecipientSource
@@ -3275,11 +3282,11 @@ model CampaignRecipient {
   message        Message?       @relation(fields: [messageId], references: [id], onDelete: SetNull)
   appointments   Appointment[]
 
-  @@unique([campaignId, phone])
+  @@unique([campaignId, address])
   // The sender's "next pending recipient on this number" read.
   @@index([campaignId, whatsappConfigId, status])
   // Cooldown / "in another campaign" / attribution lookups by person.
-  @@index([clinicId, phone, sentAt])
+  @@index([clinicId, address, sentAt])
   @@index([clinicId, status])
   @@index([profileId])
   @@index([conversationId])
@@ -3292,7 +3299,8 @@ model CampaignRecipient {
 model MarketingOptOut {
   id          String                @id @default(uuid()) @db.Uuid
   clinicId    String                @db.Uuid
-  phone       String
+  // Same key as CampaignRecipient.address: digits, or the hidden-number chat id.
+  address     String
   source      MarketingOptOutSource
   // The campaign they were replying to, when known.
   campaignId  String?               @db.Uuid
@@ -3303,7 +3311,7 @@ model MarketingOptOut {
   campaign  Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
   createdBy Profile?  @relation("OptOutCreator", fields: [createdById], references: [id], onDelete: SetNull)
 
-  @@unique([clinicId, phone])
+  @@unique([clinicId, address])
   @@index([campaignId])
   @@map("marketing_opt_outs")
 }

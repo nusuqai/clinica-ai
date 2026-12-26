@@ -66,6 +66,7 @@ export default function AudiencePicker({
   onSelectedChange,
   assignment,
   onOverride,
+  onOverrideMany,
 }: {
   contacts: CampaignContact[];
   branches: { id: string; name: string }[];
@@ -76,6 +77,8 @@ export default function AudiencePicker({
   /** conversationId → the number that will send to them. */
   assignment: Map<string, string>;
   onOverride: (conversationId: string, configId: string) => void;
+  /** Bulk: these people send from `configId`; null = back to automatic. */
+  onOverrideMany: (conversationIds: string[], configId: string | null) => void;
 }) {
   const [query, setQuery] = useState("");
   const [branch, setBranch] = useState("all");
@@ -83,6 +86,8 @@ export default function AudiencePicker({
   const [lastChat, setLastChat] = useState("all");
   const [onlySelected, setOnlySelected] = useState(false);
   const [limit, setLimit] = useState(PAGE);
+  // Remounts the bulk picker so it shows its placeholder again after each use.
+  const [bulkKey, setBulkKey] = useState(0);
 
   const branchName = useMemo(() => new Map(branches.map((b) => [b.id, b.name])), [branches]);
 
@@ -92,7 +97,7 @@ export default function AudiencePicker({
     const qDigits = q.replace(/\D/g, "");
     return contacts.filter((c) => {
       if (onlySelected && !selected.has(c.conversationId)) return false;
-      if (q && !(c.name.toLowerCase().includes(q) || (qDigits && c.phone.includes(qDigits))))
+      if (q && !(c.name.toLowerCase().includes(q) || (qDigits && !!c.phone?.includes(qDigits))))
         return false;
       if (
         branch === "none" ? c.homeBranchId !== null : branch !== "all" && c.homeBranchId !== branch
@@ -204,7 +209,7 @@ export default function AudiencePicker({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2 text-xs">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             size="sm"
@@ -225,6 +230,27 @@ export default function AudiencePicker({
             >
               مسح التحديد
             </Button>
+          )}
+          {numbers.length > 1 && selected.size > 0 && (
+            <Select
+              key={bulkKey}
+              onValueChange={(v) => {
+                onOverrideMany([...selected], v === "auto" ? null : v);
+                setBulkKey((k) => k + 1);
+              }}
+            >
+              <SelectTrigger className="h-8 w-auto gap-2 bg-background text-xs">
+                <SelectValue placeholder={`إرسال المحدد (${selected.size}) من…`} />
+              </SelectTrigger>
+              <SelectContent>
+                {numbers.map((n) => (
+                  <SelectItem key={n.id} value={n.id}>
+                    {numberLabel(n)}
+                  </SelectItem>
+                ))}
+                <SelectItem value="auto">توزيع تلقائي</SelectItem>
+              </SelectContent>
+            </Select>
           )}
         </div>
         <label className="flex cursor-pointer items-center gap-2 text-muted-foreground">
@@ -273,9 +299,18 @@ export default function AudiencePicker({
                     </td>
                     <td className="px-3 py-2">
                       <p className="text-foreground">{c.name}</p>
-                      <p className="text-xs text-muted-foreground" dir="ltr">
-                        +{c.phone}
-                      </p>
+                      {c.phone ? (
+                        <p className="text-xs text-muted-foreground" dir="ltr">
+                          +{c.phone}
+                        </p>
+                      ) : (
+                        <p
+                          className="text-xs text-muted-foreground"
+                          title="واتساب أخفى رقم هذا الشخص، والرسالة تصله على نفس المحادثة"
+                        >
+                          رقم مخفي
+                        </p>
+                      )}
                     </td>
                     <td className="px-3 py-2 text-xs text-muted-foreground">
                       {c.homeBranchId ? (branchName.get(c.homeBranchId) ?? "—") : "—"}

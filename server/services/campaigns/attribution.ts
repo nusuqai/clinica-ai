@@ -6,7 +6,8 @@ import { prisma } from "@/lib/prisma";
  * The campaign message a new booking is credited to (docs/bulk-messages.md
  * §9): the newest campaign message delivered to THIS patient (their profile or
  * their phone) within that campaign's attribution window. Only people we
- * messaged count — not every booking made while a campaign ran.
+ * messaged count — not every booking made while a campaign ran. Shown as the
+ * appointment's campaign label.
  */
 export async function campaignRecipientForBooking(
   clinicId: string,
@@ -22,7 +23,13 @@ export async function campaignRecipientForBooking(
       clinicId,
       status: { in: [RS.SENT, RS.DELIVERED, RS.READ] },
       sentAt: { not: null },
-      OR: [{ profileId: patientId }, ...(phone ? [{ phone }] : [])],
+      // Their profile, their phone, or a chat of theirs (covers hidden-number
+      // chats, where the address is the chat id and not the phone).
+      OR: [
+        { profileId: patientId },
+        { conversation: { userId: patientId } },
+        ...(phone ? [{ address: phone }] : []),
+      ],
     },
     orderBy: { sentAt: "desc" },
     select: { id: true, sentAt: true, campaign: { select: { attributionDays: true } } },

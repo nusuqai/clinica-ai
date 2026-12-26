@@ -182,7 +182,64 @@ export const SKIP_REASON_LABEL: Record<CampaignSkipReason, string> = {
   OTHER_CAMPAIGN: "في حملة أخرى",
   NOT_ON_WHATSAPP: "ليس على واتساب",
   INVALID: "رقم غير صالح",
+  HIDDEN_NUMBER: "رقم مخفي لا يصله هذا الرقم",
 };
+
+// ─── Addresses ───────────────────────────────────────────────────────────────
+// A campaign reaches a person by their wa_id digits, or — when WhatsApp hides
+// the number — by the chat's id: an Evolution "…@lid" or a Meta BSUID. The
+// inbox replies to those ids the same way (lib/whatsapp/transport.ts).
+
+export type AddressKind = "PHONE" | "LID" | "BSUID";
+
+export function addressKind(address: string): AddressKind {
+  if (/^\d+$/.test(address)) return "PHONE";
+  return address.endsWith("@lid") ? "LID" : "BSUID";
+}
+
+/** A conversation's address: its phone, else its hidden-number chat id. */
+export function contactAddress(
+  phone: string | null | undefined,
+  userId: string | null | undefined
+): string | null {
+  const digits = phone?.replace(/\D/g, "");
+  if (digits) return digits;
+  return userId?.trim() || null;
+}
+
+/**
+ * A usable display name. A hidden-number chat often carries its own id digits
+ * as the "name" (WhatsApp sent no profile name) — that is not a name.
+ */
+export function contactName(
+  name: string | null | undefined,
+  userId: string | null | undefined
+): string | null {
+  const n = name?.trim();
+  if (!n) return null;
+  if (userId && n === userId.split("@")[0]) return null;
+  return n;
+}
+
+/** Whether a sender of this kind can reach the address. */
+export function addressFits(address: string, provider: "EVOLUTION" | "META_CLOUD"): boolean {
+  const kind = addressKind(address);
+  return (
+    kind === "PHONE" || (kind === "LID" ? provider === "EVOLUTION" : provider === "META_CLOUD")
+  );
+}
+
+/** What the transport's `to` takes. */
+export function addressRecipient(address: string): { phone: string | null; userId: string | null } {
+  return addressKind(address) === "PHONE"
+    ? { phone: address, userId: null }
+    : { phone: null, userId: address };
+}
+
+/** How the dashboard shows an address. */
+export function formatAddress(address: string): string {
+  return addressKind(address) === "PHONE" ? `+${address}` : "رقم مخفي";
+}
 
 /** The text a recipient gets: the chosen version, plus the opt-out line. */
 export function composeCampaignText(text: string, appendOptOutLine: boolean): string {

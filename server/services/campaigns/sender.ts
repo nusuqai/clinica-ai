@@ -16,6 +16,7 @@ import {
   MAX_CONSECUTIVE_FAILURES,
   RETRY_DELAYS_MIN,
   composeCampaignText,
+  addressRecipient,
 } from "@/lib/campaigns/shared";
 import { sendingWindow } from "@/lib/campaigns/time";
 import { WHATSAPP_WINDOW_MS } from "@/lib/meta/window";
@@ -37,7 +38,7 @@ import {
   getClinicUnitPrices,
   notifyUnitAlert,
 } from "@/server/services/aiCredit";
-import { addOptOut, optedOutPhones } from "./optOut";
+import { addOptOut, optedOutAddresses } from "./optOut";
 import { finishNumberIfEmpty, pauseNumber, startCampaign } from "./lifecycle";
 
 /**
@@ -168,8 +169,8 @@ async function sendNext(campaignId: string, configId: string): Promise<boolean> 
 
   // Someone may have opted out after the campaign was created.
   if (!campaign.includeOptedOut) {
-    const out = await optedOutPhones(campaign.clinicId, [recipient.phone]);
-    if (out.has(recipient.phone)) {
+    const out = await optedOutAddresses(campaign.clinicId, [recipient.address]);
+    if (out.has(recipient.address)) {
       await prisma.campaignRecipient.update({
         where: { id: recipient.id },
         data: { status: RS.SKIPPED, skipReason: CampaignSkipReason.OPTED_OUT },
@@ -277,11 +278,15 @@ async function deliver(
   const conversationId =
     recipient.conversationId ??
     (
-      await resolveConversation(campaign.clinicId, {
-        phone: recipient.phone,
-        userId: null,
-        name: recipient.name ?? recipient.phone,
-      })
+      await resolveConversation(
+        campaign.clinicId,
+        { ...addressRecipient(recipient.address), name: recipient.name ?? "" },
+        transport.provider === "EVOLUTION"
+          ? {
+              savedNameFor: (p) => evolution.findSavedContactName(transport.instanceName, p),
+            }
+          : {}
+      )
     ).id;
 
   // Official: free-form inside the 24h window (cheaper), the template outside.
@@ -381,7 +386,7 @@ async function deliver(
     },
   });
 
-  const to = { phone: recipient.phone };
+  const to = addressRecipient(recipient.address);
   let wamid: string | null;
   try {
     if (useTemplate && transport.provider === "META_CLOUD") {
@@ -558,7 +563,7 @@ async function afterSend(
     if (outcome.reason === CampaignSkipReason.OPTED_OUT) {
       await addOptOut({
         clinicId: campaign.clinicId,
-        phone: recipient.phone,
+        address: recipient.address,
         source: MarketingOptOutSource.META,
         campaignId: campaign.id,
       });

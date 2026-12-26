@@ -23,6 +23,7 @@ import {
   PAUSE_REASON_LABEL,
   RECIPIENT_STATUS_LABEL,
   SKIP_REASON_LABEL,
+  formatAddress,
   formatDuration,
 } from "@/lib/campaigns/shared";
 import type { CampaignDetail } from "@/server/services/campaigns/campaigns";
@@ -84,12 +85,20 @@ export default function CampaignDetailView({
   const [busy, startBusy] = useTransition();
   const live = d.status === "RUNNING" || d.status === "SCHEDULED";
 
-  // Live campaign: refresh the numbers every 15 s.
+  // Live campaign: poll at the campaign's shortest gap between messages (no
+  // number sends faster than that), but not under the sender's 10 s cron tick.
+  // Each tick refreshes the numbers and the recipients table; hidden tabs skip.
+  const pollMs = Math.max(d.settings.gapMinSec, 10) * 1000;
+  const [tick, setTick] = useState(0);
   useEffect(() => {
     if (!live) return;
-    const t = setInterval(() => router.refresh(), 15_000);
+    const t = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      router.refresh();
+      setTick((n) => n + 1);
+    }, pollMs);
     return () => clearInterval(t);
-  }, [live, router]);
+  }, [live, pollMs, router]);
 
   const control = (action: "pause" | "resume" | "cancel") =>
     startBusy(async () => {
@@ -256,7 +265,7 @@ export default function CampaignDetailView({
         ))}
       </div>
 
-      <Recipients campaignId={d.id} numbers={d.numbers} />
+      <Recipients campaignId={d.id} numbers={d.numbers} tick={tick} />
 
       <details className="mt-6 rounded-xl border border-border p-4 text-sm">
         <summary className="cursor-pointer font-medium text-foreground">الرسالة والإعدادات</summary>
@@ -418,9 +427,12 @@ const STATUS_FILTERS: (CampaignRecipientStatus | "all")[] = [
 function Recipients({
   campaignId,
   numbers,
+  tick,
 }: {
   campaignId: string;
   numbers: CampaignDetail["numbers"];
+  /** Bumped by the live poll: re-reads the current page. */
+  tick: number;
 }) {
   const [status, setStatus] = useState<CampaignRecipientStatus | "all">("all");
   const [config, setConfig] = useState("all");
@@ -439,7 +451,7 @@ function Recipients({
       setData(r);
     }, 250);
     return () => clearTimeout(t);
-  }, [campaignId, status, config, query, page]);
+  }, [campaignId, status, config, query, page, tick]);
 
   const phoneOf = new Map(numbers.map((n) => [n.whatsappConfigId, n.phone]));
   const pages = data ? Math.ceil(data.total / data.pageSize) : 0;
@@ -535,7 +547,7 @@ function Recipients({
                   <td className="px-4 py-2.5">
                     <p className="text-foreground">{r.name ?? "—"}</p>
                     <p className="text-xs text-muted-foreground" dir="ltr">
-                      +{r.phone}
+                      {formatAddress(r.address)}
                     </p>
                   </td>
                   <td className="px-4 py-2.5">

@@ -276,7 +276,7 @@ export async function addOptOutsAction(
     if (
       await addOptOut({
         clinicId: ctx.clinic.id,
-        phone,
+        address: phone,
         source: MarketingOptOutSource.STAFF,
         createdById: ctx.user.id,
       })
@@ -287,10 +287,10 @@ export async function addOptOutsAction(
   return { ok: true, added, invalid };
 }
 
-export async function removeOptOutAction(phone: string): Promise<{ ok: true } | Fail> {
+export async function removeOptOutAction(address: string): Promise<{ ok: true } | Fail> {
   const ctx = await getPermittedContext("campaigns");
   if (!ctx) return fail("forbidden");
-  await removeOptOut(ctx.clinic.id, phone);
+  await removeOptOut(ctx.clinic.id, address);
   revalidatePath("/admin/campaigns/opt-outs");
   return { ok: true };
 }

@@ -7,7 +7,7 @@ import {
   Prisma,
 } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { MARKETING_LIMIT_RETRY_HOURS } from "@/lib/campaigns/shared";
+import { MARKETING_LIMIT_RETRY_HOURS, formatAddress } from "@/lib/campaigns/shared";
 import { DELIVERY_RANK, type DeliveryUpdate } from "@/lib/whatsapp/status";
 import { addOptOut, removeOptOut } from "@/server/services/campaigns/optOut";
 import { refundCampaignUnits } from "@/server/services/aiCredit";
@@ -49,7 +49,7 @@ async function applyOne(clinicId: string, u: DeliveryUpdate): Promise<void> {
           id: true,
           status: true,
           campaignId: true,
-          phone: true,
+          address: true,
           unitsCharged: true,
           attempts: true,
         },
@@ -111,7 +111,7 @@ async function recipientFailed(
   r: {
     id: string;
     campaignId: string;
-    phone: string;
+    address: string;
     unitsCharged: Prisma.Decimal | null;
     attempts: number;
   },
@@ -122,7 +122,11 @@ async function recipientFailed(
 
   // It never reached the contact: give the units back.
   if (r.unitsCharged) {
-    await refundCampaignUnits(clinicId, r.unitsCharged, `استرداد رسالة حملة لم تصل (${r.phone})`);
+    await refundCampaignUnits(
+      clinicId,
+      r.unitsCharged,
+      `استرداد رسالة حملة لم تصل (${formatAddress(r.address)})`
+    );
   }
 
   if (code === "131049" && r.attempts <= 1) {
@@ -143,7 +147,7 @@ async function recipientFailed(
   if (code === "131050") {
     await addOptOut({
       clinicId,
-      phone: r.phone,
+      address: r.address,
       source: MarketingOptOutSource.META,
       campaignId: r.campaignId,
     });
@@ -195,7 +199,7 @@ export async function applyMarketingPreferences(
   prefs: { phone: string; stop: boolean }[]
 ): Promise<void> {
   for (const p of prefs) {
-    if (p.stop) await addOptOut({ clinicId, phone: p.phone, source: MarketingOptOutSource.META });
+    if (p.stop) await addOptOut({ clinicId, address: p.phone, source: MarketingOptOutSource.META });
     else await removeOptOut(clinicId, p.phone);
   }
 }
