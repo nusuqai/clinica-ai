@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { HistorySyncStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { inngest } from "@/lib/inngest/client";
-import { HISTORY_IMPORT_DAYS } from "@/server/services/evolutionSync";
 
 /**
  * The saved state of a WhatsApp Web number's chat-history import
@@ -68,17 +67,22 @@ export async function getHistorySyncState(
 }
 
 /** Whether `configId` is one of the clinic's active (linked) WhatsApp Web numbers. */
-async function isEvolutionNumber(clinicId: string, configId: string): Promise<boolean> {
-  const n = await prisma.whatsappConfig.count({
+/** The number's history-upload state, or null when it isn't an active
+ *  WhatsApp Web number of the clinic. */
+async function evolutionNumber(clinicId: string, configId: string) {
+  return prisma.whatsappConfig.findFirst({
     where: { id: configId, clinicId, provider: "EVOLUTION", unlinkedAt: null },
+    select: { historyLinkedAt: true, historyUploadedAt: true },
   });
-  return n > 0;
 }
 
 /**
- * Starts the import in the background. "fresh" re-plans the last 90 days from
- * now (already-imported messages are still skipped); "resume" continues a
- * stopped/failed sync from the first unfinished chat.
+ * Starts the import in the background. "fresh" re-plans ALL the history the
+ * phone sent, with no date limit (already-imported messages are still
+ * skipped); "resume" continues a stopped/failed sync from the first unfinished
+ * chat. Refused while the phone is still uploading its history to Evolution
+ * (lib/evolution/config.ts trackHistoryUpload): the import reads what
+ * Evolution holds when it starts, so it would miss the rest.
  */
 export async function startHistorySync(
   clinicId: string,
@@ -86,8 +90,14 @@ export async function startHistorySync(
   mode: HistorySyncMode,
   opts: { delaySeconds?: number } = {}
 ): Promise<HistorySyncResult> {
-  if (!(await isEvolutionNumber(clinicId, configId))) {
-    return { ok: false, reason: "not_configured" };
+  const number = await evolutionNumber(clinicId, configId);
+  if (!number) return { ok: false, reason: "not_configured" };
+  if (number.historyLinkedAt && !number.historyUploadedAt) {
+    return {
+      ok: false,
+      reason: "error",
+      message: "الهاتف ما زال يرسل سجل المحادثات. انتظر حتى يكتمل ثم ابدأ المزامنة.",
+    };
   }
   const current = await prisma.whatsappHistorySync.findUnique({
     where: { whatsappConfigId: configId },
@@ -113,12 +123,12 @@ export async function startHistorySync(
             whatsappConfigId: configId,
             status: HistorySyncStatus.RUNNING,
             runId,
-            since: new Date(Date.now() - HISTORY_IMPORT_DAYS * 24 * 60 * 60 * 1000),
+            since: new Date(0),
           },
           update: {
             status: HistorySyncStatus.RUNNING,
             runId,
-            since: new Date(Date.now() - HISTORY_IMPORT_DAYS * 24 * 60 * 60 * 1000),
+            since: new Date(0),
             chats: Prisma.DbNull,
             totalChats: 0,
             nextIndex: 0,

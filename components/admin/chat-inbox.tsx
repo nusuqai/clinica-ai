@@ -7,7 +7,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useState, useEffect, useMemo, useRef, useTransition, useCallback, Fragment } from "react";
+import {
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useTransition,
+  useCallback,
+  Fragment,
+} from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -88,7 +97,7 @@ import { EscalateDialog } from "@/components/admin/inbox/escalate-dialog";
 import { MessageNoteDialog } from "@/components/admin/inbox/message-note-dialog";
 import { QuickRepliesPanel, quickReplyFile } from "@/components/admin/inbox/quick-replies";
 import { VoiceRecorder } from "@/components/admin/inbox/voice-recorder";
-import { LocalTime } from "@/components/admin/inbox/shared";
+import { LocalTime, useHydrated } from "@/components/admin/inbox/shared";
 
 const sessionStamp = (d: Date) =>
   d.toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" });
@@ -129,6 +138,8 @@ interface ChatInboxProps {
   /** The conversation id the server rendered for (null = none) — tells a
    *  still-loading thread apart from one that doesn't exist. */
   requestedId: string | null;
+  /** More messages before `messages` (the newest page): load on scroll-up. */
+  hasOlderMessages: boolean;
   /** The clinic's WhatsApp numbers (main first). Staff pick which one a reply
    *  goes out from; the official (Cloud API) one is gated by its 24-hour window,
    *  WhatsApp Web numbers can message a contact at any time. */
@@ -198,6 +209,49 @@ function ThreadSkeleton() {
 /** While a history sync streams in, refresh the inbox at most this often. */
 const IMPORT_REFRESH_MS = 5000;
 
+/** Load the next older page when the thread is scrolled this close to the top. */
+const LOAD_OLDER_PX = 160;
+/** Jumping to a quoted message not loaded yet: give up after this many pages. */
+const JUMP_MAX_PAGES = 20;
+
+const msgTime = (m: { createdAt: Date | string }) => new Date(m.createdAt).getTime();
+
+/** `a` comes before `b` in the thread (time, then id — the server's order). */
+const isBefore = (a: MessageItem, b: MessageItem) =>
+  msgTime(a) < msgTime(b) || (msgTime(a) === msgTime(b) && a.id < b.id);
+
+/**
+ * Lays a freshly read NEWEST page over the thread shown: older pages the
+ * viewer already scrolled to stay, everything from the page's first message
+ * on is replaced (fresh escalation badges, edits, reactions).
+ */
+function mergeNewestPage(prev: MessageItem[], fresh: MessageItem[]): MessageItem[] {
+  if (fresh.length === 0) return fresh;
+  const first = fresh[0];
+  return [...prev.filter((m) => isBefore(m, first)), ...fresh];
+}
+
+/** Local calendar day of a time — the thread's date labels group by it. */
+const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+const weekdayFmt = new Intl.DateTimeFormat("ar-EG", { weekday: "long" });
+const dayMonthFmt = new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "long" });
+const fullDateFmt = new Intl.DateTimeFormat("ar-EG", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
+/** WhatsApp-style date label: اليوم / أمس / the weekday within the last week /
+ *  the date (with the year only when it isn't this year). */
+function dayLabel(d: Date, now = new Date()): string {
+  const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((startOf(now) - startOf(d)) / 86_400_000);
+  if (days === 0) return "اليوم";
+  if (days === 1) return "أمس";
+  if (days > 1 && days < 7) return weekdayFmt.format(d);
+  return d.getFullYear() === now.getFullYear() ? dayMonthFmt.format(d) : fullDateFmt.format(d);
+}
+
 export default function ChatInbox({
   conversations: initialConversations,
   selectedConversation: initialConversation,
@@ -212,6 +266,7 @@ export default function ChatInbox({
   labels: initialLabels,
   teammates,
   requestedId,
+  hasOlderMessages,
   whatsappNumbers,
 }: ChatInboxProps) {
   const router = useRouter();
@@ -234,6 +289,12 @@ export default function ChatInbox({
         : ({} as Record<string, string>),
     [whatsappNumbers]
   );
+  // A thread the patient had with several clinic numbers: show only one
+  // number's messages. Per conversation — opening another chat shows all again.
+  const [numberFilter, setNumberFilter] = useState<{ conversationId: string; id: string } | null>(
+    null
+  );
+
   // List filters live in the URL; realtime refreshes reuse them.
   const filterQuery = searchParams.get("q") ?? "";
   const filterChannel = searchParams.get("channel") ?? "";
@@ -242,6 +303,19 @@ export default function ChatInbox({
 
   const [conversations, setConversations] = useState(initialConversations);
   const [messages, setMessages] = useState(initialMessages);
+  // Paging: older pages load as the thread is scrolled up.
+  const [hasOlder, setHasOlder] = useState(hasOlderMessages);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const loadingOlderRef = useRef(false);
+  // The thread's scroll box. An older page goes in ABOVE what's shown: keep
+  // the view where it was instead of jumping to the bottom.
+  const scrollBoxRef = useRef<HTMLDivElement>(null);
+  const keepScrollRef = useRef<{ height: number; top: number } | null>(null);
+  // A quoted message that had to be paged in: scroll to it once rendered.
+  const pendingJumpRef = useRef<string | null>(null);
+  // Skip the next scroll-to-bottom (an older page was just put above).
+  const skipBottomRef = useRef(false);
+  const hydrated = useHydrated();
   const [internalNotes, setInternalNotes] = useState(initialInternalNotes);
   const [selectedConversation, setSelectedConversation] = useState(initialConversation);
   const [labels, setLabels] = useState(initialLabels);
@@ -335,9 +409,8 @@ export default function ChatInbox({
     replyInputRef.current?.focus();
   };
 
-  /** Scrolls to the quoted message and flashes it. A quote whose target isn't
-   *  in the thread (deleted) just does nothing. */
-  const jumpToMessage = (id: string) => {
+  /** Scrolls to a rendered message and flashes it. */
+  const flashMessage = (id: string) => {
     const el = document.getElementById(`msg-${id}`);
     if (!el) return;
     el.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -345,14 +418,64 @@ export default function ChatInbox({
     setTimeout(() => setHighlightedId((cur) => (cur === id ? null : cur)), 1600);
   };
 
+  /** Scrolls to the quoted message and flashes it, paging older messages in
+   *  when it isn't loaded yet. A quote whose target isn't in the thread
+   *  (deleted, or another number's while filtering) just does nothing. */
+  const jumpToMessage = async (id: string) => {
+    if (document.getElementById(`msg-${id}`)) return flashMessage(id);
+    const conversationId = activeIdRef.current;
+    if (!conversationId || !hasOlder || loadingOlderRef.current) return;
+    loadingOlderRef.current = true;
+    setLoadingOlder(true);
+    try {
+      let loaded = messages;
+      let more: boolean = hasOlder;
+      for (let i = 0; i < JUMP_MAX_PAGES && more && !loaded.some((m) => m.id === id); i++) {
+        const oldest = loaded[0];
+        if (!oldest) break;
+        const page = await fetchMessages(conversationId, {
+          before: { createdAt: oldest.createdAt, id: oldest.id },
+          whatsappConfigId: numberFilterRef.current,
+        });
+        if (!page) return;
+        loaded = [...page.messages, ...loaded];
+        more = page.hasOlder;
+      }
+      if (activeIdRef.current !== conversationId) return;
+      if (loaded.some((m) => m.id === id)) pendingJumpRef.current = id;
+      else skipBottomRef.current = true;
+      const known = new Set(messages.map((m) => m.id));
+      const added = loaded.filter((m) => !known.has(m.id));
+      setMessages((prev) => [...added, ...prev]);
+      setHasOlder(more);
+    } catch (err) {
+      console.error("Failed to load the quoted message:", err);
+    } finally {
+      loadingOlderRef.current = false;
+      setLoadingOlder(false);
+    }
+  };
+
   // Sync when the server re-renders with fresh data.
   useEffect(() => setConversations(initialConversations), [initialConversations]);
   useEffect(() => setLabels(initialLabels), [initialLabels]);
+  // Same thread re-rendered: lay its newest page over what's shown (keeping the
+  // older pages scrolled to); another thread: start from its newest page. While
+  // a number filter is on, the thread is that number's — the server's page
+  // isn't, so it's left out.
+  const shownThreadRef = useRef(initialConversation?.id ?? null);
   useEffect(() => {
-    setMessages(initialMessages);
+    const id = initialConversation?.id ?? null;
+    if (id && id === shownThreadRef.current) {
+      if (!numberFilterRef.current) setMessages((prev) => mergeNewestPage(prev, initialMessages));
+    } else {
+      setMessages(initialMessages);
+      setHasOlder(hasOlderMessages);
+    }
+    shownThreadRef.current = id;
     setInternalNotes(initialInternalNotes);
     setSelectedConversation(initialConversation);
-  }, [initialConversation, initialMessages, initialInternalNotes]);
+  }, [initialConversation, initialMessages, initialInternalNotes, hasOlderMessages]);
 
   // An optimistic bubble is retired once its real row shows up in the server
   // props. Failed and in-flight ones stay put — they're the only record of the
@@ -403,13 +526,37 @@ export default function ChatInbox({
   // Server rows + internal notes (by time), then this thread's optimistic
   // bubbles. A pending entry that already has a row hides that row, so a
   // message that failed to reach WhatsApp renders once — from pending state.
+  // How many of this thread's messages went through each clinic number (the
+  // whole thread, from the server — only one page is loaded at a time).
+  const threadNumberCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    const byNumber = selectedConversation?.messageCountByNumber ?? {};
+    for (const [id, n] of Object.entries(byNumber)) {
+      if (numberLabels[id] && n > 0) counts.set(id, n);
+    }
+    return counts;
+  }, [selectedConversation?.messageCountByNumber, numberLabels]);
+  const activeNumberFilter =
+    numberFilter &&
+    numberFilter.conversationId === activeId &&
+    threadNumberCounts.has(numberFilter.id)
+      ? numberFilter.id
+      : null;
+  // Read by the realtime/refresh callbacks without re-subscribing them.
+  const numberFilterRef = useRef(activeNumberFilter);
+  numberFilterRef.current = activeNumberFilter;
+
   const timeline = useMemo<TimelineItem[]>(() => {
     if (!threadReady) return [];
     const mine = pending.filter((p) => p.conversationId === activeId);
     const superseded = new Set(mine.map((p) => p.serverId).filter((id): id is string => !!id));
     const serverItems: TimelineItem[] = [
       ...messages
-        .filter((m) => !superseded.has(m.id))
+        .filter(
+          (m) =>
+            !superseded.has(m.id) &&
+            (!activeNumberFilter || m.whatsappConfigId === activeNumberFilter)
+        )
         .map((m): RenderedMessage => ({
           kind: "message",
           key: m.id,
@@ -429,15 +576,18 @@ export default function ChatInbox({
           replyTo: m.replyTo,
           notes: m.notes,
         })),
-      ...internalNotes.map((n): RenderedInternalNote => ({
-        kind: "internal",
-        key: `note-${n.id}`,
-        id: n.id,
-        content: n.content,
-        authorId: n.authorId,
-        authorName: n.authorName,
-        createdAt: n.createdAt,
-      })),
+      // Notes from before the oldest loaded message appear with that page.
+      ...internalNotes
+        .filter((n) => !hasOlder || !messages[0] || msgTime(n) >= msgTime(messages[0]))
+        .map((n): RenderedInternalNote => ({
+          kind: "internal",
+          key: `note-${n.id}`,
+          id: n.id,
+          content: n.content,
+          authorId: n.authorId,
+          authorName: n.authorName,
+          createdAt: n.createdAt,
+        })),
     ].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
 
     const optimistic: TimelineItem[] = [
@@ -480,12 +630,86 @@ export default function ChatInbox({
     activeId,
     currentUserName,
     numberLabels,
+    activeNumberFilter,
+    hasOlder,
   ]);
 
-  // Scroll to bottom when the thread changes.
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  // An older page was put above: hold the view on what the viewer was reading.
+  useLayoutEffect(() => {
+    const keep = keepScrollRef.current;
+    const box = scrollBoxRef.current;
+    if (!keep || !box) return;
+    keepScrollRef.current = null;
+    box.scrollTop = box.scrollHeight - keep.height + keep.top;
   }, [timeline]);
+
+  // Scroll to bottom when the thread changes — unless an older page was just
+  // put above, or a quoted message was paged in (scroll to that instead).
+  useEffect(() => {
+    const jump = pendingJumpRef.current;
+    if (jump) {
+      pendingJumpRef.current = null;
+      flashMessage(jump);
+      return;
+    }
+    if (skipBottomRef.current) {
+      skipBottomRef.current = false;
+      return;
+    }
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- flashMessage is stable in effect
+  }, [timeline]);
+
+  /** Loads the page before the oldest message shown and puts it above. */
+  const loadOlder = useCallback(async () => {
+    const conversationId = activeIdRef.current;
+    const oldest = messages[0];
+    if (!conversationId || !oldest || !hasOlder || loadingOlderRef.current) return;
+    loadingOlderRef.current = true;
+    setLoadingOlder(true);
+    try {
+      const page = await fetchMessages(conversationId, {
+        before: { createdAt: oldest.createdAt, id: oldest.id },
+        whatsappConfigId: numberFilterRef.current,
+      });
+      if (!page || activeIdRef.current !== conversationId) return;
+      const box = scrollBoxRef.current;
+      keepScrollRef.current = box ? { height: box.scrollHeight, top: box.scrollTop } : null;
+      skipBottomRef.current = true;
+      setMessages((prev) => {
+        const known = new Set(prev.map((m) => m.id));
+        return [...page.messages.filter((m) => !known.has(m.id)), ...prev];
+      });
+      setHasOlder(page.hasOlder);
+    } catch (err) {
+      console.error("Failed to load older messages:", err);
+    } finally {
+      loadingOlderRef.current = false;
+      setLoadingOlder(false);
+    }
+  }, [messages, hasOlder]);
+
+  // A short page (e.g. a filtered number) can't be scrolled: keep loading until
+  // it fills the box or the thread's start is reached.
+  useEffect(() => {
+    const box = scrollBoxRef.current;
+    if (box && hasOlder && !loadingOlder && box.scrollHeight <= box.clientHeight + LOAD_OLDER_PX) {
+      void loadOlder();
+    }
+  }, [timeline, hasOlder, loadingOlder, loadOlder]);
+
+  /** Shows the newest page of the open thread for a number filter (null = all). */
+  const showNumber = useCallback(async (conversationId: string, configId: string | null) => {
+    setNumberFilter(configId ? { conversationId, id: configId } : null);
+    try {
+      const page = await fetchMessages(conversationId, { whatsappConfigId: configId });
+      if (!page || activeIdRef.current !== conversationId) return;
+      setMessages(page.messages);
+      setHasOlder(page.hasOlder);
+    } catch (err) {
+      console.error("Failed to load the number's messages:", err);
+    }
+  }, []);
 
   // Several refreshes can be in flight (realtime bursts); only the newest may
   // write, so a slow, older response can't overwrite a fresher list.
@@ -517,11 +741,15 @@ export default function ChatInbox({
       try {
         const [detail, msgs] = await Promise.all([
           fetchConversationDetail(activeId),
-          opts.messages ? fetchMessages(activeId) : Promise.resolve(null),
+          opts.messages
+            ? fetchMessages(activeId, { whatsappConfigId: numberFilterRef.current })
+            : Promise.resolve(null),
         ]);
         if (detail)
           setSelectedConversation((cur) => (cur?.id === detail.id || !cur ? detail : cur));
-        if (msgs && activeIdRef.current === activeId) setMessages(msgs);
+        if (msgs && activeIdRef.current === activeId) {
+          setMessages((prev) => mergeNewestPage(prev, msgs.messages));
+        }
       } catch (err) {
         console.error("Failed to reload conversation:", err);
       }
@@ -666,8 +894,13 @@ export default function ChatInbox({
         });
       }
 
-      // Append to the thread only if it's the open conversation.
-      if (row.conversationId === activeId) {
+      // Append to the thread only if it's the open conversation (and, while a
+      // number filter is on, that number's).
+      const filtered = numberFilterRef.current;
+      if (
+        row.conversationId === activeId &&
+        (!filtered || (row.whatsappConfigId ?? null) === filtered)
+      ) {
         // Carry voice/media metadata through so an attachment shows live, not
         // only after a reload.
         const meta = row.metadata as AgentMessageMetadata | null;
@@ -726,9 +959,11 @@ export default function ChatInbox({
         // which the bare realtime row can't carry. Refetch the thread so the
         // "escalated" badge + resolve button appear live, no manual refresh.
         if (row.senderType === SenderType.USER) {
-          fetchMessages(row.conversationId)
+          fetchMessages(row.conversationId, { whatsappConfigId: numberFilterRef.current })
             .then((fresh) => {
-              if (fresh?.length && activeIdRef.current === row.conversationId) setMessages(fresh);
+              if (fresh?.messages.length && activeIdRef.current === row.conversationId) {
+                setMessages((prev) => mergeNewestPage(prev, fresh.messages));
+              }
             })
             .catch((err) => console.error("Failed to refresh messages:", err));
         }
@@ -1415,6 +1650,7 @@ export default function ChatInbox({
   const replyBlocked = !internalMode && isOutsideWindow;
 
   let lastSessionId: string | null = null;
+  let lastDay = "";
 
   return (
     <Card className="-m-4 flex h-[calc(100dvh-4rem)] overflow-hidden rounded-none border-0 md:m-0 md:h-[calc(100vh-7rem)] md:rounded-2xl md:border">
@@ -1470,28 +1706,104 @@ export default function ChatInbox({
               }
             />
 
+            {/* A thread with several clinic numbers: show one number's messages. */}
+            {threadNumberCounts.size > 1 && selectedConversation && (
+              <div className="flex flex-shrink-0 items-center gap-1.5 overflow-x-auto border-b border-border px-3 py-2 md:px-5">
+                <Phone className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />
+                {[
+                  { id: null, label: "كل الأرقام", count: selectedConversation.messageCount },
+                  ...whatsappNumbers
+                    .filter((n) => threadNumberCounts.has(n.id))
+                    .map((n) => ({
+                      id: n.id,
+                      label: n.label,
+                      count: threadNumberCounts.get(n.id)!,
+                    })),
+                ].map((opt) => {
+                  const on = activeNumberFilter === opt.id;
+                  return (
+                    <button
+                      key={opt.id ?? "all"}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => {
+                        const conversationId = selectedConversation.id;
+                        if (on) return;
+                        void showNumber(conversationId, opt.id);
+                        // Replying while viewing one number goes out from it.
+                        if (opt.id && sendableNumbers.some((n) => n.id === opt.id)) {
+                          setSendFromPick({ conversationId, id: opt.id });
+                        }
+                      }}
+                      className={cn(
+                        "flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 font-sans text-xs transition-colors",
+                        on
+                          ? "border-primary bg-primary/10 font-medium text-primary"
+                          : "border-border text-muted-foreground hover:bg-muted hover:text-foreground"
+                      )}
+                    >
+                      <span dir="auto">{opt.label}</span>
+                      <span className="tabular-nums opacity-70">{opt.count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             {/* Messages + staff-only notes */}
-            <div className="flex-1 space-y-3 overflow-y-auto px-3 py-4 md:px-5">
+            <div
+              ref={scrollBoxRef}
+              onScroll={(e) => {
+                if (e.currentTarget.scrollTop < LOAD_OLDER_PX) void loadOlder();
+              }}
+              className="flex-1 space-y-3 overflow-y-auto px-3 py-4 md:px-5"
+            >
+              {loadingOlder && (
+                <div className="flex justify-center py-1">
+                  <Spinner className="h-4 w-4 text-muted-foreground" />
+                </div>
+              )}
+              {!hasOlder && messages.length > 0 && (
+                <p className="pb-1 text-center font-sans text-[10px] text-muted-foreground">
+                  بداية المحادثة
+                </p>
+              )}
               {timeline.length === 0 && (
                 <p className="py-8 text-center font-sans text-xs text-muted-foreground">
                   لا توجد رسائل في هذه المحادثة
                 </p>
               )}
               {timeline.map((item) => {
+                // A date label where the day changes (local time, so only after
+                // hydration — the server doesn't know the viewer's time zone).
+                const at = new Date(item.createdAt);
+                const day = hydrated ? dayKey(at) : "";
+                const dateLabel =
+                  hydrated && day !== lastDay ? (
+                    <div className="sticky top-0 z-10 flex justify-center py-1">
+                      <span className="rounded-full border border-border bg-background/95 px-3 py-0.5 font-sans text-[11px] font-medium text-muted-foreground shadow-sm backdrop-blur">
+                        {dayLabel(at)}
+                      </span>
+                    </div>
+                  ) : null;
+                lastDay = day;
                 if (item.kind === "internal") {
                   return (
-                    <InternalNoteBubble
-                      key={item.key}
-                      note={item}
-                      currentUserId={currentUserId}
-                      onDelete={handleDeleteInternalNote}
-                    />
+                    <Fragment key={item.key}>
+                      {dateLabel}
+                      <InternalNoteBubble
+                        note={item}
+                        currentUserId={currentUserId}
+                        onDelete={handleDeleteInternalNote}
+                      />
+                    </Fragment>
                   );
                 }
                 const showDivider = !!item.sessionId && item.sessionId !== lastSessionId;
                 if (item.sessionId) lastSessionId = item.sessionId;
                 return (
                   <Fragment key={item.key}>
+                    {dateLabel}
                     {showDivider && (
                       <div className="flex items-center gap-2 py-1" dir="rtl">
                         <Separator className="flex-1" />

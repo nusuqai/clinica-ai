@@ -14,7 +14,7 @@ import {
   Trash2,
   Unlink,
 } from "lucide-react";
-import type { EvolutionStatus } from "@/lib/evolution/config";
+import type { EvolutionStatus, HistoryUpload } from "@/lib/evolution/config";
 import type { HistorySyncState } from "@/server/services/evolutionHistorySync";
 import type {
   DeleteNumberResult,
@@ -31,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Spinner } from "@/components/ui/spinner";
 import {
   Select,
   SelectContent,
@@ -41,6 +42,10 @@ import {
 
 /** How often to refresh the QR / link state while a phone is being linked. */
 const POLL_MS = 4000;
+/** Once linked: how often to re-check the phone's history upload / the import. */
+const LINKED_POLL_MS = 10_000;
+
+const countFmt = new Intl.NumberFormat("ar-EG");
 
 /**
  * What the number cards call, scoped to one clinic — the platform console binds
@@ -56,7 +61,7 @@ export interface WhatsappNumberActions {
     branchId?: string | null
   ) => Promise<EvolutionStartResult>;
   status: (configId: string) => Promise<EvolutionStatusResult>;
-  /** Start the chat-history import: a fresh 90 days, or resume a stopped one. */
+  /** Start the chat-history import: all of it afresh, or resume a stopped one. */
   sync: (configId: string, mode: "fresh" | "resume") => Promise<EvolutionSyncResult>;
   stopSync: (configId: string) => Promise<EvolutionSyncResult>;
   /** Log the phone out; the number's conversations stay in the inbox. */
@@ -162,17 +167,19 @@ export default function EvolutionConnection({
     }
   }, [configId, readStatus]);
 
-  // Poll while linking or while a history sync runs (its progress); otherwise
-  // one read is enough.
+  // Poll while linking, while the phone still uploads its history, or while an
+  // import runs (their progress); otherwise one read is enough.
   const syncRunning = sync?.status === "RUNNING";
+  const uploading = status?.historyUpload?.state === "receiving";
   useEffect(() => {
     // An unlinked number has no live session to poll.
     if (!configured || unlinked) return;
     void refresh();
-    if (status?.state === "open" && !syncRunning) return;
-    const t = setInterval(() => void refresh(), POLL_MS);
+    const open = status?.state === "open";
+    if (open && !syncRunning && !uploading) return;
+    const t = setInterval(() => void refresh(), open ? LINKED_POLL_MS : POLL_MS);
     return () => clearInterval(t);
-  }, [configured, unlinked, refresh, status?.state, syncRunning]);
+  }, [configured, unlinked, refresh, status?.state, syncRunning, uploading]);
 
   const start = async () => {
     setBusy(true);
@@ -184,7 +191,13 @@ export default function EvolutionConnection({
       return;
     }
     setPairingCode(res.pairingCode);
-    setStatus({ state: "connecting", qrDataUrl: res.qrDataUrl, phone: null, profileName: null });
+    setStatus({
+      state: "connecting",
+      qrDataUrl: res.qrDataUrl,
+      phone: null,
+      profileName: null,
+      historyUpload: null,
+    });
     if (!configId) onStarted(res.configId);
     else if (unlinked) {
       // Re-linked: active again, its kept conversations are its own again.
@@ -432,7 +445,13 @@ export default function EvolutionConnection({
       )}
 
       {linked && (
-        <HistorySyncPanel sync={sync} busy={syncBusy} onStart={startSync} onStop={stopSync} />
+        <HistorySyncPanel
+          sync={sync}
+          upload={status?.historyUpload ?? null}
+          busy={syncBusy}
+          onStart={startSync}
+          onStop={stopSync}
+        />
       )}
 
       {message && (
@@ -493,19 +512,24 @@ const dateFmt = new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium", timeStyl
 
 /**
  * The chat-history import: progress + stop while running; when a previous sync
- * stopped part-way, the choice to continue it or start the last 90 days over.
+ * stopped part-way, the choice to continue it or start over. While the phone
+ * is still uploading its history to the linked device, that comes first and
+ * the import waits (it reads only what has arrived when it starts).
  */
 function HistorySyncPanel({
   sync,
+  upload,
   busy,
   onStart,
   onStop,
 }: {
   sync: HistorySyncState | null;
+  upload: HistoryUpload | null;
   busy: boolean;
   onStart: (mode: "fresh" | "resume") => void;
   onStop: () => void;
 }) {
+  const waiting = upload?.state === "receiving";
   const progress =
     sync && sync.totalChats > 0
       ? `${sync.doneChats} من ${sync.totalChats} محادثة · ${sync.messagesImported} رسالة`
@@ -517,6 +541,29 @@ function HistorySyncPanel({
         <History className="h-4 w-4 text-accent" />
         مزامنة المحادثات السابقة
       </p>
+
+      {waiting && (
+        <div className="flex items-start gap-2 rounded-md bg-muted px-3 py-2.5">
+          <Spinner className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-accent" />
+          <div className="space-y-0.5 text-xs leading-relaxed">
+            <p className="font-medium text-foreground">
+              الهاتف ما زال يرسل سجل المحادثات…{" "}
+              <span className="tabular-nums">{countFmt.format(upload.received)}</span> رسالة حتى
+              الآن
+            </p>
+            <p className="text-muted-foreground">
+              أبقِ واتساب مفتوحاً على الهاتف والشاشة تعمل حتى يكتمل. تصبح المزامنة متاحة تلقائياً
+              بعد توقف وصول رسائل جديدة لبضع دقائق.
+            </p>
+          </div>
+        </div>
+      )}
+      {upload?.state === "done" && upload.received > 0 && sync === null && (
+        <p className="text-xs text-muted-foreground">
+          اكتمل استلام سجل المحادثات من الهاتف (
+          <span className="tabular-nums">{countFmt.format(upload.received)}</span> رسالة).
+        </p>
+      )}
 
       {sync?.status === "RUNNING" ? (
         <>
@@ -542,10 +589,16 @@ function HistorySyncPanel({
             {sync.status === "FAILED" ? "تعثّرت" : "توقفت"} المزامنة السابقة (بدأت{" "}
             {dateFmt.format(new Date(sync.startedAt))})
             {progress ? ` بعد ${progress}` : " قبل بدء نقل المحادثات"}. هل تريد متابعتها من حيث
-            توقفت، أم بدء مزامنة جديدة لآخر 90 يوماً؟
+            توقفت، أم بدء مزامنة جديدة لكل المحادثات؟
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" onClick={() => onStart("resume")} loading={busy}>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => onStart("resume")}
+              loading={busy}
+              disabled={waiting}
+            >
               {!busy && <Play />}
               متابعة المزامنة السابقة
             </Button>
@@ -554,10 +607,10 @@ function HistorySyncPanel({
               variant="outline"
               size="sm"
               onClick={() => onStart("fresh")}
-              disabled={busy}
+              disabled={busy || waiting}
             >
               <RefreshCw />
-              بدء مزامنة جديدة (آخر 90 يوماً)
+              بدء مزامنة جديدة (كل المحادثات)
             </Button>
           </div>
         </>
@@ -567,8 +620,8 @@ function HistorySyncPanel({
             {sync?.status === "COMPLETED" && sync.finishedAt
               ? `اكتملت آخر مزامنة في ${dateFmt.format(new Date(sync.finishedAt))}${progress ? ` (${progress})` : ""}. `
               : ""}
-            تنقل محادثات آخر 90 يوماً من هاتف العيادة إلى صندوق الرسائل، في الخلفية، ويمكنك إيقافها
-            في أي وقت.
+            تنقل كل المحادثات الفردية التي أرسلها هاتف العيادة إلى صندوق الرسائل، في الخلفية، ويمكنك
+            إيقافها في أي وقت.
           </p>
           <Button
             type="button"
@@ -576,9 +629,10 @@ function HistorySyncPanel({
             size="sm"
             onClick={() => onStart("fresh")}
             loading={busy}
+            disabled={waiting}
           >
             {!busy && <History />}
-            مزامنة المحادثات (آخر 90 يوماً)
+            مزامنة كل المحادثات
           </Button>
         </>
       )}

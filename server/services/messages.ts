@@ -171,6 +171,11 @@ export interface ConversationDetail {
   /** The contact's last inbound message time per clinic number (ISO), for the
    *  official number's own 24-hour window. */
   lastInboundAtByNumber: Record<string, string>;
+  /** How many of the thread's messages (that the viewer may see) went through
+   *  each clinic number — the thread's number filter, which pages server-side. */
+  messageCountByNumber: Record<string, number>;
+  /** All the thread's messages the viewer may see. */
+  messageCount: number;
   /** Inbox utilities, from the viewer's point of view. */
   pinned: boolean;
   labelIds: string[];
@@ -406,16 +411,54 @@ export async function getUnresolvedEscalationConversationIds(
   return rows.map((r) => r.conversationId);
 }
 
-export async function getMessages(
+/** Messages per page of a thread: the newest page opens it, older pages load
+ *  as the viewer scrolls up. */
+export const MESSAGE_PAGE_SIZE = 50;
+
+/** One page of a thread, oldest → newest; `hasOlder` = more before it. */
+export interface MessagePage {
+  messages: MessageItem[];
+  hasOlder: boolean;
+}
+
+export interface MessagePageQuery {
+  /** The oldest message already shown: return the page before it. Omitted =
+   *  the newest page. */
+  before?: { createdAt: Date | string; id: string } | null;
+  /** Only messages that went through this clinic number. */
+  whatsappConfigId?: string | null;
+}
+
+export async function getMessagePage(
   conversationId: string,
   /** The viewer — only their private notes (plus the team's) are attached. */
   viewerId: string | null = null,
   /** Branch-limited staff see only their branches' part of the conversation. */
-  scope: InboxNumberScope = null
-): Promise<MessageItem[]> {
-  const messages = await prisma.message.findMany({
-    where: { conversationId, ...messageScopeWhere(scope) },
-    orderBy: { createdAt: "asc" },
+  scope: InboxNumberScope = null,
+  query: MessagePageQuery = {}
+): Promise<MessagePage> {
+  const before = query.before
+    ? { createdAt: new Date(query.before.createdAt), id: query.before.id }
+    : null;
+  const rows = await prisma.message.findMany({
+    where: {
+      conversationId,
+      AND: [
+        messageScopeWhere(scope),
+        query.whatsappConfigId ? { whatsappConfigId: query.whatsappConfigId } : {},
+        before
+          ? {
+              OR: [
+                { createdAt: { lt: before.createdAt } },
+                { createdAt: before.createdAt, id: { lt: before.id } },
+              ],
+            }
+          : {},
+      ],
+    },
+    // Newest first to cut the page, then flipped back to reading order.
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: MESSAGE_PAGE_SIZE + 1,
     include: {
       notes: {
         where: viewerId ? visibleNoteWhere(viewerId) : { visibility: "CLINIC" },
@@ -437,16 +480,19 @@ export async function getMessages(
     },
   });
 
-  // Open, message-linked escalations for this conversation → per-message badge.
+  const hasOlder = rows.length > MESSAGE_PAGE_SIZE;
+  const messages = rows.slice(0, MESSAGE_PAGE_SIZE).reverse();
+
+  // Open, message-linked escalations on this page → per-message badge.
   const openEscalations = await prisma.escalation.findMany({
-    where: { conversationId, resolvedAt: null, messageId: { not: null } },
+    where: { conversationId, resolvedAt: null, messageId: { in: messages.map((m) => m.id) } },
     select: { id: true, messageId: true, reason: true },
   });
   const escalationByMessage = new Map(
     openEscalations.map((e) => [e.messageId as string, { id: e.id, reason: e.reason }])
   );
 
-  return messages.map((m) => {
+  const items = messages.map((m): MessageItem => {
     const meta = m.metadata as AgentMessageMetadata | null;
     const voice = meta?.voice;
     const media = meta?.media;
@@ -521,6 +567,7 @@ export async function getMessages(
         : {}),
     };
   });
+  return { messages: items, hasOlder };
 }
 
 export async function getConversationDetail(
@@ -561,24 +608,36 @@ export async function getConversationDetail(
   });
   if (!c) return null;
   const latestSession = c.sessions[0];
-  const [reminders, staffAlerts, lastWhatsappConfigId, inboundByNumber] = await Promise.all([
-    listConversationReminders(c.id, me),
-    listOpenConversationAlerts(c.id),
-    c.channel === Channel.WHATSAPP
-      ? lastUsedWhatsappConfigId(c.id, undefined, scope)
-      : Promise.resolve(null),
-    c.channel === Channel.WHATSAPP
-      ? prisma.message.groupBy({
-          by: ["whatsappConfigId"],
-          where: {
-            conversationId: c.id,
-            senderType: SenderType.USER,
-            whatsappConfigId: scope === null ? { not: null } : { in: [...scope] },
-          },
-          _max: { createdAt: true },
-        })
-      : Promise.resolve([]),
-  ]);
+  const [reminders, staffAlerts, lastWhatsappConfigId, inboundByNumber, byNumber, messageCount] =
+    await Promise.all([
+      listConversationReminders(c.id, me),
+      listOpenConversationAlerts(c.id),
+      c.channel === Channel.WHATSAPP
+        ? lastUsedWhatsappConfigId(c.id, undefined, scope)
+        : Promise.resolve(null),
+      c.channel === Channel.WHATSAPP
+        ? prisma.message.groupBy({
+            by: ["whatsappConfigId"],
+            where: {
+              conversationId: c.id,
+              senderType: SenderType.USER,
+              whatsappConfigId: scope === null ? { not: null } : { in: [...scope] },
+            },
+            _max: { createdAt: true },
+          })
+        : Promise.resolve([]),
+      c.channel === Channel.WHATSAPP
+        ? prisma.message.groupBy({
+            by: ["whatsappConfigId"],
+            where: {
+              conversationId: c.id,
+              whatsappConfigId: scope === null ? { not: null } : { in: [...scope] },
+            },
+            _count: { _all: true },
+          })
+        : Promise.resolve([]),
+      prisma.message.count({ where: { conversationId: c.id, ...messageScopeWhere(scope) } }),
+    ]);
   return {
     id: c.id,
     channel: c.channel,
@@ -606,6 +665,10 @@ export async function getConversationDetail(
         .filter((g) => g.whatsappConfigId && g._max.createdAt)
         .map((g) => [g.whatsappConfigId!, g._max.createdAt!.toISOString()])
     ),
+    messageCountByNumber: Object.fromEntries(
+      byNumber.filter((g) => g.whatsappConfigId).map((g) => [g.whatsappConfigId!, g._count._all])
+    ),
+    messageCount,
     pinned: c.pins.length > 0,
     labelIds: c.labels.map((l) => l.labelId),
     assignedTo: c.assignedTo ? { id: c.assignedTo.id, name: c.assignedTo.fullName } : null,

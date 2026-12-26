@@ -16,6 +16,10 @@ export interface DeliveryUpdate {
   errorCode?: string;
   errorMessage?: string;
   at: Date;
+  /** Evolution: the contact's hidden-number id (`…@lid`) when the receipt came
+   *  back keyed by it. A message sent to a phone gets its receipt keyed by the
+   *  contact's LID: the one place that links the two before they reply. */
+  contactLid?: string;
 }
 
 /** Higher = further along. A late "delivered" never undoes a "read". */
@@ -136,7 +140,13 @@ export function parseEvolutionStatuses(payload: Obj): DeliveryUpdate[] {
     const status = d.status ?? obj(d.update)?.status;
     const state = status === undefined ? undefined : EVOLUTION_STATES[String(status)];
     if (!id || !state) continue;
-    out.push({ providerMessageId: id, state, at: new Date() });
+    const remoteJid = str(d.remoteJid) ?? str(key?.remoteJid);
+    out.push({
+      providerMessageId: id,
+      state,
+      at: new Date(),
+      ...(remoteJid?.endsWith("@lid") ? { contactLid: remoteJid } : {}),
+    });
   }
   return out;
 }

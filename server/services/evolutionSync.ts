@@ -32,9 +32,6 @@ import type { MediaAttachmentMetadata } from "@/agent/types";
  * redelivered webhook never duplicates a message.
  */
 
-/** How far back the history import reaches. */
-export const HISTORY_IMPORT_DAYS = 90;
-
 /** Inbox text for a message we store without its media bytes. */
 function placeholderContent(message: InboundWhatsAppMessage): string | null {
   const withCaption = (placeholder: string, caption?: string) =>

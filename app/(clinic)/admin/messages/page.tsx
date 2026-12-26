@@ -5,7 +5,7 @@ import ChatInbox from "@/components/admin/chat-inbox";
 import {
   getConversations,
   getConversationDetail,
-  getMessages,
+  getMessagePage,
   markConversationRead,
 } from "@/server/services/messages";
 import {
@@ -58,12 +58,13 @@ export default async function AdminMessagesPage({ searchParams }: PageProps) {
       getWhatsappNumbers(clinic.id),
     ]);
   // Only read the thread once the conversation is confirmed to be this clinic's.
-  const [messages, internalNotes] = selectedConversation
+  // The newest page; older pages load as the thread is scrolled up.
+  const [messagePage, internalNotes] = selectedConversation
     ? await Promise.all([
-        getMessages(selectedConversation.id, user.id, scope),
+        getMessagePage(selectedConversation.id, user.id, scope),
         listInternalNotes(selectedConversation.id),
       ])
-    : [[], []];
+    : [{ messages: [], hasOlder: false }, []];
 
   // id → name for the team, so a colleague's reply arriving over realtime (a
   // bare row with only senderId) can still be labelled with who sent it.
@@ -84,7 +85,8 @@ export default async function AdminMessagesPage({ searchParams }: PageProps) {
         <ChatInbox
           conversations={conversations}
           selectedConversation={selectedConversation}
-          messages={messages}
+          messages={messagePage.messages}
+          hasOlderMessages={messagePage.hasOlder}
           internalNotes={internalNotes}
           clinicId={clinic.id}
           currentUserId={user.id}

@@ -11,8 +11,10 @@ import {
 import {
   EvolutionApiError,
   connectInstance,
+  countMessagesBefore,
   createInstance,
   destroyInstance,
+  disableFullHistory,
   getConnectionState,
   getInstanceOwner,
   type ConnectionState,
@@ -145,6 +147,17 @@ export async function startEvolutionConnection(
       evolutionWebhookUrl(row.webhookToken),
       number?.replace(/\D/g, "") || undefined
     );
+    // A fresh link: the phone will upload its history again from scratch.
+    const now = new Date();
+    await prisma.whatsappConfig.update({
+      where: { id: row.id },
+      data: {
+        historyLinkedAt: now,
+        historyReceived: 0,
+        historyGrewAt: now,
+        historyUploadedAt: null,
+      },
+    });
     return { ...qr, configId: row.id };
   } catch (err) {
     // Don't leave a row pointing at an instance that was never created.
@@ -172,6 +185,70 @@ export interface EvolutionStatus {
   /** The linked phone, once `state` is "open". */
   phone: string | null;
   profileName: string | null;
+  /** The phone's chat-history upload since linking; null when not linked. */
+  historyUpload: HistoryUpload | null;
+}
+
+/**
+ * The phone's chat-history upload to the linked device. "receiving" while the
+ * count of history messages keeps growing; "done" once it has held still for
+ * HISTORY_UPLOAD_QUIET_MS — only then is the import worth starting (it reads
+ * what Evolution holds at that moment).
+ */
+export interface HistoryUpload {
+  state: "receiving" | "done";
+  /** History messages (every chat type) Evolution holds so far. */
+  received: number;
+}
+
+/** No new history for this long = the phone has finished sending. */
+export const HISTORY_UPLOAD_QUIET_MS = 3 * 60_000;
+/** A phone with no history at all: done after this long since linking. */
+const HISTORY_UPLOAD_EMPTY_MS = 10 * 60_000;
+/** WhatsApp can pause an upload (the app went to the background) and resume
+ *  it later: keep watching this long after "done", and go back to
+ *  "receiving" if more arrives. */
+const HISTORY_UPLOAD_WATCH_MS = 30 * 60_000;
+
+type EvolutionRow = NonNullable<Awaited<ReturnType<typeof findEvolutionNumber>>>;
+
+/**
+ * Updates a linked number's history-upload progress from Evolution's count of
+ * messages dated before the link, and reports it. When the upload finishes,
+ * full-history sync is switched off for the number (see disableFullHistory).
+ */
+async function trackHistoryUpload(row: EvolutionRow): Promise<HistoryUpload | null> {
+  if (!row.historyLinkedAt) return null;
+  const done = (received: number): HistoryUpload => ({ state: "done", received });
+  const now = Date.now();
+  if (row.historyUploadedAt && now - row.historyUploadedAt.getTime() > HISTORY_UPLOAD_WATCH_MS) {
+    return done(row.historyReceived);
+  }
+
+  const received = await countMessagesBefore(row.evolutionInstanceName, row.historyLinkedAt);
+  if (received > row.historyReceived) {
+    await prisma.whatsappConfig.update({
+      where: { id: row.id },
+      data: { historyReceived: received, historyGrewAt: new Date(), historyUploadedAt: null },
+    });
+    return { state: "receiving", received };
+  }
+  if (row.historyUploadedAt) return done(received);
+
+  const quietFor = now - (row.historyGrewAt ?? row.historyLinkedAt).getTime();
+  const linkedFor = now - row.historyLinkedAt.getTime();
+  const finished =
+    quietFor >= HISTORY_UPLOAD_QUIET_MS && (received > 0 || linkedFor >= HISTORY_UPLOAD_EMPTY_MS);
+  if (!finished) return { state: "receiving", received };
+
+  await prisma.whatsappConfig.update({
+    where: { id: row.id },
+    data: { historyUploadedAt: new Date() },
+  });
+  await disableFullHistory(row.evolutionInstanceName).catch((err) =>
+    console.error("[evolution] failed to switch full-history sync off:", err)
+  );
+  return done(received);
 }
 
 /** Live status of one number, polled by the settings UI while it is open. */
@@ -190,7 +267,13 @@ export async function getEvolutionStatus(
     // was made against another server): it's simply not linked — "start" again
     // recreates it.
     if (err instanceof EvolutionApiError && err.status === 404) {
-      return { state: "close", qrDataUrl: null, phone: null, profileName: null };
+      return {
+        state: "close",
+        qrDataUrl: null,
+        phone: null,
+        profileName: null,
+        historyUpload: null,
+      };
     }
     throw err;
   }
@@ -199,11 +282,21 @@ export async function getEvolutionStatus(
     if (owner.phone && owner.phone !== row.phone) {
       await adoptLinkedPhone(clinicId, row.id, owner.phone);
     }
-    return { state, qrDataUrl: null, ...owner };
+    const historyUpload = await trackHistoryUpload(row).catch((err) => {
+      console.error("[evolution] history-upload check failed:", err);
+      return null;
+    });
+    return { state, qrDataUrl: null, ...owner, historyUpload };
   }
   // While "connecting", /instance/connect just returns the current QR.
   const qr = await connectInstance(name).catch(() => null);
-  return { state, qrDataUrl: qr?.qrDataUrl ?? null, phone: null, profileName: null };
+  return {
+    state,
+    qrDataUrl: qr?.qrDataUrl ?? null,
+    phone: null,
+    profileName: null,
+    historyUpload: null,
+  };
 }
 
 /**

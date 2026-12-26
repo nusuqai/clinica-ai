@@ -5,13 +5,14 @@ import {
   countNeedsMe,
   getConversations,
   getConversationDetail,
-  getMessages,
+  getMessagePage,
 } from "@/server/services/messages";
 import type {
   ConversationFilters,
   ConversationSummary,
   ConversationDetail,
-  MessageItem,
+  MessagePage,
+  MessagePageQuery,
 } from "@/server/services/messages";
 import { listInternalNotes, type InternalNoteItem } from "@/server/services/inbox";
 
@@ -48,10 +49,14 @@ export async function fetchConversationDetail(
   );
 }
 
-/** Reloads a conversation's messages — used to pick up server-derived state that
- *  a bare realtime row doesn't carry (e.g. a per-message escalation), so the
- *  "escalated" badge + resolve button appear live without a manual refresh. */
-export async function fetchMessages(conversationId: string): Promise<MessageItem[] | null> {
+/** One page of a conversation's messages: the newest (to refresh what a bare
+ *  realtime row can't carry, e.g. a per-message escalation badge), or with
+ *  `query.before` the page before the oldest one shown (scrolling up). With
+ *  `query.whatsappConfigId`, only that clinic number's messages. */
+export async function fetchMessages(
+  conversationId: string,
+  query: MessagePageQuery = {}
+): Promise<MessagePage | null> {
   // Background refresh: never redirect (that would yank the admin to /login on
   // a transient auth miss) and never answer [] for "couldn't check" — null
   // tells the inbox to keep the thread it already shows.
@@ -61,7 +66,7 @@ export async function fetchMessages(conversationId: string): Promise<MessageItem
   // Scope the read to the admin's clinic (and branch part): confirm access first.
   const detail = await getConversationDetail(conversationId, ctx.clinic.id, ctx.user.id, scope);
   if (!detail) return null;
-  return getMessages(conversationId, ctx.user.id, scope);
+  return getMessagePage(conversationId, ctx.user.id, scope, query);
 }
 
 /** A conversation's staff-only internal notes (clinic-scoped). */
