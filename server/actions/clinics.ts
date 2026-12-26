@@ -42,7 +42,7 @@ export async function clinicsPageAction(
     ...(filters.active === "active" && { isActive: true }),
     ...(filters.active === "inactive" && { isActive: false }),
   };
-  return paginate(
+  const result = await paginate(
     pageRequest(page),
     (args) =>
       prisma.clinic.findMany({
@@ -63,6 +63,14 @@ export async function clinicsPageAction(
       }),
     () => prisma.clinic.count({ where })
   );
+  // Units are Decimal: hand the client a plain number.
+  return {
+    ...result,
+    items: result.items.map((c) => ({
+      ...c,
+      aiCredit: c.aiCredit && { ...c.aiCredit, unitBalance: c.aiCredit.unitBalance.toNumber() },
+    })),
+  };
 }
 
 /** A page of clinic requests (optionally one status), pending first, then newest. */

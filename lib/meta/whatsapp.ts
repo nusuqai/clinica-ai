@@ -461,6 +461,9 @@ export interface MessageTemplate {
   buttons: TemplateButton[];
   /** Number of `{{n}}` placeholders in the body — how many inputs to render. */
   variableCount: number;
+  /** The header's format ("TEXT", "IMAGE", "VIDEO", "DOCUMENT", "LOCATION"),
+   *  or "" when there is no header. A media header needs a file at send time. */
+  headerFormat: string;
 }
 
 interface RawButton {
@@ -519,23 +522,38 @@ function extractComponents(components: RawComponent[] | undefined): {
   };
 }
 
-/** Lists all message templates for a WABA, with their approval status. */
+/** Lists all message templates for a WABA, with their approval status (every
+ *  page — a WABA can hold far more than one page of 100). */
 export async function listMessageTemplates(
   accessToken: string,
   wabaId: string
 ): Promise<MessageTemplate[]> {
-  const json = await graphFetch({
-    path: `${wabaId}/message_templates`,
-    accessToken,
-    method: "GET",
-    query: { fields: "id,name,status,category,language,components", limit: "100" },
-  });
+  const data: unknown[] = [];
+  let after: string | undefined;
+  for (let page = 0; page < 20; page++) {
+    const json = await graphFetch({
+      path: `${wabaId}/message_templates`,
+      accessToken,
+      method: "GET",
+      query: {
+        fields: "id,name,status,category,language,components",
+        limit: "100",
+        ...(after ? { after } : {}),
+      },
+    });
+    if (Array.isArray(json.data)) data.push(...json.data);
+    const paging = json.paging as { cursors?: { after?: string }; next?: string } | undefined;
+    after = paging?.next ? paging.cursors?.after : undefined;
+    if (!after) break;
+  }
 
-  const data = Array.isArray(json.data) ? json.data : [];
   return data.map((raw) => {
     const t = raw as Record<string, unknown>;
     const { headerText, bodyText, footerText, buttons, variableCount } = extractComponents(
       t.components as RawComponent[] | undefined
+    );
+    const header = (t.components as RawComponent[] | undefined)?.find(
+      (c) => c.type?.toUpperCase() === "HEADER"
     );
     return {
       id: String(t.id ?? ""),
@@ -548,8 +566,33 @@ export async function listMessageTemplates(
       footerText,
       buttons,
       variableCount,
+      headerFormat: header?.format?.toUpperCase() ?? "",
     };
   });
+}
+
+/**
+ * Meta's messaging limit for this number's business portfolio: how many unique
+ * people it may start conversations with in a rolling 24h (templates outside
+ * the window). Null = unlimited or unknown.
+ */
+export async function fetchMessagingLimit(creds: WhatsAppCredentials): Promise<number | null> {
+  const json = await graphFetch({
+    path: creds.phoneNumberId,
+    accessToken: creds.accessToken,
+    method: "GET",
+    query: { fields: "whatsapp_business_manager_messaging_limit" },
+  });
+  const tier = String(json.whatsapp_business_manager_messaging_limit ?? "");
+  const map: Record<string, number> = {
+    TIER_50: 50,
+    TIER_250: 250,
+    TIER_1K: 1000,
+    TIER_2K: 2000,
+    TIER_10K: 10000,
+    TIER_100K: 100000,
+  };
+  return map[tier] ?? null;
 }
 
 export interface CreateTemplateInput {

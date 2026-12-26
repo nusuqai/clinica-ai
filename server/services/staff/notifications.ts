@@ -60,6 +60,9 @@ export interface StaffEventInput {
   doctorId?: string | null;
   /** Personal events: exactly these users (members of the clinic). */
   toUserIds?: string[];
+  /** Routed events: these users get it too, routed or not (campaigns: the
+   *  creator and the clinic admins). */
+  alsoUserIds?: string[];
   /** Whoever caused it — never alerted about their own action. */
   actorUserId?: string | null;
 }
@@ -76,7 +79,14 @@ export async function queueStaffEvent(input: StaffEventInput): Promise<void> {
         whatsappLink: { verifiedAt: { not: null } },
         ...(personal
           ? { userId: { in: input.toUserIds ?? [] } }
-          : { eventSubscriptions: { some: { event: input.event } } }),
+          : input.alsoUserIds?.length
+            ? {
+                OR: [
+                  { eventSubscriptions: { some: { event: input.event } } },
+                  { userId: { in: input.alsoUserIds } },
+                ],
+              }
+            : { eventSubscriptions: { some: { event: input.event } } }),
       },
       select: {
         id: true,
@@ -381,6 +391,42 @@ export async function notifyUnits(
         : `رصيد وحدات المساعد الذكي منخفض: ${Math.max(0, unitBalance)} وحدة متبقية`,
     dedupeKey: `units:${severity}:${new Date().toISOString().slice(0, 13)}`,
   });
+}
+
+/**
+ * A campaign finished, paused, or has paused recipients waiting for staff
+ * (docs/bulk-messages.md §9). Goes to the members routed the event plus the
+ * campaign's creator and every clinic admin. `key` dedupes one occurrence
+ * (e.g. the pause reason + number).
+ */
+export async function notifyCampaign(args: {
+  clinicId: string;
+  campaignId: string;
+  event: "CAMPAIGN_FINISHED" | "CAMPAIGN_PAUSED" | "CAMPAIGN_NEEDS_ACTION";
+  text: string;
+  key: string;
+}): Promise<void> {
+  try {
+    const [campaign, admins] = await Promise.all([
+      prisma.campaign.findUnique({ where: { id: args.campaignId }, select: { createdById: true } }),
+      prisma.clinicMember.findMany({
+        where: { clinicId: args.clinicId, role: Role.ADMIN },
+        select: { userId: true },
+      }),
+    ]);
+    const also = new Set(admins.map((a) => a.userId));
+    if (campaign?.createdById) also.add(campaign.createdById);
+    await queueStaffEvent({
+      clinicId: args.clinicId,
+      event: StaffEvent[args.event],
+      text: args.text,
+      dedupeKey: `campaign:${args.campaignId}:${args.key}`,
+      branchId: undefined,
+      alsoUserIds: [...also],
+    });
+  } catch (err) {
+    console.error("[staff-alerts] campaign alert failed", err);
+  }
 }
 
 /** Queues every due, not-yet-alerted conversation reminder to its creator. */

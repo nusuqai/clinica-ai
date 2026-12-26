@@ -1,6 +1,6 @@
 import "server-only";
 import { mergeConversations } from "@/server/services/conversationMerge";
-import { Channel } from "@prisma/client";
+import { Channel, MessageDelivery, SenderType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
   handleWhatsAppMessage,
@@ -14,6 +14,10 @@ import {
 import type { InboundEnvelope } from "@/lib/meta/whatsapp-inbound";
 import type { WhatsAppTransport } from "@/lib/whatsapp/transport";
 import { routeStaffInbound } from "@/server/services/staff/ingest";
+import { markCampaignReply } from "@/server/services/messageStatus";
+import { OPT_OUT_CONFIRMATION, detectOptOutReply } from "@/server/services/campaigns/optOut";
+import { resolveActiveSession } from "@/server/services/agentSession";
+import { sendWhatsAppText } from "@/lib/whatsapp/transport";
 
 /**
  * Routes one inbound WhatsApp message to its handler — shared by the Meta Cloud
@@ -50,6 +54,28 @@ export async function processInboundWhatsApp(
         userId,
         name,
       });
+
+  if (!staffRoute) {
+    // Campaigns: a reply counts as a response; «إيقاف» / «stop» opts out.
+    await markCampaignReply(creds.clinicId, conversation.id).catch((e) =>
+      console.error("[campaigns] failed to mark reply:", e)
+    );
+    if (message.kind === "text") {
+      const optedOut = await detectOptOutReply({
+        clinicId: creds.clinicId,
+        conversationId: conversation.id,
+        phone,
+        text: message.text,
+      }).catch((e) => {
+        console.error("[campaigns] opt-out check failed:", e);
+        return null;
+      });
+      if (optedOut) {
+        await answerOptOut(conversation.id, envelope, creds, message.text);
+        return;
+      }
+    }
+  }
 
   // Voice notes are downloaded, stored, transcribed, then answered like text.
   if (message.kind === "voice") {
@@ -149,6 +175,67 @@ export async function processInboundWhatsApp(
     creds,
     quotedWamid
   );
+}
+
+/**
+ * Records an opt-out reply and answers it with a short confirmation instead of
+ * the AI (the message is stored already processed, so the agent skips it).
+ */
+async function answerOptOut(
+  conversationId: string,
+  envelope: InboundEnvelope,
+  creds: WhatsAppTransport,
+  text: string
+): Promise<void> {
+  const sessionId = await resolveActiveSession(conversationId, creds.clinicId);
+  const now = new Date();
+  await prisma.message.create({
+    data: {
+      conversationId,
+      sessionId,
+      clinicId: creds.clinicId,
+      senderType: SenderType.USER,
+      content: text,
+      isRead: false,
+      whatsappMessageId: envelope.messageId,
+      whatsappConfigId: creds.configId,
+      processedAt: now,
+    },
+  });
+  const reply = await prisma.message.create({
+    data: {
+      conversationId,
+      sessionId,
+      clinicId: creds.clinicId,
+      senderType: SenderType.AGENT,
+      content: OPT_OUT_CONFIRMATION,
+      isRead: true,
+      whatsappConfigId: creds.configId,
+      deliveryStatus: MessageDelivery.QUEUED,
+      metadata: { source: "opt_out" },
+    },
+  });
+  try {
+    const wamid = await sendWhatsAppText(
+      creds,
+      { phone: envelope.phone, userId: envelope.userId },
+      OPT_OUT_CONFIRMATION
+    );
+    await prisma.message.update({
+      where: { id: reply.id },
+      data: {
+        deliveryStatus: MessageDelivery.SENT,
+        ...(wamid ? { whatsappMessageId: wamid } : {}),
+      },
+    });
+  } catch (err) {
+    console.error("[campaigns] failed to confirm opt-out:", err);
+    await prisma.message.update({
+      where: { id: reply.id },
+      data: { deliveryStatus: MessageDelivery.FAILED },
+    });
+  }
+  await prisma.conversation.update({ where: { id: conversationId }, data: { updatedAt: now } });
 }
 
 /**

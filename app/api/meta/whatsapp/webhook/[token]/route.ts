@@ -7,6 +7,8 @@ import {
 } from "@/lib/meta/whatsapp-inbound";
 import { getWebhookConfigByToken, recordOfficialPhone } from "@/lib/meta/whatsapp-config";
 import { processInboundWhatsApp } from "@/server/services/whatsappIngest";
+import { parseMetaStatuses, parseMetaUserPreferences } from "@/lib/whatsapp/status";
+import { applyDeliveryUpdates, applyMarketingPreferences } from "@/server/services/messageStatus";
 
 export const runtime = "nodejs";
 
@@ -82,6 +84,22 @@ export async function POST(
     await recordOfficialPhone(creds.configId, displayPhone).catch((e) =>
       console.error("[meta-whatsapp] could not store the number's phone:", e)
     );
+  }
+
+  // Delivery receipts (sent / delivered / read / failed) and marketing
+  // stop/resume taps — campaigns and the inbox ticks read them.
+  try {
+    const statuses = parseMetaStatuses(payload);
+    if (statuses.length > 0) await applyDeliveryUpdates(creds.clinicId, statuses);
+    const prefs = parseMetaUserPreferences(payload);
+    if (prefs.length > 0) {
+      await applyMarketingPreferences(
+        creds.clinicId,
+        prefs.map((p) => ({ phone: p.phone, stop: p.value === "stop" }))
+      );
+    }
+  } catch (e) {
+    console.error("[meta-whatsapp] failed to apply statuses:", e);
   }
 
   const envelopes = parseWebhookPayload(payload);

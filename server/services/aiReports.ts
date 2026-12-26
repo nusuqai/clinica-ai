@@ -87,7 +87,7 @@ export async function getClinicAiUsage(
       },
     }),
     prisma.$queryRaw<{ day: Date; units: number }[]>`
-      SELECT date_trunc('day', "createdAt") AS day, SUM("unitsCharged")::int AS units
+      SELECT date_trunc('day', "createdAt") AS day, SUM("unitsCharged")::float8 AS units
       FROM "ai_usage_logs"
       WHERE "clinicId" = ${clinicId}::uuid AND "createdAt" >= ${since}
       GROUP BY day
@@ -97,7 +97,7 @@ export async function getClinicAiUsage(
     // (vanishingly rare) are left out rather than guessed at, so this is a
     // breakdown of attributable replies, not necessarily every unit.
     prisma.$queryRaw<{ channel: Channel; units: number }[]>`
-      SELECT c."channel" AS channel, SUM(u."unitsCharged")::int AS units
+      SELECT c."channel" AS channel, SUM(u."unitsCharged")::float8 AS units
       FROM "ai_usage_logs" u
       JOIN "chat_sessions" s ON s."id" = u."sessionId"
       JOIN "conversations" c ON c."id" = s."conversationId"
@@ -106,7 +106,7 @@ export async function getClinicAiUsage(
         AND u."unitsCharged" > 0
       GROUP BY c."channel"`,
     prisma.$queryRaw<{ name: string; units: number }[]>`
-      SELECT a."name" AS name, SUM(u."unitsCharged")::int AS units
+      SELECT a."name" AS name, SUM(u."unitsCharged")::float8 AS units
       FROM "ai_usage_logs" u
       JOIN "ai_agents" a ON a."id" = u."aiAgentId"
       WHERE u."clinicId" = ${clinicId}::uuid
@@ -116,7 +116,7 @@ export async function getClinicAiUsage(
       ORDER BY units DESC`,
   ]);
 
-  const unitsUsed = totals._sum.unitsCharged ?? 0;
+  const unitsUsed = totals._sum.unitsCharged?.toNumber() ?? 0;
   const sessions = sessionRows.length;
   const avgUnitsPerDay = unitsUsed / windowDays;
   const byDay = byDayRows.map((r) => ({
@@ -347,7 +347,7 @@ export async function getPlatformAiOverview(windowDays = 30): Promise<PlatformAi
       r.clinicId,
       {
         raw: num(r._sum.rawCost),
-        units: r._sum.unitsCharged ?? 0,
+        units: r._sum.unitsCharged?.toNumber() ?? 0,
       },
     ])
   );
@@ -358,7 +358,7 @@ export async function getPlatformAiOverview(windowDays = 30): Promise<PlatformAi
   let totalRawSpendWindow = 0;
 
   const rows: PlatformClinicCredit[] = clinics.map((c) => {
-    const unitBalance = c.aiCredit?.unitBalance ?? 0;
+    const unitBalance = c.aiCredit?.unitBalance.toNumber() ?? 0;
     const lowUnitsThreshold = c.aiCredit?.lowUnitsThreshold ?? 50;
     const usage = usageByClinic.get(c.id) ?? { raw: 0, units: 0 };
     const lowUnits = unitBalance <= lowUnitsThreshold;

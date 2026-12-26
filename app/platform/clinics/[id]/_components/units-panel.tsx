@@ -1,8 +1,10 @@
 import { AiUnitLedgerType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { Figure, FigureGroup } from "@/app/platform/_components/ai/figures";
-import { count } from "@/app/platform/_components/ai/format";
+import { count, units } from "@/app/platform/_components/ai/format";
+import { DEFAULT_UNIT_PRICE } from "@/server/services/aiCredit";
 import CreditManager from "./credit-manager";
+import UnitPricesForm from "./unit-prices-form";
 
 const TYPE_LABEL: Record<AiUnitLedgerType, string> = {
   [AiUnitLedgerType.TOPUP]: "إضافة",
@@ -19,7 +21,14 @@ export default async function UnitsPanel({ clinicId }: { clinicId: string }) {
   const [credit, movements] = await Promise.all([
     prisma.clinicAiCredit.findUnique({
       where: { clinicId },
-      select: { unitBalance: true, lowUnitsThreshold: true, aiEnabled: true },
+      select: {
+        unitBalance: true,
+        lowUnitsThreshold: true,
+        aiEnabled: true,
+        replyUnitPrice: true,
+        staffReplyUnitPrice: true,
+        campaignUnitPrice: true,
+      },
     }),
     prisma.aiUnitLedger.findMany({
       where: { clinicId, type: { not: AiUnitLedgerType.USAGE } },
@@ -35,17 +44,26 @@ export default async function UnitsPanel({ clinicId }: { clinicId: string }) {
       },
     }),
   ]);
-  const balance = credit?.unitBalance ?? 0;
+  const balance = credit ? credit.unitBalance.toNumber() : 0;
   const threshold = credit?.lowUnitsThreshold ?? 50;
+  const prices = {
+    reply: credit ? credit.replyUnitPrice.toNumber() : DEFAULT_UNIT_PRICE,
+    staffReply: credit ? credit.staffReplyUnitPrice.toNumber() : DEFAULT_UNIT_PRICE,
+    campaign: credit ? credit.campaignUnitPrice.toNumber() : DEFAULT_UNIT_PRICE,
+  };
 
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-      <FigureGroup title="الرصيد" hint="وحدة واحدة لكل رد يرسله المساعد" className="xl:col-span-2">
+      <FigureGroup
+        title="الرصيد"
+        hint="كل رد أو رسالة حملة يخصم سعره من الرصيد"
+        className="xl:col-span-2"
+      >
         <div className="mb-6 grid grid-cols-2 gap-4">
           <Figure
             size="hero"
             label="الوحدات المتبقية"
-            value={count(balance)}
+            value={units(balance)}
             tone={balance <= 0 ? "danger" : balance <= threshold ? "warning" : "default"}
             sub={!credit?.aiEnabled ? "المساعد موقوف في هذه العيادة" : undefined}
           />
@@ -56,6 +74,12 @@ export default async function UnitsPanel({ clinicId }: { clinicId: string }) {
           <p className="mt-3 font-sans text-xs text-muted-foreground">
             «إضافة» تمنح وحدات جديدة، و«تعديل» تصحيح بالموجب أو السالب (مثل استرداد ردود فاشلة).
           </p>
+        </div>
+        <div className="mt-5 border-t border-border pt-5">
+          <p className="mb-3 font-sans text-sm font-medium text-foreground">
+            سعر كل عملية بالوحدات
+          </p>
+          <UnitPricesForm clinicId={clinicId} {...prices} />
         </div>
       </FigureGroup>
 
@@ -83,13 +107,13 @@ export default async function UnitsPanel({ clinicId }: { clinicId: string }) {
                 </div>
                 <div className="text-end" dir="ltr">
                   <p
-                    className={`font-semibold tabular-nums ${m.amount >= 0 ? "text-emerald-600" : "text-red-600"}`}
+                    className={`font-semibold tabular-nums ${m.amount.gte(0) ? "text-emerald-600" : "text-red-600"}`}
                   >
-                    {m.amount > 0 ? "+" : ""}
-                    {count(m.amount)}
+                    {m.amount.gt(0) ? "+" : ""}
+                    {units(m.amount.toNumber())}
                   </p>
                   <p className="text-xs tabular-nums text-muted-foreground">
-                    → {count(m.balanceAfter)}
+                    → {units(m.balanceAfter.toNumber())}
                   </p>
                 </div>
               </li>

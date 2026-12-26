@@ -55,6 +55,8 @@ const PUBLIC_API_ROUTES = [
   "/api/cron/process-debounce",
   // Team-alert sweep (#89) — CRON_SECRET bearer, like the debounce processor.
   "/api/cron/staff-alerts",
+  // Campaign sender — pg_cron every 10s, gated by CRON_SECRET.
+  "/api/cron/campaigns",
 ];
 
 // API handlers scope themselves (the WhatsApp webhook identifies its clinic by

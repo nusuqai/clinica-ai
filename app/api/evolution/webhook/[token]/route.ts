@@ -4,6 +4,9 @@ import { getInstanceOwner } from "@/lib/evolution/client";
 import { evolutionEventName, parseEvolutionMessages } from "@/lib/evolution/inbound";
 import { processInboundWhatsApp } from "@/server/services/whatsappIngest";
 import { recordPhoneMessage } from "@/server/services/evolutionSync";
+import { parseEvolutionStatuses } from "@/lib/whatsapp/status";
+import { applyDeliveryUpdates } from "@/server/services/messageStatus";
+import { pauseCampaignsOnNumber } from "@/server/services/campaigns/lifecycle";
 
 export const runtime = "nodejs";
 
@@ -47,6 +50,19 @@ export async function POST(
     if (state === "open") {
       await recordOwnerPhone(config.clinicId, config.configId, config.instanceName);
     }
+    if (state === "close") {
+      // Logged out / banned: campaigns sending from it stop until staff act.
+      await pauseCampaignsOnNumber(config.configId).catch((e) =>
+        console.error("[evolution] failed to pause campaigns:", e)
+      );
+    }
+    return NextResponse.json({ ok: true });
+  }
+
+  // Ticks for messages we sent (campaigns + inbox).
+  if (event === "messages_update") {
+    const updates = parseEvolutionStatuses(payload);
+    if (updates.length > 0) await applyDeliveryUpdates(config.clinicId, updates);
     return NextResponse.json({ ok: true });
   }
 

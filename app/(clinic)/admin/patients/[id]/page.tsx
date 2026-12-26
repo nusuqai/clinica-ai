@@ -22,6 +22,8 @@ import HealthProfileCard from "@/components/health-profile/health-profile-card";
 import EditHealthProfileModal from "@/components/health-profile/edit-health-profile-modal";
 import { getPatientHealthProfile, listAnswerRevisions } from "@/server/services/health-profile";
 import EditPatientModal from "./_components/edit-patient-modal";
+import HomeBranchPicker from "./_components/home-branch-picker";
+import { getHomeBranch } from "@/server/services/campaigns/audience";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
@@ -110,6 +112,12 @@ export default async function UserDetailPage({ params, searchParams }: PageProps
       ])
     : null;
 
+  // Home branch: which branch's number sends this patient campaigns.
+  const [homeBranch, activeBranches] = await Promise.all([
+    getHomeBranch(clinic.id, id),
+    listBranches(clinic.id, { activeOnly: true }),
+  ]);
+
   const initials = user.fullName
     .split(" ")
     .slice(0, 2)
@@ -180,6 +188,15 @@ export default async function UserDetailPage({ params, searchParams }: PageProps
                 <Calendar className="h-3.5 w-3.5" />
                 {user.appointmentCount} موعد إجمالاً
               </span>
+              {activeBranches.length > 1 && (
+                <HomeBranchPicker
+                  profileId={user.id}
+                  branches={activeBranches.map((b) => ({ id: b.id, name: b.name }))}
+                  value={homeBranch.branchId}
+                  manual={homeBranch.manual}
+                  computedBranchId={homeBranch.computedBranchId}
+                />
+              )}
               {canViewRecords && (
                 <span className="flex items-center gap-1.5 font-sans text-sm text-muted-foreground">
                   <FileText className="h-3.5 w-3.5" />

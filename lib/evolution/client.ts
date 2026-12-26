@@ -65,8 +65,9 @@ const enc = encodeURIComponent;
 
 // ─── Instance lifecycle ──────────────────────────────────────────────────────
 
-/** Events the app's webhook handles. */
-const WEBHOOK_EVENTS = ["MESSAGES_UPSERT", "CONNECTION_UPDATE"];
+/** Events the app's webhook handles. MESSAGES_UPDATE carries the delivery /
+ *  read status of messages we sent (campaign analytics). */
+const WEBHOOK_EVENTS = ["MESSAGES_UPSERT", "MESSAGES_UPDATE", "CONNECTION_UPDATE"];
 
 function webhookBlock(url: string) {
   return {
@@ -103,9 +104,33 @@ export async function createInstance(
   return toQrState(res.qrcode);
 }
 
-/** Re-points an existing instance's webhook (e.g. after APP URL changes). */
+/** Re-points an existing instance's webhook (e.g. after APP URL changes), and
+ *  subscribes it to every event in WEBHOOK_EVENTS — instances created before an
+ *  event was added get it this way (campaigns call it before sending). */
 export async function setInstanceWebhook(instanceName: string, webhookUrl: string): Promise<void> {
   await evo("POST", `/webhook/set/${enc(instanceName)}`, { webhook: webhookBlock(webhookUrl) });
+}
+
+/**
+ * Which of these phones (digits, with country code) have a WhatsApp account.
+ * Returns digits → exists. Numbers Evolution didn't answer for are left out.
+ */
+export async function checkWhatsappNumbers(
+  instanceName: string,
+  phones: string[]
+): Promise<Map<string, boolean>> {
+  const out = new Map<string, boolean>();
+  if (phones.length === 0) return out;
+  const res = await evo<Array<{ exists?: boolean; number?: string; jid?: string }>>(
+    "POST",
+    `/chat/whatsappNumbers/${enc(instanceName)}`,
+    { numbers: phones }
+  );
+  for (const r of Array.isArray(res) ? res : []) {
+    const digits = (r.number ?? r.jid?.split("@")[0] ?? "").replace(/\D/g, "");
+    if (digits) out.set(digits, r.exists === true);
+  }
+  return out;
 }
 
 export type ConnectionState = "open" | "connecting" | "close";
