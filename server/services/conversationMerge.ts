@@ -12,7 +12,8 @@ import { prisma } from "@/lib/prisma";
  *  - the OLDER conversation is kept; everything of the other moves into it:
  *    messages (each keeps its own timestamp and clinic-number tag, so the
  *    thread interleaves by time), sessions, escalations, reminders, notes,
- *    staff alerts, pins and labels (a pin/label already on the kept thread
+ *    staff alerts, pending staff actions, AI memory summaries, campaign
+ *    recipients, pins and labels (a pin/label already on the kept thread
  *    isn't duplicated), and its pending AI-processing state;
  *  - identifiers, contact name, linked patient and assignee missing on the kept
  *    thread are taken over;
@@ -42,6 +43,11 @@ export async function mergeConversations(aId: string, bId: string): Promise<stri
       await tx.internalNote.updateMany(move);
       await tx.messageNote.updateMany(move);
       await tx.staffAlert.updateMany(move);
+      await tx.staffPendingAction.updateMany(move);
+      // The AI's memory of the thread, and campaign recipients (attribution,
+      // replies) — otherwise lost with the duplicate.
+      await tx.conversationSummary.updateMany(move);
+      await tx.campaignRecipient.updateMany(move);
 
       // Composite keys: move only what the kept thread doesn't already have;
       // the rest goes with the duplicate (cascade).
@@ -81,7 +87,10 @@ export async function mergeConversations(aId: string, bId: string): Promise<stri
         data: {
           whatsappPhone: keep.whatsappPhone ?? drop.whatsappPhone,
           whatsappUserId: keep.whatsappUserId ?? drop.whatsappUserId,
-          whatsappName: keep.whatsappName ?? drop.whatsappName,
+          // A name saved in the clinic's phone beats a profile name.
+          ...(!keep.whatsappNameSaved && drop.whatsappNameSaved
+            ? { whatsappName: drop.whatsappName, whatsappNameSaved: true }
+            : { whatsappName: keep.whatsappName ?? drop.whatsappName }),
           userId: keep.userId ?? drop.userId,
           assignedToId: keep.assignedToId ?? drop.assignedToId,
           updatedAt: keep.updatedAt > drop.updatedAt ? keep.updatedAt : drop.updatedAt,

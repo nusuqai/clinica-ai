@@ -24,6 +24,7 @@ import { AppointmentStatusBadge } from "@/components/admin/status-badge";
 import Modal from "@/components/admin/modal";
 import { CancelReasonForm } from "@/components/appointments/cancel-reason-form";
 import CompleteVisitDialog from "@/components/appointments/complete-visit-dialog";
+import CampaignBadge from "@/components/appointments/campaign-badge";
 import { Button } from "@/components/ui/button";
 import BoardColumn from "./board-column";
 import { Alert } from "@/components/ui/alert";
@@ -324,9 +325,17 @@ export default function AppointmentBoard({
               )}
             </div>
 
-            <p className="border-t border-border pt-2 text-xs text-muted-foreground">
-              تم الحجز في {formatSlotDate(detailsAppt.createdAt)}
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
+              <p className="text-xs text-muted-foreground">
+                تم الحجز في {formatSlotDate(detailsAppt.createdAt)}
+              </p>
+              <CampaignBadge
+                campaign={detailsAppt.campaign}
+                href={
+                  detailsAppt.campaign ? `/admin/campaigns/${detailsAppt.campaign.id}` : undefined
+                }
+              />
+            </div>
 
             <Button asChild className="flex h-auto w-full gap-1.5 rounded-xl px-4 py-2.5 text-sm">
               <Link href={`/admin/appointments/${detailsAppt.id}`}>فتح صفحة الموعد الكاملة</Link>

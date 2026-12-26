@@ -7,6 +7,7 @@ import { getAllowedTransitions } from "@/lib/appointment-transitions";
 import { formatSlotDate, formatSlotTime } from "@/lib/slot-time";
 import { Alert } from "@/components/ui/alert";
 import DayOnlyTime from "@/components/appointments/day-only-time";
+import CampaignBadge from "@/components/appointments/campaign-badge";
 
 interface AppointmentCardProps {
   appointment: AdminAppointment;
@@ -91,6 +92,8 @@ function AppointmentCardContent({
       ) : appointment.orderNumber != null ? (
         <p className="text-xs text-muted-foreground">دور رقم {appointment.orderNumber}</p>
       ) : null}
+
+      <CampaignBadge campaign={appointment.campaign} className="mt-2" />
 
       {appointment.cancellationReason && (
         <Alert

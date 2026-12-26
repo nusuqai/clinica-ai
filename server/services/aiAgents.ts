@@ -157,7 +157,7 @@ async function unitsByAgent(agentIds: string[], since: Date): Promise<Map<string
     where: { aiAgentId: { in: agentIds }, createdAt: { gte: since } },
     _sum: { unitsCharged: true },
   });
-  return new Map(rows.map((r) => [r.aiAgentId as string, r._sum.unitsCharged ?? 0]));
+  return new Map(rows.map((r) => [r.aiAgentId as string, r._sum.unitsCharged?.toNumber() ?? 0]));
 }
 
 /** id → name of every AI employee of the clinic (inbox attribution). */
@@ -430,7 +430,7 @@ export async function agentCapReached(
       where: { aiAgentId: agent.id, createdAt: { gte: since }, ...where },
       _sum: { unitsCharged: true },
     });
-    return _sum.unitsCharged ?? 0;
+    return _sum.unitsCharged?.toNumber() ?? 0;
   };
 
   if (agent.dailyUnitCap !== null && (await spent({})) >= agent.dailyUnitCap) {

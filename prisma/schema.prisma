@@ -82,13 +82,17 @@ enum AiUsageKind {
   TTS
   EXTRACTION
   // A reply of the TEAM assistant (#89) — a clinic member managing the clinic
-  // from WhatsApp or the dashboard bubble. Costs one unit like REPLY; its own
-  // kind so usage reports can split patient replies from staff ones.
+  // from WhatsApp or the dashboard bubble. Priced separately from REPLY
+  // (staffReplyUnitPrice); its own kind so usage reports can split patient
+  // replies from staff ones.
   STAFF_REPLY
   // Conversation memory (#29): summarizing a closed segment of a patient
   // conversation + refreshing its long-term profile. Never costs a unit — the
   // platform absorbs it — but logged per clinic for cost analytics.
   MEMORY
+  // One campaign message sent (docs/bulk-messages.md §8). No AI call: model
+  // "campaign", zero tokens and cost; billed at campaignUnitPrice.
+  CAMPAIGN
 }
 
 // Phone-number kinds shown on clinic/branch contact info.
@@ -339,6 +343,9 @@ model Clinic {
   operationAttachments      OperationAttachment[]
   dataReportSettings        DataReportSettings?
   dataReportDeliveries      DataReportDelivery[]
+  campaigns                 Campaign[]
+  campaignRecipients        CampaignRecipient[]
+  marketingOptOuts          MarketingOptOut[]
 
   @@map("clinics")
 }
@@ -404,6 +411,7 @@ model Branch {
   offerBranches     OfferBranch[]
   patientPackages   PatientPackage[]
   operations        Operation[]
+  homePatients      ClinicMember[]       @relation("MemberHomeBranch")
 
   @@index([clinicId])
   @@map("branches")
@@ -532,11 +540,13 @@ model WhatsappConfig {
   createdAt             DateTime         @default(now())
   updatedAt             DateTime         @updatedAt
 
-  clinic      Clinic               @relation(fields: [clinicId], references: [id], onDelete: Cascade)
-  branch      Branch?              @relation(fields: [branchId], references: [id], onDelete: SetNull)
-  messages    Message[]
-  historySync WhatsappHistorySync?
-  memberLinks MemberWhatsappLink[]
+  clinic             Clinic               @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  branch             Branch?              @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  messages           Message[]
+  historySync        WhatsappHistorySync?
+  memberLinks        MemberWhatsappLink[]
+  campaigns          CampaignNumber[]
+  campaignRecipients CampaignRecipient[]
 
   @@index([clinicId])
   @@index([branchId])
@@ -608,11 +618,19 @@ model ClinicMember {
   // AI (WhatsApp + dashboard bubble). Set by a clinic ADMIN; ignored for ADMIN
   // (always allowed) and PATIENT (never).
   assistantEnabled Boolean  @default(false)
+  // PATIENT rows: the branch this patient visits most (docs/bulk-messages.md §4.3).
+  // Recomputed when one of their appointments completes (most completed visits,
+  // ties to the most recent) unless staff set it by hand (homeBranchManual).
+  // Null = no visits yet; campaigns then fall back to the branch of the number
+  // they chat with. Ignored for every other role.
+  homeBranchId     String?  @db.Uuid
+  homeBranchManual Boolean  @default(false)
   createdAt        DateTime @default(now())
 
   user               Profile               @relation(fields: [userId], references: [id], onDelete: Cascade)
   clinic             Clinic                @relation(fields: [clinicId], references: [id], onDelete: Cascade)
   clinicRole         ClinicRole?           @relation(fields: [clinicRoleId], references: [id], onDelete: SetNull)
+  homeBranch         Branch?               @relation("MemberHomeBranch", fields: [homeBranchId], references: [id], onDelete: SetNull)
   branches           ClinicMemberBranch[]
   whatsappLink       MemberWhatsappLink?
   eventSubscriptions StaffEventRecipient[]
@@ -622,6 +640,7 @@ model ClinicMember {
   @@unique([userId, clinicId])
   @@index([clinicId])
   @@index([clinicRoleId])
+  @@index([homeBranchId])
   @@map("clinic_members")
 }
 
@@ -796,6 +815,9 @@ model Profile {
   coordinatedOperations Operation[]                   @relation("OperationCoordinator")
   operationEvents       OperationEvent[]              @relation("OperationEventActor")
   operationAttachments  OperationAttachment[]         @relation("OperationAttachmentUploader")
+  createdCampaigns      Campaign[]                    @relation("CampaignCreator")
+  campaignRecipients    CampaignRecipient[]
+  addedOptOuts          MarketingOptOut[]             @relation("OptOutCreator")
 
   @@map("profiles")
 }
@@ -1069,26 +1091,31 @@ model Appointment {
   totalDurationMin     Int?
   estimatedTotal       Decimal?          @db.Decimal(10, 2)
   finalTotal           Decimal?          @db.Decimal(10, 2)
+  // The campaign message that led to this booking (docs/bulk-messages.md §10):
+  // stamped at creation when the patient got a campaign message within that
+  // campaign's attribution window (the most recent one wins). Null otherwise.
+  campaignRecipientId  String?           @db.Uuid
   createdAt            DateTime          @default(now())
   updatedAt            DateTime          @updatedAt
 
-  clinic          Clinic                  @relation(fields: [clinicId], references: [id], onDelete: Cascade)
-  branch          Branch?                 @relation(fields: [branchId], references: [id], onDelete: SetNull)
-  patient         Profile                 @relation(fields: [patientId], references: [id])
-  doctor          Doctor                  @relation("DoctorAppointments", fields: [doctorId], references: [id])
-  referredBy      Doctor?                 @relation("ReferredAppointments", fields: [referredByDoctorId], references: [id])
-  slot            Slot?                   @relation(fields: [slotId], references: [id])
-  rule            AvailabilityRule?       @relation(fields: [ruleId], references: [id], onDelete: SetNull)
-  queue           DoctorDayQueue?         @relation(fields: [queueId], references: [id], onDelete: SetNull)
-  feedback        AppointmentFeedback?
+  clinic            Clinic                  @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  branch            Branch?                 @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  campaignRecipient CampaignRecipient?      @relation(fields: [campaignRecipientId], references: [id], onDelete: SetNull)
+  patient           Profile                 @relation(fields: [patientId], references: [id])
+  doctor            Doctor                  @relation("DoctorAppointments", fields: [doctorId], references: [id])
+  referredBy        Doctor?                 @relation("ReferredAppointments", fields: [referredByDoctorId], references: [id])
+  slot              Slot?                   @relation(fields: [slotId], references: [id])
+  rule              AvailabilityRule?       @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+  queue             DoctorDayQueue?         @relation(fields: [queueId], references: [id], onDelete: SetNull)
+  feedback          AppointmentFeedback?
   // The clinical record for this visit, if the doctor wrote one.
-  treatmentRecord TreatmentRecord?
+  treatmentRecord   TreatmentRecord?
   // Files (lab results, x-rays, documents) attached to this visit by staff.
-  attachments     AppointmentAttachment[]
+  attachments       AppointmentAttachment[]
   // The services booked in this visit (>= 1).
-  items           AppointmentItem[]
+  items             AppointmentItem[]
   // Every slot this appointment occupies (slot-based; long services span several).
-  heldSlots       Slot[]                  @relation("AppointmentHeldSlots")
+  heldSlots         Slot[]                  @relation("AppointmentHeldSlots")
 
   @@index([clinicId])
   @@index([branchId])
@@ -1104,6 +1131,7 @@ model Appointment {
   @@index([status, reminderSentAt])
   @@index([status, feedbackRequestedAt])
   @@index([status, completedAt])
+  @@index([campaignRecipientId])
   @@map("appointments")
 }
 
@@ -1556,6 +1584,10 @@ model Conversation {
   // stable per-clinic key for those threads. Null for web + legacy WhatsApp rows.
   whatsappUserId         String?
   whatsappName           String?
+  // True when whatsappName is the name the clinic saved for this contact in its
+  // own WhatsApp phone (imported by the history sync). The contact's profile
+  // name (pushName) on incoming messages then no longer overwrites it.
+  whatsappNameSaved      Boolean          @default(false)
   channel                Channel
   createdAt              DateTime         @default(now())
   updatedAt              DateTime         @updatedAt
@@ -1574,22 +1606,23 @@ model Conversation {
   memoryProfile          String?          @db.Text
   memoryProfileUpdatedAt DateTime?
 
-  clinic         Clinic                  @relation(fields: [clinicId], references: [id], onDelete: Cascade)
-  user           Profile?                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  assignedTo     Profile?                @relation("ConversationAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
-  assignedBy     Profile?                @relation("ConversationAssigner", fields: [assignedById], references: [id], onDelete: SetNull)
-  messages       Message[]
-  sessions       ChatSession[]
-  summaries      ConversationSummary[]
-  escalations    Escalation[]
-  processing     ConversationProcessing?
-  pins           ConversationPin[]
-  labels         ConversationLabel[]
-  reminders      ConversationReminder[]
-  internalNotes  InternalNote[]
-  messageNotes   MessageNote[]
-  staffAlerts    StaffAlert[]
-  pendingActions StaffPendingAction[]
+  clinic             Clinic                  @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  user               Profile?                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignedTo         Profile?                @relation("ConversationAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  assignedBy         Profile?                @relation("ConversationAssigner", fields: [assignedById], references: [id], onDelete: SetNull)
+  messages           Message[]
+  sessions           ChatSession[]
+  summaries          ConversationSummary[]
+  escalations        Escalation[]
+  processing         ConversationProcessing?
+  pins               ConversationPin[]
+  labels             ConversationLabel[]
+  reminders          ConversationReminder[]
+  internalNotes      InternalNote[]
+  messageNotes       MessageNote[]
+  staffAlerts        StaffAlert[]
+  pendingActions     StaffPendingAction[]
+  campaignRecipients CampaignRecipient[]
 
   @@unique([clinicId, whatsappPhone])
   @@unique([clinicId, whatsappUserId])
@@ -1640,7 +1673,8 @@ model ChatSession {
   expiresAt      DateTime // startedAt + SESSION_MINUTES (env, default 30 min)
   // AI auto-reply for this session. Defaults on for every new session; the
   // admin can pause it, or the escalate_to_human tool turns it off when the
-  // user asks for a human. Does not carry over to the next session.
+  // user asks for a human. A manual pause (aiToggledById set) carries over to
+  // every next session until staff turn it back on; automatic pauses don't.
   aiEnabled      Boolean   @default(true)
   // The staff member who last paused / resumed the AI by hand, and when. Null
   // when the flag was never toggled manually (default, or the escalation tool).
@@ -1717,10 +1751,13 @@ model Message {
   // "already answered" (set by explicit id, so a message that arrives mid-run is
   // never marked and gets its own reply next tick). Null on AGENT messages.
   processedAt       DateTime?
-  // Delivery lifecycle of an outbound AGENT reply. QUEUED = generated + persisted
-  // but not yet sent (the checkpoint that lets a send-retry re-deliver WITHOUT
-  // re-running/charging the AI); SENT once the Cloud API accepts it; FAILED after
-  // a send error. Always SENT for inbound + web messages.
+  // Delivery lifecycle of an outbound message. QUEUED = persisted but not yet
+  // sent (for AGENT replies: the checkpoint that lets a send-retry re-deliver
+  // WITHOUT re-running/charging the AI; for campaign messages: written before the
+  // send so Evolution's echo is recognised); SENT once the provider accepts it;
+  // DELIVERED / READ from the provider's status updates (READ needs the
+  // recipient's read receipts on); FAILED after a send error. Always SENT for
+  // inbound + web messages.
   deliveryStatus    MessageDelivery @default(SENT)
   sendAttempts      Int             @default(0)
   // The AI employee that wrote this AGENT reply (inbox attribution). Null for
@@ -1734,18 +1771,19 @@ model Message {
   // Distinct from reactions, which attach to their target via metadata.
   replyToId         String?         @db.Uuid
 
-  aiAgent        AiAgent?        @relation(fields: [aiAgentId], references: [id], onDelete: SetNull)
-  whatsappConfig WhatsappConfig? @relation(fields: [whatsappConfigId], references: [id], onDelete: SetNull)
-  replyTo        Message?        @relation("MessageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
-  replies        Message[]       @relation("MessageReplies")
-  clinic         Clinic          @relation(fields: [clinicId], references: [id], onDelete: Cascade)
-  conversation   Conversation    @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  session        ChatSession?    @relation(fields: [sessionId], references: [id], onDelete: SetNull)
-  sender         Profile?        @relation("SenderProfile", fields: [senderId], references: [id], onDelete: SetNull)
-  aiUsage        AiUsageLog[]
-  escalations    Escalation[]
-  notes          MessageNote[]
-  staffAlerts    StaffAlert[]
+  aiAgent           AiAgent?           @relation(fields: [aiAgentId], references: [id], onDelete: SetNull)
+  whatsappConfig    WhatsappConfig?    @relation(fields: [whatsappConfigId], references: [id], onDelete: SetNull)
+  replyTo           Message?           @relation("MessageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies           Message[]          @relation("MessageReplies")
+  clinic            Clinic             @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  conversation      Conversation       @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  session           ChatSession?       @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  sender            Profile?           @relation("SenderProfile", fields: [senderId], references: [id], onDelete: SetNull)
+  aiUsage           AiUsageLog[]
+  escalations       Escalation[]
+  notes             MessageNote[]
+  staffAlerts       StaffAlert[]
+  campaignRecipient CampaignRecipient?
 
   @@index([conversationId])
   @@index([conversationId, createdAt])
@@ -1763,10 +1801,12 @@ model Message {
   @@map("messages")
 }
 
-// Delivery lifecycle of an outbound agent reply — see Message.deliveryStatus.
+// Delivery lifecycle of an outbound message — see Message.deliveryStatus.
 enum MessageDelivery {
   QUEUED
   SENT
+  DELIVERED
+  READ
   FAILED
 }
 
@@ -1872,11 +1912,19 @@ model ClinicAiCredit {
   // prescription), but the agent does NOT auto-reply — the thread is escalated to
   // a human instead. Off(imageAnalysisEnabled=false) ignores this flag entirely.
   imageAutoReplyEnabled Boolean   @default(true)
-  // The clinic-facing meter: remaining agent replies. Decremented by exactly 1
-  // inside the same transaction that logs a REPLY usage row, so a redelivered
-  // webhook that fails the (messageId, kind) unique rolls the unit back too.
-  // Starts at 0 — a clinic replies only once the platform grants it units.
-  unitBalance           Int       @default(0)
+  // The clinic-facing meter: remaining units. Decremented by the price of each
+  // billed action (a patient reply, a staff-assistant reply, a campaign message
+  // — see the *UnitPrice columns below) inside the same
+  // transaction that logs its usage row, so a redelivered webhook that fails the
+  // (messageId, kind) unique rolls the unit back too. Decimal because prices can
+  // be fractional (0.5). Starts at 0 — a clinic replies only once the platform
+  // grants it units.
+  unitBalance           Decimal   @default(0) @db.Decimal(12, 2)
+  // This clinic's unit prices, set by the platform admin on the clinic's page.
+  // Absolute: 0.5 means each one costs 0.5 units. 0 = free.
+  replyUnitPrice        Decimal   @default(1) @db.Decimal(6, 2)
+  staffReplyUnitPrice   Decimal   @default(1) @db.Decimal(6, 2)
+  campaignUnitPrice     Decimal   @default(1) @db.Decimal(6, 2)
   // Soft warning for the clinic admin's dashboard; does not block replies.
   lowUnitsThreshold     Int       @default(50)
   // Dedupe stamps for the platform-admin low-credit alert emails. Set when the
@@ -1937,7 +1985,7 @@ model AiUsageLog {
   // Units this row cost the clinic: 1 on REPLY rows, 0 on TRANSCRIPTION/TTS
   // (the platform absorbs those in USD). Denormalized here so unit reporting is
   // one aggregate over the same table as cost reporting, with no join.
-  unitsCharged        Int         @default(0)
+  unitsCharged        Decimal     @default(0) @db.Decimal(12, 2)
   // The AI employee whose reply this row bills (REPLY rows). Drives the
   // per-agent usage caps and the "which agent answered most" reports; the unit
   // ledger reaches it through its usageId. Null on rows not tied to
@@ -1959,8 +2007,9 @@ model AiUsageLog {
 }
 
 // Append-only UNIT ledger — the SOURCE OF TRUTH for ClinicAiCredit.unitBalance.
-// `amount` is signed (+topup, -1 per agent reply, ± adjustment); `balanceAfter`
-// snapshots the running unit count right after this entry.
+// `amount` is signed (+topup, −price per billed reply / campaign message,
+// ± adjustment); `balanceAfter` snapshots the running unit count right after
+// this entry. Both decimal since prices can be fractional.
 //
 // USAGE rows link 1:1 to the AiUsageLog they were spent on, which is what makes
 // the meter auditable: every unit a clinic lost can be traced to the exact reply
@@ -1969,8 +2018,8 @@ model AiUnitLedger {
   id           String           @id @default(uuid()) @db.Uuid
   clinicId     String           @db.Uuid
   type         AiUnitLedgerType
-  amount       Int
-  balanceAfter Int
+  amount       Decimal          @db.Decimal(12, 2)
+  balanceAfter Decimal          @db.Decimal(12, 2)
   usageId      String?          @unique @db.Uuid
   note         String?
   actorId      String?          @db.Uuid
@@ -2637,6 +2686,14 @@ enum StaffEvent {
   DAILY_REPORT
   // A patient asked the AI about an operation — the team must contact them.
   OPERATION_REQUEST
+  // Campaigns (docs/bulk-messages.md §9). Routed like the others, and always
+  // also sent to the campaign's creator.
+  CAMPAIGN_FINISHED
+  // A number of a campaign paused: disconnected/banned, 5 failures in a row,
+  // units ran out, or the fallback template was paused by Meta.
+  CAMPAIGN_PAUSED
+  // Paused recipients are waiting for staff to resume or move them.
+  CAMPAIGN_NEEDS_ACTION
 }
 
 // Per-clinic settings of the team assistant. A missing row = defaults.
@@ -2999,4 +3056,262 @@ model OperationAttachment {
   @@index([clinicId])
   @@index([uploadedById])
   @@map("operation_attachments")
+}
+
+// ─── Meta rate card ──────────────────────────────────────────────────────────
+
+// Meta's per-message template prices by recipient country, kept up to date by
+// platform admins from Meta's rate card. Only used for the cost estimate shown
+// before an official campaign is sent; Meta bills the clinic directly.
+model MetaMessageRate {
+  // Country calling code without "+", as phones are stored: "20", "966".
+  callingCode   String   @id
+  countryName   String
+  marketingRate Decimal  @db.Decimal(10, 4)
+  utilityRate   Decimal  @db.Decimal(10, 4)
+  currency      String   @default("USD")
+  updatedAt     DateTime @updatedAt
+
+  @@map("meta_message_rates")
+}
+
+// ─── Campaigns (bulk messages) ───────────────────────────────────────────────
+// docs/bulk-messages.md. A campaign sends one message to many contacts from one
+// or more of the clinic's numbers, all of one provider. Each number has its own
+// recipient list; a person is on one number only.
+
+enum CampaignStatus {
+  DRAFT
+  // Waiting for scheduledAt.
+  SCHEDULED
+  // Started; its numbers are sending or waiting their turn (CampaignNumber).
+  RUNNING
+  // Paused by staff.
+  PAUSED
+  FINISHED
+  CANCELLED
+}
+
+enum CampaignNumberStatus {
+  // The number is busy with another running campaign; starts when it frees up.
+  WAITING
+  SENDING
+  // Paused by the system (pausedReason) or because the campaign is paused.
+  PAUSED
+  DONE
+  CANCELLED
+}
+
+enum CampaignPauseReason {
+  DISCONNECTED
+  FAILURES
+  UNITS_OUT
+  TEMPLATE_PAUSED
+}
+
+enum CampaignRecipientStatus {
+  PENDING
+  SENT
+  DELIVERED
+  READ
+  FAILED
+  SKIPPED
+  // Its number stopped; staff resume it or move it to another number.
+  PAUSED
+  CANCELLED
+}
+
+enum CampaignSkipReason {
+  OPTED_OUT
+  // Got a campaign message within the campaign's cooldownDays.
+  RECENT
+  // Still pending in another active campaign.
+  OTHER_CAMPAIGN
+  NOT_ON_WHATSAPP
+  INVALID
+  // The number is hidden and this kind of sender can't reach that id (an
+  // Evolution "…@lid" from an official number, or a Meta BSUID from Evolution).
+  HIDDEN_NUMBER
+}
+
+enum CampaignRecipientSource {
+  // From the clinic's conversations / patients.
+  CONTACT
+  // Typed or pasted by staff.
+  PASTED
+}
+
+enum MarketingOptOutSource {
+  // The contact replied with a stop keyword («إلغاء», «stop»…).
+  KEYWORD
+  // Meta: the user_preferences webhook or a 131050 send error.
+  META
+  // Added by staff on the opted-out page.
+  STAFF
+  // The AI understood a stop request in other words (agent/tools/optOut.ts).
+  AI
+}
+
+model Campaign {
+  id               String           @id @default(uuid()) @db.Uuid
+  clinicId         String           @db.Uuid
+  name             String
+  provider         WhatsappProvider
+  status           CampaignStatus   @default(DRAFT)
+  // The message. texts[0] is the main text; any further entries are alternative
+  // versions rotated between recipients. META_CLOUD: sent only to recipients
+  // whose 24h window is open at send time; the rest get the template.
+  texts            String[]
+  // One optional attachment (storage path in the media bucket).
+  mediaPath        String?
+  mediaKind        String? // image | video | document
+  mediaMime        String?
+  mediaName        String?
+  // META_CLOUD fallback template, listed live from Meta; one fixed value per
+  // {{n}} variable for every recipient.
+  templateName     String?
+  templateLanguage String?
+  templateCategory String? // MARKETING | UTILITY
+  templateValues   String[]         @default([])
+  templateBody     String? // the template body as approved, with {{n}} left in — rendered into the thread
+  // Append «للإيقاف أرسل: إلغاء» to the text (not to templates).
+  appendOptOutLine Boolean          @default(true)
+  // Also send to contacts on the opted-out list.
+  includeOptedOut  Boolean          @default(false)
+  // Pacing, per number (docs/bulk-messages.md §7.1). New campaigns are
+  // pre-filled from the clinic's last campaign.
+  gapMinSec        Int              @default(30)
+  gapMaxSec        Int              @default(90)
+  dailyCap         Int              @default(200)
+  hoursEnabled     Boolean          @default(true)
+  hoursStart       String?          @default("10:00") // clinic wall-clock "HH:MM"
+  hoursEnd         String?          @default("21:00")
+  // Skip people who got a campaign message within this many days (0 = off).
+  cooldownDays     Int              @default(3)
+  // A booking by a recipient within this many days of their message counts for
+  // the campaign.
+  attributionDays  Int              @default(7)
+  // Null = send now.
+  scheduledAt      DateTime?
+  startedAt        DateTime?
+  pausedAt         DateTime?
+  finishedAt       DateTime?
+  cancelledAt      DateTime?
+  createdById      String?          @db.Uuid
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  clinic     Clinic              @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  createdBy  Profile?            @relation("CampaignCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  numbers    CampaignNumber[]
+  recipients CampaignRecipient[]
+  optOuts    MarketingOptOut[]
+
+  @@index([clinicId, createdAt])
+  @@index([status, scheduledAt])
+  @@map("campaigns")
+}
+
+// One sending number of a campaign. A number sends for one campaign at a time:
+// the others that use it stay WAITING.
+model CampaignNumber {
+  campaignId          String               @db.Uuid
+  whatsappConfigId    String               @db.Uuid
+  status              CampaignNumberStatus @default(WAITING)
+  pausedReason        CampaignPauseReason?
+  // Failures in a row; 5 pauses the number (FAILURES). Reset by a success.
+  consecutiveFailures Int                  @default(0)
+  // When it can send next (gap / sending hours / daily cap / Meta limit).
+  nextSendAt          DateTime?
+  startedAt           DateTime?
+  finishedAt          DateTime?
+
+  campaign       Campaign       @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  whatsappConfig WhatsappConfig @relation(fields: [whatsappConfigId], references: [id], onDelete: Cascade)
+
+  @@id([campaignId, whatsappConfigId])
+  @@index([whatsappConfigId, status])
+  // The pg_cron guard + sender's "which numbers are due now" read.
+  @@index([status, nextSendAt])
+  @@map("campaign_numbers")
+}
+
+// One person on one number of a campaign. Fixed when the campaign is saved
+// (skipped people are kept, with the reason, for the report).
+model CampaignRecipient {
+  id               String                  @id @default(uuid()) @db.Uuid
+  clinicId         String                  @db.Uuid
+  campaignId       String                  @db.Uuid
+  // The number that sends to them; changes when staff move a paused recipient.
+  whatsappConfigId String                  @db.Uuid
+  // Who it goes to (lib/campaigns/shared.ts contactAddress): wa_id digits, or
+  // the chat's id when WhatsApp hides the number (an Evolution "…@lid" or a
+  // Meta BSUID). One key for dedupe, cooldown and opt-outs.
+  address          String
+  // Display name at the time (conversation's saved/WhatsApp name or patient name).
+  name             String?
+  source           CampaignRecipientSource
+  profileId        String?                 @db.Uuid
+  conversationId   String?                 @db.Uuid
+  status           CampaignRecipientStatus @default(PENDING)
+  skipReason       CampaignSkipReason?
+  // Which of Campaign.texts was sent; null when the template was sent.
+  textIndex        Int?
+  usedTemplate     Boolean                 @default(false)
+  // The message in the conversation (written before the send).
+  messageId        String?                 @unique @db.Uuid
+  errorCode        String?
+  errorMessage     String?
+  attempts         Int                     @default(0)
+  // Meta 131049: try again after this time (once).
+  retryAt          DateTime?
+  sentAt           DateTime?
+  deliveredAt      DateTime?
+  readAt           DateTime?
+  // The first reply after their message.
+  repliedAt        DateTime?
+  unitsCharged     Decimal?                @db.Decimal(12, 2)
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+
+  clinic         Clinic         @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  campaign       Campaign       @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  whatsappConfig WhatsappConfig @relation(fields: [whatsappConfigId], references: [id], onDelete: Cascade)
+  profile        Profile?       @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  conversation   Conversation?  @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  message        Message?       @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  appointments   Appointment[]
+
+  @@unique([campaignId, address])
+  // The sender's "next pending recipient on this number" read.
+  @@index([campaignId, whatsappConfigId, status])
+  // Cooldown / "in another campaign" / attribution lookups by person.
+  @@index([clinicId, address, sentAt])
+  @@index([clinicId, status])
+  @@index([profileId])
+  @@index([conversationId])
+  @@map("campaign_recipients")
+}
+
+// Contacts who asked for no more campaign messages. Keyed by phone so it covers
+// conversations, patients and pasted numbers alike. Only campaigns respect it:
+// chat, AI replies and appointment reminders are unaffected.
+model MarketingOptOut {
+  id          String                @id @default(uuid()) @db.Uuid
+  clinicId    String                @db.Uuid
+  // Same key as CampaignRecipient.address: digits, or the hidden-number chat id.
+  address     String
+  source      MarketingOptOutSource
+  // The campaign they were replying to, when known.
+  campaignId  String?               @db.Uuid
+  createdById String?               @db.Uuid
+  createdAt   DateTime              @default(now())
+
+  clinic    Clinic    @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  campaign  Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  createdBy Profile?  @relation("OptOutCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([clinicId, address])
+  @@index([campaignId])
+  @@map("marketing_opt_outs")
 }

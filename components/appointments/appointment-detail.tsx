@@ -23,6 +23,7 @@ import AppointmentRecordModal from "@/components/medical/appointment-record-moda
 import AppointmentAttachments from "@/components/appointments/appointment-attachments";
 import DayTimeEditor from "@/components/appointments/day-time-editor";
 import ItemPriceEditor from "@/components/appointments/item-price-editor";
+import CampaignBadge from "@/components/appointments/campaign-badge";
 import { formatSlotDate, formatSlotTime } from "@/lib/slot-time";
 import type { AppointmentDetailView } from "@/server/services/appointments";
 import type { TreatmentRecordView } from "@/server/services/treatments";
@@ -87,9 +88,19 @@ export default function AppointmentDetail({
           <h1 className="font-heading text-2xl font-bold text-foreground">تفاصيل الموعد</h1>
           <AppointmentStatusBadge status={appt.status} />
         </div>
-        <p className="mt-1 font-sans text-sm text-muted-foreground">
-          تم الحجز في {formatSlotDate(appt.createdAt)}
-        </p>
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <p className="font-sans text-sm text-muted-foreground">
+            تم الحجز في {formatSlotDate(appt.createdAt)}
+          </p>
+          <CampaignBadge
+            campaign={appt.campaign}
+            href={
+              appt.campaign && viewerRole === Role.ADMIN
+                ? `/admin/campaigns/${appt.campaign.id}`
+                : undefined
+            }
+          />
+        </div>
       </div>
 
       {/* Scheduling */}

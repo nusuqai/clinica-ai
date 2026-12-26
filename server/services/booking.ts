@@ -15,6 +15,7 @@ import {
 import { getOrderRuleForDate, toDateOnly, type OrderBookingResult } from "./queue";
 import { ok, err, type Result } from "./_result";
 import { notifyNewBooking } from "./staff/notifications";
+import { campaignRecipientForBooking } from "./campaigns/attribution";
 
 // The booking engine: every appointment is booked FOR services (≥ 1 line), and
 // the services' durations drive the schedule. Design and rules:
@@ -594,10 +595,15 @@ async function bookSlotAppointmentCore(
   );
   if (overlap) return err(overlap);
 
+  const campaignRecipientId = await campaignRecipientForBooking(
+    slot.doctor.clinicId,
+    input.patientId
+  );
   try {
     const id = await prisma.$transaction(async (tx) => {
       const appt = await tx.appointment.create({
         data: {
+          campaignRecipientId,
           clinicId: slot.doctor.clinicId,
           branchId: slot.branchId,
           patientId: input.patientId,
@@ -717,6 +723,7 @@ async function bookQueueAppointmentCore(
   // Arrival-priority gets its number at check-in; day-only never gets one (the
   // team sets an exact time instead). Both just claim a place under the cap.
   const noOrderNumber = isArrivalMode(rule.mode) || isDayOnlyMode(rule.mode);
+  const campaignRecipientId = await campaignRecipientForBooking(doctor.clinicId, input.patientId);
   try {
     const result = await prisma.$transaction(async (tx) => {
       const queue =
@@ -755,6 +762,7 @@ async function bookQueueAppointmentCore(
       const orderNumber = noOrderNumber ? null : after.nextOrder - 1;
       const appt = await tx.appointment.create({
         data: {
+          campaignRecipientId,
           clinicId: doctor.clinicId,
           branchId,
           patientId: input.patientId,

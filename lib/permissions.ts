@@ -11,6 +11,7 @@ import { Role } from "@prisma/client";
 
 export const PERMISSIONS = [
   "messages",
+  "campaigns",
   "quick_replies",
   "appointments",
   "operations",
@@ -43,6 +44,12 @@ export const PERMISSION_META: Record<
     label: "إدارة الرسائل",
     description:
       "صندوق الرسائل: قراءة المحادثات، الرد على العملاء، وإيقاف أو تشغيل المساعد الذكي للمحادثة",
+    scope: "clinic",
+  },
+  campaigns: {
+    label: "إدارة الحملات",
+    description:
+      "إنشاء حملات رسائل واتساب جماعية وإيقافها وإلغاؤها، ومتابعة نتائجها، وإدارة قائمة الإيقاف",
     scope: "clinic",
   },
   quick_replies: {
@@ -149,6 +156,7 @@ export function isDashboardRole(role: Role): boolean {
 export const PERMISSION_HOME: { permission: Permission; href: string }[] = [
   { permission: "reports", href: "/admin" },
   { permission: "messages", href: "/admin/messages" },
+  { permission: "campaigns", href: "/admin/campaigns" },
   { permission: "appointments", href: "/admin/appointments" },
   { permission: "operations", href: "/admin/operations" },
   { permission: "patients", href: "/admin/patients" },

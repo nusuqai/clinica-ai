@@ -6,6 +6,7 @@ import {
   topUpClinicUnits,
   adjustClinicUnits,
   setClinicLowUnitsThreshold,
+  setClinicUnitPrices,
 } from "@/server/services/aiCredit";
 
 type ActionError = { ok: false; reason: "error"; message: string };
@@ -72,6 +73,44 @@ export async function adjustClinicUnitsAction(input: {
     return { ok: true, unitBalance };
   } catch (err) {
     console.error("Failed to adjust clinic units:", err);
+    return { ok: false, reason: "error", message: "تعذر تنفيذ العملية." };
+  }
+}
+
+/** Parses a unit price: ≥ 0, at most two decimals (0.5, 1.25). */
+function parsePrice(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!/^\d{1,4}(\.\d{1,2})?$/.test(trimmed)) return null;
+  return Number(trimmed);
+}
+
+/**
+ * This clinic's unit prices: what one patient reply, one staff-assistant reply
+ * and one campaign message each cost it. Absolute (0.5 = half a unit each).
+ */
+export async function setClinicUnitPricesAction(input: {
+  clinicId: string;
+  reply: string;
+  staffReply: string;
+  campaign: string;
+}): Promise<{ ok: true } | ActionError> {
+  await requirePlatformAdmin();
+  const reply = parsePrice(input.reply);
+  const staffReply = parsePrice(input.staffReply);
+  const campaign = parsePrice(input.campaign);
+  if (reply === null || staffReply === null || campaign === null) {
+    return {
+      ok: false,
+      reason: "error",
+      message: "السعر رقم موجب أو صفر، بحد أقصى رقمين بعد العلامة العشرية (مثل 0.5).",
+    };
+  }
+  try {
+    await setClinicUnitPrices(input.clinicId, { reply, staffReply, campaign });
+    revalidatePlatform();
+    return { ok: true };
+  } catch (err) {
+    console.error("Failed to set clinic unit prices:", err);
     return { ok: false, reason: "error", message: "تعذر تنفيذ العملية." };
   }
 }

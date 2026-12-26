@@ -21,12 +21,13 @@ import { PLATFORM_TIME_ZONE, type AiRange } from "@/lib/platform/ai-range";
 // aiCredit.ts never reads these.
 
 export const AI_KIND_META: Record<AiUsageKind, { label: string; hint: string }> = {
-  [AiUsageKind.REPLY]: { label: "ردود المساعد", hint: "رد على مريض — وحدة واحدة" },
-  [AiUsageKind.STAFF_REPLY]: { label: "مساعد الفريق", hint: "رد على موظف بالعيادة — وحدة واحدة" },
+  [AiUsageKind.REPLY]: { label: "ردود المساعد", hint: "رد على مريض — بسعر العيادة" },
+  [AiUsageKind.STAFF_REPLY]: { label: "مساعد الفريق", hint: "رد على موظف بالعيادة — بسعر العيادة" },
   [AiUsageKind.EXTRACTION]: { label: "قراءة الصور", hint: "وصف الصورة مرة واحدة — بلا وحدات" },
   [AiUsageKind.TRANSCRIPTION]: { label: "تفريغ الصوت", hint: "تحويل رسالة صوتية لنص — بلا وحدات" },
   [AiUsageKind.TTS]: { label: "الردود الصوتية", hint: "تحويل الرد إلى صوت — بلا وحدات" },
   [AiUsageKind.MEMORY]: { label: "تلخيص المحادثات", hint: "ذاكرة المريض الطويلة — بلا وحدات" },
+  [AiUsageKind.CAMPAIGN]: { label: "رسائل الحملات", hint: "رسالة حملة واتساب — بسعر العيادة" },
 };
 
 export interface AiKindRow {
@@ -164,7 +165,7 @@ export async function getAiAnalytics(range: AiRange, clinicId?: string): Promise
       prisma.$queryRaw<KindSqlRow[]>`
         SELECT u."kind",
                COUNT(*)::int AS calls,
-               COALESCE(SUM(u."unitsCharged"), 0)::int AS units,
+               COALESCE(SUM(u."unitsCharged"), 0)::float8 AS units,
                COALESCE(SUM(u."rawCost"), 0)::float8 AS usd,
                COALESCE(SUM(COALESCE(u."promptTokens", 0) - COALESCE(u."cachedInputTokens", 0)), 0)::float8 AS "inputTokens",
                COALESCE(SUM(u."cachedInputTokens"), 0)::float8 AS "cachedTokens",
@@ -187,7 +188,7 @@ export async function getAiAnalytics(range: AiRange, clinicId?: string): Promise
       prisma.$queryRaw<{ day: string; units: number; usd: number }[]>`
         SELECT to_char(date_trunc('day', (u."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${PLATFORM_TIME_ZONE}),
                        'YYYY-MM-DD') AS day,
-               COALESCE(SUM(u."unitsCharged"), 0)::int AS units,
+               COALESCE(SUM(u."unitsCharged"), 0)::float8 AS units,
                COALESCE(SUM(u."rawCost"), 0)::float8 AS usd
         FROM "ai_usage_logs" u
         WHERE ${window} ${scoped}
@@ -225,7 +226,7 @@ export async function getAiAnalytics(range: AiRange, clinicId?: string): Promise
       clinicId
         ? prisma.$queryRaw<{ name: string; units: number; usd: number }[]>`
             SELECT a."name" AS name,
-                   COALESCE(SUM(u."unitsCharged"), 0)::int AS units,
+                   COALESCE(SUM(u."unitsCharged"), 0)::float8 AS units,
                    COALESCE(SUM(u."rawCost"), 0)::float8 AS usd
             FROM "ai_usage_logs" u
             JOIN "ai_agents" a ON a."id" = u."aiAgentId"
@@ -242,9 +243,10 @@ export async function getAiAnalytics(range: AiRange, clinicId?: string): Promise
   const consumed = sum((r) => r.units);
   const replyRow = (k: AiUsageKind) => kindRows.find((r) => r.kind === k);
   const conv = convRows[0] ?? { sessions: 0, threads: 0, replyTokens: 0, sessionUsd: 0 };
-  const balanceNow = balance._sum.unitBalance ?? 0;
+  const balanceNow = balance._sum.unitBalance?.toNumber() ?? 0;
   const avgPerDay = consumed / range.days;
-  const ledgerSum = (t: AiUnitLedgerType) => ledger.find((l) => l.type === t)?._sum.amount ?? 0;
+  const ledgerSum = (t: AiUnitLedgerType) =>
+    ledger.find((l) => l.type === t)?._sum.amount?.toNumber() ?? 0;
 
   const tokenRows = kindRows.filter((r) => r.inputTokens + r.cachedTokens + r.outputTokens > 0);
   const input = tokenRows.reduce((s, r) => s + r.inputTokens, 0);
@@ -334,7 +336,7 @@ async function clinicsInWindow(since: Date, until: Date) {
     }),
     prisma.$queryRaw<{ clinicId: string; units: number; usd: number; conversations: number }[]>`
       SELECT u."clinicId",
-             COALESCE(SUM(u."unitsCharged"), 0)::int AS units,
+             COALESCE(SUM(u."unitsCharged"), 0)::float8 AS units,
              COALESCE(SUM(u."rawCost"), 0)::float8 AS usd,
              COUNT(DISTINCT u."sessionId") FILTER (WHERE u."kind" = 'REPLY')::int AS conversations
       FROM "ai_usage_logs" u
@@ -345,7 +347,7 @@ async function clinicsInWindow(since: Date, until: Date) {
 
   return clinics.map((c) => {
     const u = byClinic.get(c.id);
-    const unitBalance = c.aiCredit?.unitBalance ?? 0;
+    const unitBalance = c.aiCredit?.unitBalance.toNumber() ?? 0;
     const lowUnitsThreshold = c.aiCredit?.lowUnitsThreshold ?? 50;
     const units = u?.units ?? 0;
     const usd = u?.usd ?? 0;

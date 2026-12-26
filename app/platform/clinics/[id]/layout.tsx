@@ -62,7 +62,7 @@ async function Header({ clinicId }: { clinicId: string }) {
           logoUrl: clinic.logoUrl,
           isActive: clinic.isActive,
           kind: clinic.kind,
-          unitBalance: clinic.aiCredit?.unitBalance ?? 0,
+          unitBalance: clinic.aiCredit?.unitBalance.toNumber() ?? 0,
           lowUnitsThreshold: clinic.aiCredit?.lowUnitsThreshold ?? 50,
           aiEnabled: clinic.aiCredit?.aiEnabled ?? true,
         }}

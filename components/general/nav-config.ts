@@ -19,6 +19,8 @@ import {
   Sparkles,
   Bot,
   Syringe,
+  Megaphone,
+  Ban,
 } from "lucide-react";
 import type { NavItem } from "./sidebar";
 import type { Permission } from "@/lib/permissions";
@@ -73,6 +75,16 @@ export const navConfig: Record<"doctor" | "admin", NavItem[]> = {
       permission: "operations",
     },
     { href: "/admin/messages", label: "الرسائل", icon: MessageSquare, permission: "messages" },
+    {
+      href: "/admin/campaigns",
+      label: "الحملات",
+      icon: Megaphone,
+      permission: "campaigns",
+      children: [
+        { href: "/admin/campaigns", label: "الحملات", icon: Megaphone },
+        { href: "/admin/campaigns/opt-outs", label: "قائمة الإيقاف", icon: Ban },
+      ],
+    },
     {
       href: "/admin/whatsapp",
       label: "واتساب",

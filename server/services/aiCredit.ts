@@ -34,12 +34,78 @@ import { notifyAiEscalation, notifyUnits } from "@/server/services/staff/notific
 const D = (v: Prisma.Decimal.Value) => new Prisma.Decimal(v);
 
 /**
- * What one agent reply costs a clinic, in units. Flat by design: the clinic
- * pays per answered message and never has to reason about tokens — the variable
- * real cost is only logged (rawCost) for the platform. Voice does not change
- * it; transcription and TTS cost no unit.
+ * What a billed action costs a clinic, in units: its own price per kind, set by
+ * the platform admin on the clinic (ClinicAiCredit.replyUnitPrice /
+ * staffReplyUnitPrice / campaignUnitPrice, default 1). Flat per action by
+ * design: the clinic pays per answered message (or per campaign message) and
+ * never has to reason about tokens — the variable real cost is only logged
+ * (rawCost) for the platform. Voice does not change it; transcription and TTS
+ * cost no unit.
  */
-export const UNITS_PER_REPLY = 1;
+export interface ClinicUnitPrices {
+  reply: Prisma.Decimal;
+  staffReply: Prisma.Decimal;
+  campaign: Prisma.Decimal;
+}
+
+/** The default price of every kind (also the column defaults). */
+export const DEFAULT_UNIT_PRICE = 1;
+
+const PRICE_SELECT = {
+  replyUnitPrice: true,
+  staffReplyUnitPrice: true,
+  campaignUnitPrice: true,
+} as const;
+
+function pricesOf(
+  row: {
+    replyUnitPrice: Prisma.Decimal;
+    staffReplyUnitPrice: Prisma.Decimal;
+    campaignUnitPrice: Prisma.Decimal;
+  } | null
+): ClinicUnitPrices {
+  return {
+    reply: row?.replyUnitPrice ?? D(DEFAULT_UNIT_PRICE),
+    staffReply: row?.staffReplyUnitPrice ?? D(DEFAULT_UNIT_PRICE),
+    campaign: row?.campaignUnitPrice ?? D(DEFAULT_UNIT_PRICE),
+  };
+}
+
+/** The price of one billed action of `kind` (0 for kinds that cost nothing). */
+export function priceFor(prices: ClinicUnitPrices, kind: AiUsageKind): Prisma.Decimal {
+  if (kind === AiUsageKind.REPLY) return prices.reply;
+  if (kind === AiUsageKind.STAFF_REPLY) return prices.staffReply;
+  if (kind === AiUsageKind.CAMPAIGN) return prices.campaign;
+  return D(0);
+}
+
+/** A clinic's unit prices (defaults when it has no credit row yet). */
+export async function getClinicUnitPrices(clinicId: string): Promise<ClinicUnitPrices> {
+  const row = await prisma.clinicAiCredit.findUnique({ where: { clinicId }, select: PRICE_SELECT });
+  return pricesOf(row);
+}
+
+/** Platform admin: set a clinic's unit prices (each ≥ 0, two decimals). */
+export async function setClinicUnitPrices(
+  clinicId: string,
+  prices: { reply: number; staffReply: number; campaign: number }
+): Promise<void> {
+  const data = {
+    replyUnitPrice: D(prices.reply).toDecimalPlaces(2),
+    staffReplyUnitPrice: D(prices.staffReply).toDecimalPlaces(2),
+    campaignUnitPrice: D(prices.campaign).toDecimalPlaces(2),
+  };
+  await prisma.clinicAiCredit.upsert({
+    where: { clinicId },
+    update: data,
+    create: { clinicId, ...data },
+  });
+}
+
+/** Units → a plain number for the UI / alerts (two decimals, so exact). */
+export function unitsToNumber(v: Prisma.Decimal | number): number {
+  return typeof v === "number" ? v : v.toNumber();
+}
 
 /**
  * Which low-credit alert a charge just triggered for the platform admins.
@@ -265,15 +331,16 @@ export interface ClinicUnitSummary {
 export async function getClinicUnitSummary(clinicId: string): Promise<ClinicUnitSummary> {
   const row = await prisma.clinicAiCredit.findUnique({
     where: { clinicId },
-    select: { unitBalance: true, lowUnitsThreshold: true, aiEnabled: true },
+    select: { unitBalance: true, lowUnitsThreshold: true, aiEnabled: true, replyUnitPrice: true },
   });
-  const unitBalance = row?.unitBalance ?? 0;
+  const unitBalance = row ? unitsToNumber(row.unitBalance) : 0;
   const lowUnitsThreshold = row?.lowUnitsThreshold ?? 50;
+  const replyPrice = row ? unitsToNumber(row.replyUnitPrice) : DEFAULT_UNIT_PRICE;
   return {
     unitBalance,
     lowUnitsThreshold,
     lowUnits: unitBalance <= lowUnitsThreshold,
-    unitsSufficient: unitBalance >= UNITS_PER_REPLY,
+    unitsSufficient: unitBalance >= replyPrice,
     aiEnabled: row?.aiEnabled ?? true,
   };
 }
@@ -295,6 +362,7 @@ export async function getClinicAiStatus(clinicId: string): Promise<ClinicAiStatu
       imageAutoReplyEnabled: true,
       unitBalance: true,
       lowUnitsThreshold: true,
+      replyUnitPrice: true,
     },
   });
   return {
@@ -302,10 +370,10 @@ export async function getClinicAiStatus(clinicId: string): Promise<ClinicAiStatu
     voiceReplyEnabled: row.voiceReplyEnabled,
     imageAnalysisEnabled: row.imageAnalysisEnabled,
     imageAutoReplyEnabled: row.imageAutoReplyEnabled,
-    unitBalance: row.unitBalance,
+    unitBalance: unitsToNumber(row.unitBalance),
     lowUnitsThreshold: row.lowUnitsThreshold,
-    sufficient: row.unitBalance >= UNITS_PER_REPLY,
-    lowUnits: row.unitBalance <= row.lowUnitsThreshold,
+    sufficient: row.unitBalance.gte(row.replyUnitPrice),
+    lowUnits: row.unitBalance.lte(row.lowUnitsThreshold),
   };
 }
 
@@ -359,26 +427,15 @@ export async function chargeUsage(args: {
       cacheWriteTokens,
     } = computeCost(usage);
 
-    // (3) Atomic unit decrement; the returned values are post-decrement.
-    const credit = await tx.clinicAiCredit.update({
-      where: { clinicId },
-      data: { unitBalance: { decrement: UNITS_PER_REPLY } },
-      select: {
-        unitBalance: true,
-        lowUnitsThreshold: true,
-        lowUnitsNotifiedAt: true,
-        unitsOutNotifiedAt: true,
-      },
-    });
-
-    // (4) Append the usage log — (messageId, kind) @unique makes this idempotent.
-    const usageRow = await tx.aiUsageLog.create({
-      data: {
-        clinicId,
+    const kind = args.kind ?? AiUsageKind.REPLY;
+    const { alert } = await spendLocked(tx, {
+      clinicId,
+      kind,
+      usage: {
         sessionId,
         messageId,
         aiAgentId: args.aiAgentId ?? null,
-        kind: args.kind ?? AiUsageKind.REPLY,
+        kind,
         model: usage.model,
         promptTokens: usage.promptTokens,
         completionTokens: usage.completionTokens,
@@ -390,54 +447,130 @@ export async function chargeUsage(args: {
         cacheWriteRatePerM,
         outputRatePerM,
         rawCost,
-        unitsCharged: UNITS_PER_REPLY,
-      },
-      select: { id: true },
-    });
-
-    // (5) The unit ledger entry (source of truth), linked to the usage row — so
-    //     every unit a clinic spent points at the reply that spent it.
-    await tx.aiUnitLedger.create({
-      data: {
-        clinicId,
-        type: AiUnitLedgerType.USAGE,
-        amount: -UNITS_PER_REPLY,
-        balanceAfter: credit.unitBalance,
-        usageId: usageRow.id,
       },
     });
-
-    // (6) Claim the platform alert, still under the row lock taken in (1).
-    //     Claiming here — rather than checking after the commit — is what makes
-    //     the email fire exactly once per crossing: concurrent turns for the
-    //     same clinic serialize on this row, so only one of them can find the
-    //     stamp unset and take it. The send itself happens after the commit.
-    const isOut = credit.unitBalance < UNITS_PER_REPLY;
-    const isLow = credit.unitBalance <= credit.lowUnitsThreshold;
-
-    let severity: UnitAlertSeverity | null = null;
-    if (isOut && !credit.unitsOutNotifiedAt) severity = "out";
-    else if (!isOut && isLow && !credit.lowUnitsNotifiedAt) severity = "low";
-    if (!severity) return null;
-
-    const now = new Date();
-    await tx.clinicAiCredit.update({
-      where: { clinicId },
-      data:
-        severity === "out"
-          ? // Stamp the low mark too when a clinic drops straight to empty
-            // (e.g. it was granted fewer units than its own threshold), so a
-            // partial top-up back into "low" doesn't mail a redundant warning.
-            { unitsOutNotifiedAt: now, lowUnitsNotifiedAt: credit.lowUnitsNotifiedAt ?? now }
-          : { lowUnitsNotifiedAt: now },
-    });
-
-    return {
-      severity,
-      unitBalance: credit.unitBalance,
-      lowUnitsThreshold: credit.lowUnitsThreshold,
-    };
+    return alert;
   });
+}
+
+/**
+ * Charges one sent campaign message (kind CAMPAIGN) at the clinic's
+ * campaignUnitPrice: no AI call, so zero tokens and zero raw cost. Idempotent
+ * on (messageId, CAMPAIGN) like every other charge. Returns the units charged
+ * and the low-credit alert it triggered, if any.
+ */
+export async function chargeCampaignMessage(args: {
+  clinicId: string;
+  messageId: string;
+}): Promise<{ units: Prisma.Decimal; alert: UnitAlert | null }> {
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`
+      SELECT "id" FROM "clinic_ai_credits"
+      WHERE "clinicId" = ${args.clinicId}::uuid
+      FOR UPDATE`;
+    const { alert, price } = await spendLocked(tx, {
+      clinicId: args.clinicId,
+      kind: AiUsageKind.CAMPAIGN,
+      usage: {
+        sessionId: null,
+        messageId: args.messageId,
+        aiAgentId: null,
+        kind: AiUsageKind.CAMPAIGN,
+        model: "campaign",
+        promptTokens: null,
+        completionTokens: null,
+        totalTokens: null,
+        inputRatePerM: D(0),
+        outputRatePerM: D(0),
+        rawCost: D(0),
+      },
+    });
+    return { units: price, alert };
+  });
+}
+
+/**
+ * The shared spend, inside a transaction that already holds the credit row's
+ * lock: decrement the clinic's price for `kind`, write the usage row and its
+ * ledger row, and claim the low-credit alert.
+ */
+async function spendLocked(
+  tx: Prisma.TransactionClient,
+  args: {
+    clinicId: string;
+    kind: AiUsageKind;
+    usage: Omit<Prisma.AiUsageLogUncheckedCreateInput, "clinicId" | "unitsCharged">;
+  }
+): Promise<{ alert: UnitAlert | null; price: Prisma.Decimal }> {
+  const { clinicId } = args;
+  const prices = pricesOf(
+    await tx.clinicAiCredit.findUnique({ where: { clinicId }, select: PRICE_SELECT })
+  );
+  const price = priceFor(prices, args.kind);
+
+  // Atomic unit decrement; the returned values are post-decrement.
+  const credit = await tx.clinicAiCredit.update({
+    where: { clinicId },
+    data: { unitBalance: { decrement: price } },
+    select: {
+      unitBalance: true,
+      lowUnitsThreshold: true,
+      lowUnitsNotifiedAt: true,
+      unitsOutNotifiedAt: true,
+    },
+  });
+
+  // The usage log — (messageId, kind) @unique makes this idempotent.
+  const usageRow = await tx.aiUsageLog.create({
+    data: { ...args.usage, clinicId, unitsCharged: price },
+    select: { id: true },
+  });
+
+  // The unit ledger entry (source of truth), linked to the usage row — so
+  // every unit a clinic spent points at the action that spent it.
+  await tx.aiUnitLedger.create({
+    data: {
+      clinicId,
+      type: AiUnitLedgerType.USAGE,
+      amount: price.negated(),
+      balanceAfter: credit.unitBalance,
+      usageId: usageRow.id,
+    },
+  });
+
+  // Claim the platform alert, still under the row lock. Claiming here — rather
+  // than checking after the commit — is what makes the email fire exactly once
+  // per crossing: concurrent charges for the same clinic serialize on this
+  // row, so only one of them can find the stamp unset and take it. The send
+  // itself happens after the commit. "Out" = can't pay for one more reply.
+  const isOut = credit.unitBalance.lt(prices.reply);
+  const isLow = credit.unitBalance.lte(credit.lowUnitsThreshold);
+
+  let severity: UnitAlertSeverity | null = null;
+  if (isOut && !credit.unitsOutNotifiedAt) severity = "out";
+  else if (!isOut && isLow && !credit.lowUnitsNotifiedAt) severity = "low";
+  if (!severity) return { alert: null, price };
+
+  const now = new Date();
+  await tx.clinicAiCredit.update({
+    where: { clinicId },
+    data:
+      severity === "out"
+        ? // Stamp the low mark too when a clinic drops straight to empty
+          // (e.g. it was granted fewer units than its own threshold), so a
+          // partial top-up back into "low" doesn't mail a redundant warning.
+          { unitsOutNotifiedAt: now, lowUnitsNotifiedAt: credit.lowUnitsNotifiedAt ?? now }
+        : { lowUnitsNotifiedAt: now },
+  });
+
+  return {
+    alert: {
+      severity,
+      unitBalance: unitsToNumber(credit.unitBalance),
+      lowUnitsThreshold: credit.lowUnitsThreshold,
+    },
+    price,
+  };
 }
 
 /**
@@ -697,7 +830,7 @@ async function moveUnits(
     const credit = await tx.clinicAiCredit.update({
       where: { clinicId },
       data: { unitBalance: { increment: signedUnits } },
-      select: { unitBalance: true, lowUnitsThreshold: true },
+      select: { unitBalance: true, lowUnitsThreshold: true, replyUnitPrice: true },
     });
     await tx.aiUnitLedger.create({
       data: {
@@ -715,19 +848,19 @@ async function moveUnits(
     // cleared: a partial top-up that leaves the clinic still below its warning
     // threshold re-arms the "out" alert (it can run dry again) but keeps the
     // "low" one (the admins already know it is low — don't tell them twice).
-    if (credit.unitBalance > credit.lowUnitsThreshold) {
+    if (credit.unitBalance.gt(credit.lowUnitsThreshold)) {
       await tx.clinicAiCredit.update({
         where: { clinicId },
         data: { lowUnitsNotifiedAt: null, unitsOutNotifiedAt: null },
       });
-    } else if (credit.unitBalance >= UNITS_PER_REPLY) {
+    } else if (credit.unitBalance.gte(credit.replyUnitPrice)) {
       await tx.clinicAiCredit.update({
         where: { clinicId },
         data: { unitsOutNotifiedAt: null },
       });
     }
 
-    return credit.unitBalance;
+    return unitsToNumber(credit.unitBalance);
   });
 }
 
@@ -740,6 +873,20 @@ export async function topUpClinicUnits(
 ): Promise<number> {
   await ensureClinicAiCredit(clinicId);
   return moveUnits(clinicId, units, AiUnitLedgerType.TOPUP, actorId, note ?? null);
+}
+
+/**
+ * Gives back what a campaign message cost when WhatsApp reported it failed
+ * after it was accepted (so it never reached the contact). A system
+ * ADJUSTMENT, no actor.
+ */
+export async function refundCampaignUnits(
+  clinicId: string,
+  units: Prisma.Decimal,
+  note: string
+): Promise<void> {
+  if (units.lte(0)) return;
+  await moveUnits(clinicId, units.toNumber(), AiUnitLedgerType.ADJUSTMENT, null, note);
 }
 
 /** Platform admin: signed unit correction (may be negative). */

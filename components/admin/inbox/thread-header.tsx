@@ -232,14 +232,36 @@ export function ThreadHeader({
               <Badge
                 asChild
                 variant={detail.aiEnabled ? "accent" : "muted"}
-                className="cursor-pointer gap-1.5 py-1 font-normal disabled:opacity-50"
+                className={cn(
+                  "cursor-pointer gap-1.5 py-1 font-normal disabled:opacity-50",
+                  // Mobile only: a bigger, outlined control with a status dot
+                  // and a short label. Reverted at md so desktop is unchanged.
+                  "h-8 border px-3 font-medium md:h-auto md:border-0 md:px-2.5 md:font-normal",
+                  detail.aiEnabled
+                    ? "border-accent/40 bg-accent/15 md:bg-accent/10"
+                    : "border-border"
+                )}
               >
-                <button onClick={onToggleAi} disabled={aiTogglePending}>
+                <button
+                  onClick={onToggleAi}
+                  disabled={aiTogglePending}
+                  role="switch"
+                  aria-checked={detail.aiEnabled}
+                  aria-label="رد المساعد الذكي"
+                >
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "size-2 rounded-full md:hidden",
+                      detail.aiEnabled ? "bg-accent" : "bg-muted-foreground/50"
+                    )}
+                  />
                   {detail.aiEnabled ? (
-                    <Bot className="h-3.5 w-3.5" />
+                    <Bot className="h-4 w-4 md:h-3.5 md:w-3.5" />
                   ) : (
-                    <BotOff className="h-3.5 w-3.5" />
+                    <BotOff className="h-4 w-4 md:h-3.5 md:w-3.5" />
                   )}
+                  <span className="md:hidden">{detail.aiEnabled ? "مفعّل" : "متوقف"}</span>
                   <span className="hidden md:inline">
                     {detail.aiEnabled ? "الذكاء مفعّل" : "الذكاء متوقف"}
                   </span>

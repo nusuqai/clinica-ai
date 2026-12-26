@@ -65,8 +65,9 @@ const enc = encodeURIComponent;
 
 // ─── Instance lifecycle ──────────────────────────────────────────────────────
 
-/** Events the app's webhook handles. */
-const WEBHOOK_EVENTS = ["MESSAGES_UPSERT", "CONNECTION_UPDATE"];
+/** Events the app's webhook handles. MESSAGES_UPDATE carries the delivery /
+ *  read status of messages we sent (campaign analytics). */
+const WEBHOOK_EVENTS = ["MESSAGES_UPSERT", "MESSAGES_UPDATE", "CONNECTION_UPDATE"];
 
 function webhookBlock(url: string) {
   return {
@@ -103,9 +104,33 @@ export async function createInstance(
   return toQrState(res.qrcode);
 }
 
-/** Re-points an existing instance's webhook (e.g. after APP URL changes). */
+/** Re-points an existing instance's webhook (e.g. after APP URL changes), and
+ *  subscribes it to every event in WEBHOOK_EVENTS — instances created before an
+ *  event was added get it this way (campaigns call it before sending). */
 export async function setInstanceWebhook(instanceName: string, webhookUrl: string): Promise<void> {
   await evo("POST", `/webhook/set/${enc(instanceName)}`, { webhook: webhookBlock(webhookUrl) });
+}
+
+/**
+ * Which of these phones (digits, with country code) have a WhatsApp account.
+ * Returns digits → exists. Numbers Evolution didn't answer for are left out.
+ */
+export async function checkWhatsappNumbers(
+  instanceName: string,
+  phones: string[]
+): Promise<Map<string, boolean>> {
+  const out = new Map<string, boolean>();
+  if (phones.length === 0) return out;
+  const res = await evo<Array<{ exists?: boolean; number?: string; jid?: string }>>(
+    "POST",
+    `/chat/whatsappNumbers/${enc(instanceName)}`,
+    { numbers: phones }
+  );
+  for (const r of Array.isArray(res) ? res : []) {
+    const digits = (r.number ?? r.jid?.split("@")[0] ?? "").replace(/\D/g, "");
+    if (digits) out.set(digits, r.exists === true);
+  }
+  return out;
 }
 
 export type ConnectionState = "open" | "connecting" | "close";
@@ -392,6 +417,54 @@ export async function listDirectChats(instanceName: string): Promise<string[]> {
     .filter((j) => j.endsWith("@s.whatsapp.net") || j.endsWith("@lid"));
 }
 
+/**
+ * The names the clinic saved for its contacts in the linked phone's address
+ * book, keyed by WhatsApp jid (both `@s.whatsapp.net` and `@lid` forms, as
+ * Evolution stores them). Contacts that aren't saved, or have no name, are
+ * left out — their profile name is all we know.
+ */
+type StoredContact = { remoteJid?: string; pushName?: string | null; isSaved?: boolean };
+
+/** The address-book name of one stored contact, or null when it isn't one. */
+function savedNameOf(c: StoredContact): string | null {
+  const jid = c.remoteJid ?? "";
+  const name = c.pushName?.trim();
+  if (!c.isSaved || !name) return null;
+  if (!jid.endsWith("@s.whatsapp.net") && !jid.endsWith("@lid")) return null;
+  // A name that's just the number isn't a saved name.
+  if (name.replace(/[\s+()-]/g, "") === jid.split("@")[0]) return null;
+  return name;
+}
+
+export async function listSavedContactNames(instanceName: string): Promise<Record<string, string>> {
+  const res = await evo<StoredContact[]>("POST", `/chat/findContacts/${enc(instanceName)}`, {});
+  const names: Record<string, string> = {};
+  for (const c of Array.isArray(res) ? res : []) {
+    const name = savedNameOf(c);
+    if (name) names[c.remoteJid!] = name;
+  }
+  return names;
+}
+
+/**
+ * The name the clinic saved for this phone in the linked phone's address book,
+ * or null. For a hidden-number chat that later reveals its phone: the address
+ * book is keyed by phone, so the saved name only matches once the phone is known.
+ */
+export async function findSavedContactName(
+  instanceName: string,
+  phone: string
+): Promise<string | null> {
+  const res = await evo<StoredContact[]>("POST", `/chat/findContacts/${enc(instanceName)}`, {
+    where: { remoteJid: `${phone.replace(/\D/g, "")}@s.whatsapp.net` },
+  });
+  for (const c of Array.isArray(res) ? res : []) {
+    const name = savedNameOf(c);
+    if (name) return name;
+  }
+  return null;
+}
+
 export interface StoredMessagesPage {
   /** Raw Baileys message records, newest first. */
   records: Record<string, unknown>[];
@@ -422,4 +495,59 @@ export async function findChatMessages(
     }
   );
   return { records: res.messages?.records ?? [], pages: res.messages?.pages ?? 0 };
+}
+
+type StoredKey = { remoteJid?: string; remoteJidAlt?: string; senderPn?: string };
+
+const keyOf = (r: Record<string, unknown>): StoredKey =>
+  (r.key && typeof r.key === "object" ? r.key : {}) as StoredKey;
+
+/**
+ * The hidden-number id (`…@lid`) of a stored message. Evolution's webhook
+ * overwrites a hidden-number key with the phone (`remoteJid = remoteJidAlt`)
+ * before sending it, so the link between the two is lost there; the copy it
+ * stored keeps both. Null when the message isn't stored (yet) or has no LID.
+ */
+export async function findStoredMessageLid(
+  instanceName: string,
+  messageId: string
+): Promise<string | null> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const res = await evo<{ messages?: { records?: Record<string, unknown>[] } }>(
+      "POST",
+      `/chat/findMessages/${enc(instanceName)}`,
+      { where: { key: { id: messageId } }, page: 1, offset: 1 }
+    );
+    const key = res.messages?.records?.[0] ? keyOf(res.messages.records[0]) : null;
+    if (key) {
+      return (
+        [key.remoteJid, key.remoteJidAlt, key.senderPn].find((j) => j?.endsWith("@lid")) ?? null
+      );
+    }
+    // Evolution may store the message a moment after the webhook fires.
+    if (attempt === 0) await new Promise((r) => setTimeout(r, 1000));
+  }
+  return null;
+}
+
+/**
+ * The phone of a hidden-number chat, when any message stored in it carries
+ * one (WhatsApp shares it on some messages, e.g. the clinic's own sends, as
+ * `remoteJidAlt` / `senderPn`). Null when none does.
+ */
+export async function findLidChatPhone(
+  instanceName: string,
+  lidJid: string
+): Promise<string | null> {
+  const res = await evo<{ messages?: { records?: Record<string, unknown>[] } }>(
+    "POST",
+    `/chat/findMessages/${enc(instanceName)}`,
+    { where: { key: { remoteJid: lidJid } }, page: 1, offset: 100 }
+  );
+  for (const r of res.messages?.records ?? []) {
+    const k = keyOf(r);
+    const jid = [k.remoteJidAlt, k.senderPn].find((j) => j?.endsWith("@s.whatsapp.net"));
+    if (jid) return jid.split("@")[0].replace(/\D/g, "") || null;
+  }
+  return null;
 }

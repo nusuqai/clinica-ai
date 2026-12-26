@@ -8,6 +8,7 @@ import { serviceTools } from "./services";
 import { patientTools } from "./patient";
 import { patientOperationTools } from "./operations";
 import { escalationTool } from "./escalation";
+import { optOutMarketingTool } from "./optOut";
 import { registerInClinicTool } from "./registration";
 import { claimWebLoginTool } from "./claim";
 import { isSoloClinic } from "@/server/services/clinic-kind";
@@ -36,6 +37,8 @@ export async function getToolsForRole(ctx: AgentContext): Promise<DynamicStructu
     ...serviceTools(ctx.clinicId),
     ...knowledgeTools(ctx.clinicId),
     escalationTool(ctx),
+    // Campaigns only reach WhatsApp contacts.
+    ...(ctx.channel === Channel.WHATSAPP ? [optOutMarketingTool(ctx)] : []),
   ];
 
   // Claiming website access (attach email + set-password link) only makes sense

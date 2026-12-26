@@ -67,12 +67,27 @@ export async function resolveActiveSession(
   });
   if (live) return live.id;
 
+  // A manual pause (staff turned the AI off by hand) sticks across sessions
+  // until someone turns it back on. Automatic pauses (escalation, reply from
+  // the phone) have no toggler and still reset with the new session.
+  const previous = await prisma.chatSession.findFirst({
+    where: { conversationId },
+    orderBy: { startedAt: "desc" },
+    select: { aiEnabled: true, aiToggledById: true, aiToggledAt: true },
+  });
+  const keepPaused = previous && !previous.aiEnabled && previous.aiToggledById !== null;
+
   const session = await prisma.chatSession.create({
     data: {
       conversationId,
       startedAt: now,
       expiresAt: new Date(now.getTime() + SESSION_MINUTES * 60_000),
       clinicId: clinicId,
+      ...(keepPaused && {
+        aiEnabled: false,
+        aiToggledById: previous.aiToggledById,
+        aiToggledAt: previous.aiToggledAt,
+      }),
     },
     select: { id: true },
   });

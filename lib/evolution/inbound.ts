@@ -158,6 +158,23 @@ function classify(
 const isUserJid = (j: string | undefined) => !!j?.endsWith("@s.whatsapp.net");
 const isLidJid = (j: string | undefined) => !!j?.endsWith("@lid");
 
+/**
+ * The contact's WhatsApp profile name, or "" when there is none. When WhatsApp
+ * sends no name (history of hidden-number chats, for one) Evolution fills
+ * pushName with the number or the LID digits — that is not a name.
+ */
+function contactPushName(
+  pushName: string | undefined,
+  phone: string | null,
+  lidJid: string | null
+): string {
+  const name = pushName?.trim() ?? "";
+  if (!name) return "";
+  const digits = name.replace(/[\s+()-]/g, "");
+  if (digits === phone || digits === lidJid?.split("@")[0]) return "";
+  return name;
+}
+
 /** Digits of a phone JID ("2010…@s.whatsapp.net" or "2010…:12@s.whatsapp.net"). */
 const jidPhone = (j: string) => j.split("@")[0].split(":")[0];
 
@@ -172,6 +189,9 @@ export interface EvolutionRecord {
   fromMe: boolean;
   /** When WhatsApp says it was sent, if present. */
   sentAt: Date | null;
+  /** WhatsApp addressed this chat by hidden id, but Evolution's webhook swapped
+   *  it for the phone: look it up in the stored copy (findStoredMessageLid). */
+  lidStripped: boolean;
 }
 
 export function parseEvolutionRecord(data: Obj, instanceName: string): EvolutionRecord | null {
@@ -200,13 +220,15 @@ export function parseEvolutionRecord(data: Obj, instanceName: string): Evolution
 
   return {
     fromMe,
+    lidStripped: key.addressingMode === "lid" && !lidJid,
     sentAt: Number.isFinite(ts) && ts > 0 ? new Date(ts * 1000) : null,
     envelope: {
       phone,
       userId,
       // On the clinic's own messages pushName is the CLINIC's name — never use it
-      // as the contact's name.
-      name: fromMe ? "" : str(data.pushName)?.trim() || phone || userId || "WhatsApp",
+      // as the contact's name. Empty = no name known (never a placeholder, so
+      // it can't overwrite a real name on the conversation).
+      name: fromMe ? "" : contactPushName(str(data.pushName), phone, userId),
       messageId,
       quotedWamid: type ? quotedId(message[type]) : null,
       phoneNumberId: instanceName,
