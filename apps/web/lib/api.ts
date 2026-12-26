@@ -14,9 +14,10 @@ interface CallOptions {
   timeoutMs?: number;
 }
 
-/** `error` is Arabic and can be shown as it is. */
+/** `error` is Arabic and can be shown as it is. `details`: what a route adds to it. */
 export type ApiResult<T = void> =
-  { ok: true; data: T } | { ok: false; status: number; error: string };
+  | { ok: true; data: T }
+  | { ok: false; status: number; error: string; details?: Record<string, string> };
 
 const UNREACHABLE = "تعذّر الاتصال بالخادم. حاول مرة أخرى.";
 
@@ -49,7 +50,12 @@ async function call<T>(
     const text = await res.text();
     const data = text ? JSON.parse(text) : undefined;
     if (res.ok) return { ok: true, data: data as T };
-    return { ok: false, status: res.status, error: data?.error ?? UNREACHABLE };
+    return {
+      ok: false,
+      status: res.status,
+      error: data?.error ?? UNREACHABLE,
+      details: data?.details,
+    };
   } catch (e) {
     console.error(`[api] ${method} failed:`, e);
     return { ok: false, status: 503, error: UNREACHABLE };
@@ -74,4 +80,16 @@ export function route(parts: TemplateStringsArray, ...values: string[]): string 
     const value = encodeURIComponent(String(values[i - 1]));
     return path + (/^\.{1,2}$/.test(value) ? "-" : value) + part;
   });
+}
+
+/** The path with the filters that are set: withQuery("doctors", { query, page }). */
+export function withQuery(path: string, filters: object): string {
+  const set = Object.entries(filters).filter(([, value]) => value != null && value !== "");
+  return set.length ? `${path}?${new URLSearchParams(set)}` : path;
+}
+
+/** The answer, or a thrown error: for lists, whose screens show a "try again" on one. */
+export function dataOrThrow<T>(res: ApiResult<T>): T {
+  if (!res.ok) throw new Error(res.error);
+  return res.data;
 }

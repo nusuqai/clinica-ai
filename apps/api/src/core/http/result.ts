@@ -1,8 +1,13 @@
-import { UnprocessableEntityException } from "@nestjs/common";
+import { NotFoundException, UnprocessableEntityException } from "@nestjs/common";
 import type { Result } from "@clinica/core/server/services/_result";
 
 /** A service's answer as a response: its data, or 422 with its (Arabic) reason. */
 export function unwrap<T>(result: Result<T>): T {
   if (!result.ok) throw new UnprocessableEntityException(result.error);
   return result.data;
+}
+
+/** 404 unless the row is there for this member: `mustFind(await doctorInScope(…), "…")`. */
+export function mustFind(found: boolean, message: string): void {
+  if (!found) throw new NotFoundException(message);
 }

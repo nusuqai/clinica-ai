@@ -334,15 +334,7 @@ async function RulesContent({
     listDoctorRules(doctorId, clinicId, scope),
     listDoctorServiceOptions(doctorId),
   ]);
-  return (
-    <RulesTab
-      doctorId={doctorId}
-      rules={rules}
-      branches={branches}
-      clinicId={clinicId}
-      services={services}
-    />
-  );
+  return <RulesTab doctorId={doctorId} rules={rules} branches={branches} services={services} />;
 }
 
 async function SlotsContent({ doctorId, scope }: { doctorId: string; scope: BranchScope }) {

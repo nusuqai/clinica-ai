@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
-import type { DoctorWithProfile } from "@clinica/core/server/services/doctors";
+import type { DoctorListItem } from "@clinica/core/server/services/doctors";
 import type { Paginated } from "@clinica/core/lib/pagination";
-import { doctorsPageAction } from "@/server/actions/admin";
+import { doctorsPageAction, type DoctorTableFilters } from "@/server/actions/admin";
 import { useLoadMore } from "@/hooks/use-load-more";
 import { InfiniteScroll } from "@/components/ui/infinite-scroll";
 import EditDoctorModal from "./edit-doctor-modal";
@@ -23,13 +23,6 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Hint } from "@/components/ui/tooltip";
 
-export interface DoctorTableFilters {
-  query?: string;
-  specialtyId?: string;
-  branchId?: string;
-  status?: string;
-}
-
 // The clinic's doctors: filtered in the database (filters live in the URL, see
 // FilterBar); the first page is server-rendered, the rest load on scroll.
 export default function DoctorsTable({
@@ -38,7 +31,7 @@ export default function DoctorsTable({
   branches,
   specialties,
 }: {
-  initial: Paginated<DoctorWithProfile>;
+  initial: Paginated<DoctorListItem>;
   /** The filters `initial` was rendered with — later pages use the same. */
   filters: DoctorTableFilters;
   branches: BranchOption[];

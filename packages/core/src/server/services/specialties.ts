@@ -77,18 +77,24 @@ export async function renameSpecialty(
   try {
     const clash = await findByName(clinicId, name);
     if (clash && clash.id !== specialtyId) return err("هذا التخصص موجود بالفعل.");
-    await prisma.specialty.update({ where: { id: specialtyId }, data: { name } });
-    return ok(undefined);
+    const { count } = await prisma.specialty.updateMany({
+      where: { id: specialtyId, clinicId },
+      data: { name },
+    });
+    return count ? ok(undefined) : err("التخصص غير موجود");
   } catch (e) {
     return err(e instanceof Error ? e.message : "فشل تعديل التخصص");
   }
 }
 
 /** Delete a specialty. Doctors keep their record (specialtyId set to null). */
-export async function deleteSpecialty(specialtyId: string): Promise<Result<void>> {
+export async function deleteSpecialty(
+  clinicId: string,
+  specialtyId: string
+): Promise<Result<void>> {
   try {
-    await prisma.specialty.delete({ where: { id: specialtyId } });
-    return ok(undefined);
+    const { count } = await prisma.specialty.deleteMany({ where: { id: specialtyId, clinicId } });
+    return count ? ok(undefined) : err("التخصص غير موجود");
   } catch (e) {
     return err(e instanceof Error ? e.message : "فشل حذف التخصص");
   }

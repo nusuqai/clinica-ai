@@ -10,7 +10,6 @@ import { Alert } from "@/components/ui/alert";
 import { createDoctorAction } from "@/server/actions/admin";
 import {
   addDoctorSchema,
-  doctorToFormData,
   EMPTY_DOCTOR_FORM,
   type DoctorFormValues,
 } from "@clinica/core/lib/validations/doctor";
@@ -40,7 +39,7 @@ export default function AddDoctorModal({
   const handleSubmit = form.handleSubmit((values) => {
     setError(null);
     startTransition(async () => {
-      const res = await createDoctorAction(doctorToFormData(values));
+      const res = await createDoctorAction(values);
       if (res?.error) {
         setError(res.error);
       } else {

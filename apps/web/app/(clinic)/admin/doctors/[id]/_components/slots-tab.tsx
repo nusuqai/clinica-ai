@@ -128,7 +128,7 @@ export default function SlotsTab({ doctorId, days }: SlotsTabProps) {
 
   function handleToggleBlock(slotId: string, date: string) {
     startTransition(async () => {
-      const res = await toggleSlotBlockedAction(slotId, doctorId);
+      const res = await toggleSlotBlockedAction(slotId);
       if (res?.error) {
         setError((m) => ({ ...m, [date]: res.error as string }));
         return;

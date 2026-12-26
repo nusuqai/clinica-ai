@@ -10,19 +10,19 @@ button → server action (apps/web/server/actions) → API route (apps/api/src) 
 
 ## Progress
 
-| Area                                                         | API routes                                             | State   |
-| ------------------------------------------------------------ | ------------------------------------------------------ | ------- |
-| Catalog, offers, packages                                    | `/api/catalog`, `/api/offers`, `/api/patient-packages` | moved   |
-| Team and roles                                               | `/api/team`                                            | moved   |
-| AI settings                                                  | `/api/ai-settings`                                     | moved   |
-| Quick replies, with their images                             | `/api/quick-replies`                                   | moved   |
-| Inbox: conversations, replies, notes, reminders, files       | `/api/inbox`                                           | moved   |
-| Admin: appointments, doctors, branches, patients             |                                                        | in Next |
-| Doctor, treatments, operations, attachments, completion      |                                                        | in Next |
-| Patient: booking, profile, web chat history                  |                                                        | in Next |
-| WhatsApp numbers, message templates, team assistant, exports |                                                        | in Next |
-| Platform console                                             |                                                        | in Next |
-| Pages that read the database themselves                      |                                                        | in Next |
+| Area                                                          | API routes                                                                            | State   |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------- |
+| Catalog, offers, packages                                     | `/api/catalog`, `/api/offers`, `/api/patient-packages`                                | moved   |
+| Team and roles                                                | `/api/team`                                                                           | moved   |
+| AI settings                                                   | `/api/ai-settings`                                                                    | moved   |
+| Quick replies, with their images                              | `/api/quick-replies`                                                                  | moved   |
+| Inbox: conversations, replies, notes, reminders, files        | `/api/inbox`                                                                          | moved   |
+| Dashboard: doctors, schedules, appointments, patients, clinic | `/api/doctors`, `/api/appointments`, `/api/patients`, `/api/clinic`, `/api/knowledge` | moved   |
+| Doctor, treatments, operations, attachments, completion       |                                                                                       | in Next |
+| Patient: booking, profile, web chat history                   |                                                                                       | in Next |
+| WhatsApp numbers, message templates, team assistant, exports  |                                                                                       | in Next |
+| Platform console                                              |                                                                                       | in Next |
+| Pages that read the database themselves                       |                                                                                       | in Next |
 
 ## Layout of `apps/api/src`
 
@@ -50,6 +50,7 @@ them. Once an area has no such import left, its services can move into its modul
 1. Put any rule or query still in the action into its service in `packages/core`.
 2. Write the route in `modules/<area>/` (a new area also goes in `modules/index.ts`): an access decorator, `@Ctx()` for the clinic and branches, `ZodPipe` for
    the body, `@Id()` for ids in the path, and `unwrap(...)` around the service's result.
+   A row the member can't reach is `mustFind(await …InScope(…), "…")`, a 404.
 3. Replace the action's body with a call through `api` (`apps/web/lib/api.ts`). Keep its name
    and answer, so the components don't change. Build paths with `route` whenever a value
    comes from the browser.
@@ -62,6 +63,10 @@ them. Once an area has no such import left, its services can move into its modul
 - Success: the data as JSON, or an empty body.
 - Failure: `{ "error": "…" }`, in Arabic and fit to show. 400 bad input, 401 not signed in,
   403 not allowed, 404 no such row, 422 refused by a rule.
+  A route can add `details` (the id of the patient who already has that number); the web
+  gets them as `res.details`.
+- Lists take `?page=` and their filters: build the path with `withQuery`. An action behind an
+  endless list returns `dataOrThrow(res)`, because the list shows "try again" on an error.
 - Dates arrive in the web app as ISO text, not `Date`. Have the service return
   `toISOString()` and type them as `string`, so a page and an action give the same thing.
 - A call that waits on something slow (sending a file over WhatsApp) passes `timeoutMs`; the

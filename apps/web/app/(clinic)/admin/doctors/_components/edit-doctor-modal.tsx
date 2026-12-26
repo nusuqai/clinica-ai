@@ -6,13 +6,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Pencil } from "lucide-react";
 import Modal from "@/components/admin/modal";
 import { updateDoctorAction } from "@/server/actions/admin";
-import type { DoctorWithProfile } from "@clinica/core/server/services/doctors";
+import type { EditableDoctor } from "@clinica/core/server/services/doctors";
 import { type BranchOption } from "./add-doctor-modal";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { Hint } from "@/components/ui/tooltip";
 import {
-  doctorToFormData,
   editDoctorSchema,
   EMPTY_DOCTOR_FORM,
   type DoctorFormValues,
@@ -22,12 +21,12 @@ import AvailabilityRulesEditor from "./availability-rules-editor";
 import { DoctorFormFields } from "./doctor-form-fields";
 
 interface EditDoctorModalProps {
-  doctor: DoctorWithProfile;
+  doctor: EditableDoctor;
   branches: BranchOption[];
   specialties: SpecialtyOption[];
 }
 
-function formFromDoctor(doctor: DoctorWithProfile): DoctorFormValues {
+function formFromDoctor(doctor: EditableDoctor): DoctorFormValues {
   return {
     ...EMPTY_DOCTOR_FORM,
     fullName: doctor.profile.fullName,
@@ -64,10 +63,8 @@ export default function EditDoctorModal({ doctor, branches, specialties }: EditD
 
   const handleSubmit = form.handleSubmit((values) => {
     setError(null);
-    const formData = doctorToFormData(values);
-    formData.set("doctorId", doctor.id);
     startTransition(async () => {
-      const res = await updateDoctorAction(formData);
+      const res = await updateDoctorAction(doctor.id, values);
       if (res?.error) setError(res.error);
       else setOpen(false);
     });
@@ -104,7 +101,6 @@ export default function EditDoctorModal({ doctor, branches, specialties }: EditD
               mode="live"
               doctorId={doctor.id}
               branches={branches.filter((b) => doctor.branchIds.includes(b.id))}
-              clinicId={doctor.clinicId}
             />
           )}
 

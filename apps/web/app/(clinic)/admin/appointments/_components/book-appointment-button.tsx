@@ -11,9 +11,9 @@ import {
   type Selection,
 } from "@/components/landing/book-appointment-modal";
 import { adminBookAppointmentAction, searchPatientsAction } from "@/server/actions/admin";
-import type { AdminUser } from "@clinica/core/server/services/users";
+import type { searchPatients } from "@clinica/core/server/services/users";
 
-type PatientOption = Pick<AdminUser, "id" | "fullName" | "phone">;
+type PatientOption = Awaited<ReturnType<typeof searchPatients>>[number];
 import { PHONE_EXAMPLE } from "@clinica/core/lib/phone";
 
 export interface BookableDoctor {

@@ -71,9 +71,14 @@ export default function QueuePanel({ doctorId }: { doctorId: string }) {
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
-    const res = await getDayQueueAction(doctorId, date);
-    setQueue(res.queue as QueueData | null);
-    setLoading(false);
+    try {
+      setQueue((await getDayQueueAction(doctorId, date)).queue);
+    } catch {
+      setQueue(null);
+      setError("تعذّر تحميل الطابور");
+    } finally {
+      setLoading(false);
+    }
   }, [doctorId, date]);
 
   useEffect(() => {

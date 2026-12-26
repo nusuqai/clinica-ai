@@ -1,6 +1,6 @@
 "use server";
 
-import { api, route } from "@/lib/api";
+import { api, route, withQuery } from "@/lib/api";
 import type {
   ConversationDetail,
   ConversationFilters,
@@ -21,8 +21,7 @@ async function read<T>(path: string): Promise<T | null> {
 export async function fetchConversations(
   filters: ConversationFilters
 ): Promise<ConversationSummary[] | null> {
-  const set = Object.entries(filters).filter(([, value]) => value);
-  return read(`inbox/conversations?${new URLSearchParams(set)}`);
+  return read(withQuery("inbox/conversations", filters));
 }
 
 export async function fetchConversationDetail(

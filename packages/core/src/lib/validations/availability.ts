@@ -51,31 +51,37 @@ export function ruleFormDefaults(branchId = ""): RuleFormInput {
   };
 }
 
-/** A rule as the add-doctor modal drafts it before the doctor exists (and as the server parses it). */
-export interface RuleDraft {
+const INVALID = "بيانات غير صالحة";
+const time = (message: string) => z.string(message).regex(/^([01]\d|2[0-3]):[0-5]\d$/, message);
+const count = z.number(INVALID).int(INVALID).min(1, INVALID).nullable();
+
+/** One rule: what the editors send, and what the add-doctor modal drafts before the doctor
+ *  exists. Whether it fits the branch's hours is the service's to check. */
+export const ruleDraftSchema = z.object({
   /** Present only for rules that already exist in the DB (live/edit mode). */
-  id?: string;
-  branchId: string;
-  dayOfWeek: DayOfWeek;
-  startTime: string;
-  endTime: string;
-  slotDurationMin: number;
+  id: z.string(INVALID).optional(),
+  branchId: z.guid("اختر الفرع لهذه القاعدة."),
+  dayOfWeek: z.enum(DayOfWeek, INVALID),
+  startTime: time("حدّد وقت البداية."),
+  endTime: time("حدّد وقت النهاية."),
+  slotDurationMin: z.number(INVALID).int(INVALID).min(1, INVALID).max(1440, INVALID),
   /** SLOT_BASED (fixed times), a queue mode, or DAY_ONLY. */
-  mode: AvailabilityMode;
+  mode: z.enum(AvailabilityMode, INVALID),
   /** Queue modes: estimated minutes per patient. */
-  estimatedDurationMin: number | null;
+  estimatedDurationMin: count,
   /** Queue modes: how the day is capped. */
-  capType: QueueCapType;
+  capType: z.enum(QueueCapType, INVALID),
   /** Queue modes, PATIENTS cap: max bookings per day. */
-  dailyCap: number | null;
+  dailyCap: count,
   /** Queue modes, MINUTES cap: max minutes of services per day. */
-  dailyCapMinutes: number | null;
+  dailyCapMinutes: count,
   /** Only these services on this rule; empty = all the doctor's services. */
-  serviceIds: string[];
+  serviceIds: z.array(z.guid(INVALID), INVALID),
   /** Referral-only rules aren't bookable by patients directly. */
-  referralOnly: boolean;
-  note: string | null;
-}
+  referralOnly: z.boolean(INVALID),
+  note: z.string(INVALID).nullable(),
+});
+export type RuleDraft = z.infer<typeof ruleDraftSchema>;
 
 /** Drop the queue-only numbers for slot rules, and empty notes. */
 export function toRuleDraft(v: RuleFormValues): RuleDraft {
@@ -103,7 +109,7 @@ export function toRuleDraft(v: RuleFormValues): RuleDraft {
   };
 }
 
-/** The FormData createRuleAction / createMyRuleAction read. */
+/** The FormData createMyRuleAction reads. */
 export function ruleDraftToFormData(d: RuleDraft): FormData {
   const fd = new FormData();
   fd.set("branchId", d.branchId);
@@ -123,7 +129,7 @@ export function ruleDraftToFormData(d: RuleDraft): FormData {
   return fd;
 }
 
-/** The rule extras every create-rule action reads from FormData (cap + services). */
+/** The rule extras createMyRuleAction reads from FormData (cap + services). */
 export function parseRuleExtras(fd: FormData): {
   capType: QueueCapType;
   dailyCap: number | null;

@@ -1064,6 +1064,19 @@ export async function listDayOnlyDates(
   return out;
 }
 
+/** The days an appointment can be moved to: its doctor's, inside the member's branches. */
+export async function dayOnlyDatesFor(
+  clinicId: string,
+  appointmentId: string,
+  branchScope: BranchScope
+): Promise<DayOnlyDate[]> {
+  const appt = await prisma.appointment.findFirst({
+    where: { id: appointmentId, clinicId },
+    select: { doctorId: true },
+  });
+  return appt ? listDayOnlyDates(appt.doctorId, branchScope) : [];
+}
+
 export interface MoveDayOnlyResult {
   bookingDate: string;
   scheduledTime: string | null;

@@ -18,11 +18,7 @@ import {
   useRuleForm,
   type RuleBranch,
 } from "@/components/availability/rule-fields";
-import {
-  ruleDraftToFormData,
-  toRuleDraft,
-  type RuleDraft,
-} from "@clinica/core/lib/validations/availability";
+import { toRuleDraft, type RuleDraft } from "@clinica/core/lib/validations/availability";
 
 export type EditorBranchHours = RuleBranch["hours"][number];
 export type EditorBranch = RuleBranch;
@@ -36,7 +32,7 @@ type Props =
       rules: RuleDraft[];
       onRulesChange: (rules: RuleDraft[]) => void;
     }
-  | { mode: "live"; doctorId: string; branches: EditorBranch[]; clinicId: string };
+  | { mode: "live"; doctorId: string; branches: EditorBranch[] };
 
 /**
  * Inline availability-rules editor embedded in the add/edit doctor modals so
@@ -98,10 +94,8 @@ export default function AvailabilityRulesEditor(props: Props) {
     }
 
     const id = props.doctorId;
-    const fd = ruleDraftToFormData(draft);
-    fd.set("doctorId", id);
     startTransition(async () => {
-      const res = await createRuleAction(fd, props.clinicId);
+      const res = await createRuleAction(id, draft);
       if (res?.error) {
         setError(res.error);
         return;
@@ -137,7 +131,7 @@ export default function AvailabilityRulesEditor(props: Props) {
         </>
       ),
       warning: "سيتم حذف المواعيد المستقبلية غير المحجوزة التابعة لها، ولا يمكن التراجع.",
-      onConfirm: () => deleteRuleAction(ruleId, props.doctorId),
+      onConfirm: () => deleteRuleAction(ruleId),
     });
     if (deleted) setLiveRows((rs) => rs.filter((r) => r.id !== ruleId));
   }

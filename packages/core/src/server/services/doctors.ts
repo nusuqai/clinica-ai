@@ -6,7 +6,8 @@ import { hashPassword } from "../../lib/auth/password";
 import { personSearch, personSearchSql } from "./_search";
 import { ok, err, type Result } from "./_result";
 import { fittingStartSlots, lengthWith, serviceFit, visitMinutes } from "./booking";
-import { paginate, type PageRequest, type Paginated } from "../../lib/pagination";
+import { mapPage, paginate, type PageRequest, type Paginated } from "../../lib/pagination";
+import type { RuleDraft } from "../../lib/validations/availability";
 import { getBranchDayWindow, doctorWorksAtBranch } from "./branches";
 import { blockNewSlotsForOperations } from "./operations";
 import {
@@ -91,11 +92,11 @@ export interface CreateDoctorInput {
   phone?: string;
   title?: DoctorTitle | null;
   sex?: DoctorSex | null;
-  qualifications?: string;
-  expertiseAreas?: string;
+  qualifications?: string | null;
+  expertiseAreas?: string | null;
   specialtyId?: string | null;
-  bio?: string;
-  yearsOfExperience?: number;
+  bio?: string | null;
+  yearsOfExperience?: number | null;
   requiresAdvanceBooking?: boolean;
   acceptsChildren?: boolean;
   branchIds?: string[];
@@ -114,7 +115,7 @@ export interface UpdateDoctorInput {
   qualifications?: string | null;
   expertiseAreas?: string | null;
   specialtyId?: string | null;
-  bio?: string;
+  bio?: string | null;
   yearsOfExperience?: number | null;
   requiresAdvanceBooking?: boolean;
   acceptsChildren?: boolean;
@@ -469,12 +470,56 @@ function doctorWhere(clinicId: string, f: DoctorFilters): Prisma.DoctorWhereInpu
   };
 }
 
+/** What the edit form needs of a doctor. */
+export type EditableDoctor = Pick<
+  DoctorWithProfile,
+  | "id"
+  | "title"
+  | "sex"
+  | "specialtyId"
+  | "yearsOfExperience"
+  | "requiresAdvanceBooking"
+  | "acceptsChildren"
+  | "branchIds"
+  | "qualifications"
+  | "expertiseAreas"
+  | "bio"
+> & { profile: { fullName: string } };
+
+/** A row of the dashboard's doctors table. */
+export type DoctorListItem = EditableDoctor &
+  Pick<DoctorWithProfile, "specialty" | "isActive" | "_count">;
+
+/** `listDoctorsPage`, with only what the dashboard's table and edit form show. */
+export async function listDoctorItems(
+  clinicId: string,
+  filters: DoctorFilters,
+  req: PageRequest
+): Promise<Paginated<DoctorListItem>> {
+  return mapPage(await listDoctorsPage(clinicId, filters, req), (d) => ({
+    id: d.id,
+    title: d.title,
+    sex: d.sex,
+    specialtyId: d.specialtyId,
+    specialty: d.specialty,
+    yearsOfExperience: d.yearsOfExperience,
+    requiresAdvanceBooking: d.requiresAdvanceBooking,
+    acceptsChildren: d.acceptsChildren,
+    branchIds: d.branchIds,
+    qualifications: d.qualifications,
+    expertiseAreas: d.expertiseAreas,
+    bio: d.bio,
+    isActive: d.isActive,
+    profile: { fullName: d.profile.fullName },
+    _count: d._count,
+  }));
+}
+
 /** One page of a clinic's doctors matching `filters`, by name. */
 export async function listDoctorsPage(
   clinicId: string,
   filters: DoctorFilters,
-  req: PageRequest,
-  opts?: { withEmail?: boolean }
+  req: PageRequest
 ): Promise<Paginated<DoctorWithProfile>> {
   const where = doctorWhere(clinicId, filters);
   return paginate(
@@ -486,12 +531,7 @@ export async function listDoctorsPage(
         orderBy: [{ fullName: "asc" }, { id: "asc" }],
         ...args,
       });
-      if (!opts?.withEmail) return doctors.map((d) => toView(d));
-      // Emails for this page only.
-      const emailMap = await emailsByIds(
-        doctors.flatMap((d) => (d.profileId ? [d.profileId] : []))
-      );
-      return doctors.map((d) => toView(d, d.profileId ? (emailMap.get(d.profileId) ?? "") : ""));
+      return doctors.map((d) => toView(d));
     },
     () => prisma.doctor.count({ where })
   );
@@ -854,6 +894,31 @@ export async function listDoctorRules(
   });
 }
 
+/** A doctor's rules as the rule editors hold them. */
+export async function listRuleDrafts(
+  doctorId: string,
+  clinicId: string,
+  scope: BranchScope
+): Promise<RuleDraft[]> {
+  const rules = await listDoctorRules(doctorId, clinicId, scope);
+  return rules.map((r) => ({
+    id: r.id,
+    branchId: r.branchId ?? "",
+    dayOfWeek: r.dayOfWeek,
+    startTime: r.startTime,
+    endTime: r.endTime,
+    slotDurationMin: r.slotDurationMin,
+    mode: r.mode,
+    estimatedDurationMin: r.estimatedDurationMin,
+    capType: r.capType,
+    dailyCap: r.dailyCap,
+    dailyCapMinutes: r.dailyCapMinutes,
+    serviceIds: r.services.map((x) => x.serviceId),
+    referralOnly: r.referralOnly,
+    note: r.note,
+  }));
+}
+
 const DAY_LABELS_AR: Record<DayOfWeek, string> = {
   SUN: "الأحد",
   MON: "الإثنين",
@@ -1148,6 +1213,39 @@ export async function listDoctorSlots(
     },
     orderBy: [{ date: "asc" }, { startTime: "asc" }],
   }) as Promise<DoctorSlot[]>;
+}
+
+export interface DaySlot {
+  id: string;
+  startTime: string;
+  endTime: string;
+  isBlocked: boolean;
+  appointment: { status: AppointmentStatus; patientName: string } | null;
+}
+
+/** One day's slots ("YYYY-MM-DD"), with who booked them. */
+export async function listDaySlots(
+  doctorId: string,
+  clinicId: string,
+  scope: BranchScope,
+  date: string
+): Promise<DaySlot[]> {
+  const slots = await listDoctorSlots(doctorId, {
+    from: new Date(`${date}T00:00:00.000Z`),
+    to: new Date(`${date}T23:59:59.999Z`),
+    clinicId,
+    branchScope: scope,
+  });
+  return slots.map((s) => ({
+    id: s.id,
+    startTime: s.startTime.toISOString(),
+    endTime: s.endTime.toISOString(),
+    isBlocked: s.isBlocked,
+    appointment: s.appointment && {
+      status: s.appointment.status,
+      patientName: s.appointment.patient.fullName,
+    },
+  }));
 }
 
 export interface ScheduleDaySummary {

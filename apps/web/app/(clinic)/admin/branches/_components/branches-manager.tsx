@@ -114,11 +114,9 @@ const DAY_MODE_OPTIONS: { value: BranchDayMode; label: string }[] = [
 
 export default function BranchesManager({
   branches,
-  clinicId,
   canManageStructure,
 }: {
   branches: BranchView[];
-  clinicId: string;
   /** Holds "clinic": may add / delete / (de)activate branches and pick the main
       one. Without it ("branches" only) the member just edits branch details. */
   canManageStructure: boolean;
@@ -185,7 +183,7 @@ export default function BranchesManager({
     const payload = buildPayload(values);
     startTransition(async () => {
       const res = editing
-        ? await updateBranchAction({ branchId: editing.id, clinicId: clinicId, ...payload })
+        ? await updateBranchAction(editing.id, payload)
         : await createBranchAction(payload);
       if (res?.error) setError(res.error);
       else {

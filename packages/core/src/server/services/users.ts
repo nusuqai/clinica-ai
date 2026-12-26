@@ -1,7 +1,13 @@
 import "#server-only";
 import { Prisma, Role } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
-import { paginate, mapPage, type PageRequest, type Paginated } from "../../lib/pagination";
+import {
+  paginate,
+  mapPage,
+  pageRequest,
+  type PageRequest,
+  type Paginated,
+} from "../../lib/pagination";
 import { deleteAccount, emailsByIds, findAccountByEmail, normalizeEmail } from "./accounts";
 import { attachLoginEmail } from "./patients";
 import { sendEmailChange } from "../../lib/email/send-auth-email";
@@ -74,6 +80,16 @@ export async function listUsers(
     createdAt: m.createdAt,
     email: emailMap.get(m.user.id) ?? "",
   }));
+}
+
+/** The patient picker of a booking: the first few matches by name or phone. */
+export async function searchPatients(
+  clinicId: string,
+  query: string
+): Promise<{ id: string; fullName: string; phone: string | null }[]> {
+  if (!query.trim()) return [];
+  const page = await listUsers(clinicId, { query, role: Role.PATIENT }, pageRequest(1, 8));
+  return page.items.map(({ id, fullName, phone }) => ({ id, fullName, phone }));
 }
 
 /**

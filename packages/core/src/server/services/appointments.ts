@@ -1,4 +1,6 @@
 import "#server-only";
+import { canTransition } from "../../lib/appointment-transitions";
+import { APPOINTMENT_STATUS_LABELS } from "../../lib/labels";
 import { branchIdFilter, type BranchScope } from "../../lib/branch-scope";
 import { prisma } from "../../lib/prisma";
 import { ok, err, type Result } from "./_result";
@@ -177,17 +179,14 @@ export interface AdminAppointment {
   patientNotes: string | null;
   doctorNotes: string | null;
   cancellationReason: string | null;
-  cancelledAt: Date | null;
-  createdAt: Date;
-  slot: { date: Date; startTime: Date; endTime: Date } | null;
+  /** ISO text, like every date here. */
+  createdAt: string;
+  slot: { date: string; startTime: string; endTime: string } | null;
   branch: { name: string } | null;
   patient: { fullName: string; phone: string | null };
   doctor: { profile: { fullName: string }; specialty: string };
   orderNumber: number | null;
-  bookingDate: Date | null;
-  isOrderBased: boolean;
-  arrivalBased: boolean;
-  arrived: boolean;
+  bookingDate: string | null;
   dayOnly: boolean;
   scheduledTime: string | null;
 }
@@ -427,14 +426,26 @@ export async function listAppointments(
       });
       return rows.map((row) => {
         const q = queueView(row);
-        row = withVisitEnd(row);
+        const { slot } = withVisitEnd(row);
         return {
-          ...reshapeDoctor(row),
+          id: row.id,
+          doctorId: row.doctorId,
+          patientId: row.patientId,
+          status: row.status,
+          patientNotes: row.patientNotes,
+          doctorNotes: row.doctorNotes,
+          cancellationReason: row.cancellationReason,
+          createdAt: row.createdAt.toISOString(),
+          slot: slot && {
+            date: slot.date.toISOString(),
+            startTime: slot.startTime.toISOString(),
+            endTime: slot.endTime.toISOString(),
+          },
+          branch: row.branch,
+          patient: row.patient,
+          doctor: reshapeDoctor(row).doctor,
           orderNumber: q.orderNumber,
-          bookingDate: q.bookingDate,
-          isOrderBased: q.isOrderBased,
-          arrivalBased: q.arrivalBased,
-          arrived: q.arrived,
+          bookingDate: q.bookingDate?.toISOString() ?? null,
           dayOnly: q.dayOnly,
           scheduledTime: q.scheduledTime,
         };
@@ -813,6 +824,29 @@ export async function updateAppointmentStatus(
   } catch (e) {
     return err(e instanceof Error ? e.message : "فشل تحديث حالة الموعد");
   }
+}
+
+/**
+ * The team moves an appointment to another status, by the same rules the board offers.
+ * Someone else may have moved it since the board was loaded: a cancelled visit already
+ * gave its time back, so it must not come alive again.
+ */
+export async function changeStatus(
+  clinicId: string,
+  appointmentId: string,
+  status: AppointmentStatus,
+  cancellationReason?: string
+): Promise<Result<void>> {
+  const appt = await prisma.appointment.findFirst({
+    where: { id: appointmentId, clinicId },
+    select: { status: true },
+  });
+  if (!appt) return err("الموعد غير موجود");
+  if (!canTransition(appt.status, status))
+    return err(
+      `لا يمكن نقل الموعد من "${APPOINTMENT_STATUS_LABELS[appt.status]}" إلى "${APPOINTMENT_STATUS_LABELS[status]}".`
+    );
+  return updateAppointmentStatus(appointmentId, status, cancellationReason);
 }
 
 // ─── Day-only booking: the team sets the exact time ──────────────────────────

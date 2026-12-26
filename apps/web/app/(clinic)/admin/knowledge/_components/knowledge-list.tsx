@@ -1,7 +1,7 @@
 "use client";
 
 import { BookOpen, Eye, EyeOff } from "lucide-react";
-import type { KnowledgeDoc } from "@prisma/client";
+import type { KnowledgeDocItem } from "@clinica/core/server/services/knowledge";
 import type { Paginated } from "@clinica/core/lib/pagination";
 import { knowledgePageAction } from "@/server/actions/admin";
 import { useLoadMore } from "@/hooks/use-load-more";
@@ -15,7 +15,7 @@ export default function KnowledgeList({
   initial,
   filters,
 }: {
-  initial: Paginated<KnowledgeDoc>;
+  initial: Paginated<KnowledgeDocItem>;
   /** The filters `initial` was rendered with — later pages use the same. */
   filters: { query?: string; status?: string };
 }) {

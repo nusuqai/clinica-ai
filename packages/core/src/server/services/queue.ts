@@ -4,6 +4,7 @@ import { prisma } from "../../lib/prisma";
 import { ok, err, type Result } from "./_result";
 import { settleSessionLines } from "./packages";
 import { AppointmentStatus, AvailabilityMode, DayOfWeek, QueueCapType } from "@prisma/client";
+import { expectedTimeAfter, minutesAhead } from "../../lib/availability/queue-time";
 import { DAY_BOOKED_MODES, isArrivalMode } from "../../lib/availability/modes";
 
 // getUTCDay() index → DayOfWeek enum.
@@ -188,6 +189,59 @@ export async function getDayQueue(
   });
   return queue;
 }
+
+/** A doctor's day queue as the clinic's screens show it, or null when there is none. */
+export async function getDayQueueView(
+  clinicId: string,
+  doctorId: string,
+  date: string,
+  scope: BranchScope
+) {
+  const queue = await getDayQueue(doctorId, new Date(date), null, scope);
+  if (!queue || queue.clinicId !== clinicId) return null;
+  const sessionStart = queue.rule?.startTime ?? null;
+  // Real minutes booked ahead of each order (services have their own durations).
+  const minutes = queue.appointments.flatMap((a) =>
+    a.orderNumber != null
+      ? [
+          {
+            orderNumber: a.orderNumber,
+            minutes:
+              a.totalDurationMin ?? a.estimatedDurationMin ?? queue.estimatedDurationMin ?? 0,
+          },
+        ]
+      : []
+  );
+  return {
+    id: queue.id,
+    date,
+    // Drives the arrival-priority controls (check-in) in the queue panel.
+    mode: queue.rule?.mode ?? AvailabilityMode.ORDER_BASED,
+    branchName: queue.branch?.name ?? null,
+    currentOrder: queue.currentOrder,
+    nextOrder: queue.nextOrder,
+    nextArrival: queue.nextArrival,
+    serveNextOrder: queue.serveNextOrder,
+    dailyCap: queue.dailyCap,
+    trackCurrentOrder: queue.trackCurrentOrder,
+    patients: queue.appointments.map((a) => ({
+      id: a.id,
+      orderNumber: a.orderNumber,
+      patientName: a.patient.fullName,
+      phone: a.patient.phone,
+      status: a.status,
+      notes: a.patientNotes,
+      skipped: a.skippedAt != null,
+      arrived: a.arrivedAt != null,
+      scheduledTime: a.scheduledTime, // day-only: the time the team set
+      expectedTime:
+        sessionStart != null && a.orderNumber != null
+          ? expectedTimeAfter(sessionStart, minutesAhead(minutes, a.orderNumber))
+          : null,
+    })),
+  };
+}
+export type DayQueueView = NonNullable<Awaited<ReturnType<typeof getDayQueueView>>>;
 
 /**
  * Check a reserved ARRIVAL_BASED patient in at the clinic: hand out the next

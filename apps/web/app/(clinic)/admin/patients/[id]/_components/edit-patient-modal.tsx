@@ -10,7 +10,6 @@ import { FormField } from "@/components/ui/form-field";
 import { updatePatientProfileAction, changePatientEmailAction } from "@/server/actions/admin";
 import { Alert } from "@/components/ui/alert";
 import { Separator } from "@/components/ui/separator";
-import { toFormData } from "@clinica/core/lib/form-data";
 import {
   patientEmailSchema,
   patientProfileSchema,
@@ -50,7 +49,7 @@ export default function EditPatientModal({ userId, fullName, phone, email, claim
     setInfo(null);
     startProfile(async () => {
       // An empty phone clears it (the server treats "" as null).
-      const res = await updatePatientProfileAction(userId, toFormData(values));
+      const res = await updatePatientProfileAction(userId, values);
       if (res?.error) setError(res.error);
       else setInfo("تم حفظ البيانات.");
     });
@@ -60,7 +59,7 @@ export default function EditPatientModal({ userId, fullName, phone, email, claim
     setError(null);
     setInfo(null);
     startEmail(async () => {
-      const res = await changePatientEmailAction(userId, toFormData(values));
+      const res = await changePatientEmailAction(userId, values);
       if ("error" in res && res.error) setError(res.error);
       else if ("invited" in res && res.invited)
         setInfo(

@@ -1,33 +1,36 @@
 import { z } from "zod";
 import { toFormData } from "../form-data";
-import type { RuleDraft } from "./availability";
+import { ruleDraftSchema } from "./availability";
 
-// The add/edit doctor modals. Both share one shape (so they share one fields
-// component); adding additionally requires a specialty and may carry drafted rules.
+// The add/edit doctor modals, and the API routes they send to. Both share one shape (so
+// they share one fields component); adding additionally requires a specialty and may carry
+// drafted rules.
 
 /** Specialty select value meaning "create a new specialty with the typed name". */
 export const NEW_SPECIALTY = "__new__";
 
-const optionalAmount = z
+/** Empty, or a whole number. */
+const optionalYears = z
   .string()
   .trim()
-  .refine((v) => v === "" || (Number.isFinite(Number(v)) && Number(v) >= 0), "أدخل رقماً صحيحاً.");
+  .regex(/^\d{0,2}$/, "أدخل رقماً صحيحاً.");
 
 const doctorFormBase = z.object({
   fullName: z.string().trim().min(1, "أدخل اسم الطبيب."),
   title: z.string(),
   sex: z.string(),
-  specialtyId: z.string(),
+  /** "" (none), NEW_SPECIALTY, or the id of one. */
+  specialtyId: z.union([z.literal(""), z.literal(NEW_SPECIALTY), z.guid()], "اختر التخصص."),
   newSpecialtyName: z.string().trim(),
-  yearsOfExperience: optionalAmount,
+  yearsOfExperience: optionalYears,
   requiresAdvanceBooking: z.boolean(),
   acceptsChildren: z.boolean(),
-  branchIds: z.array(z.string()),
+  branchIds: z.array(z.guid("أحد الفروع المحددة غير موجود")),
   qualifications: z.string().trim(),
   expertiseAreas: z.string().trim(),
   bio: z.string().trim(),
   /** Add only: rules drafted before the doctor exists. */
-  rules: z.array(z.custom<RuleDraft>()),
+  rules: z.array(ruleDraftSchema),
 });
 
 const namesNewSpecialty = (v: { specialtyId: string; newSpecialtyName: string }) =>
@@ -57,18 +60,6 @@ export const EMPTY_DOCTOR_FORM: DoctorFormValues = {
   bio: "",
   rules: [],
 };
-
-/** The FormData createDoctorAction / updateDoctorAction read. */
-export function doctorToFormData(v: DoctorFormValues): FormData {
-  const { specialtyId, newSpecialtyName, rules, ...rest } = v;
-  const fd = toFormData(rest);
-  // The server resolves either an existing id or a new name into a specialtyId.
-  const isNew = specialtyId === NEW_SPECIALTY;
-  fd.set("specialtyId", isNew ? "" : specialtyId);
-  if (isNew) fd.set("newSpecialtyName", newSpecialtyName);
-  if (rules.length > 0) fd.set("rules", JSON.stringify(rules));
-  return fd;
-}
 
 /** The doctor's own profile page. */
 export const doctorProfileSchema = z

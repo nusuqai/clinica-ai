@@ -2,7 +2,7 @@ import "#server-only";
 import { prisma } from "../../lib/prisma";
 import { Prisma, type KnowledgeDoc } from "@prisma/client";
 import { ok, err, type Result } from "./_result";
-import { paginate, type PageRequest, type Paginated } from "../../lib/pagination";
+import { mapPage, paginate, type PageRequest, type Paginated } from "../../lib/pagination";
 
 /** One row in the knowledge catalog (no heavy `content` field). */
 export interface KnowledgeDocMeta {
@@ -47,12 +47,21 @@ export async function getKnowledgeDoc(
 // The functions below back the admin UI, so they include inactive docs and the
 // full row (id, flags, timestamps).
 
+/** A doc as the clinic's own page lists it. */
+export interface KnowledgeDocItem {
+  id: string;
+  title: string;
+  summary: string;
+  isActive: boolean;
+  updatedAt: string;
+}
+
 /** One page of a clinic's knowledge docs matching title/summary search and state, in the DB. */
 export async function listKnowledgeDocsPage(
   clinicId: string,
   filters: { query?: string; status?: string },
   req: PageRequest
-): Promise<Paginated<KnowledgeDoc>> {
+): Promise<Paginated<KnowledgeDocItem>> {
   const q = filters.query?.trim();
   const where: Prisma.KnowledgeDocWhereInput = {
     clinicId,
@@ -65,16 +74,18 @@ export async function listKnowledgeDocsPage(
     ...(filters.status === "active" && { isActive: true }),
     ...(filters.status === "inactive" && { isActive: false }),
   };
-  return paginate(
+  const page = await paginate(
     req,
     (args) =>
       prisma.knowledgeDoc.findMany({
         where,
+        select: { id: true, title: true, summary: true, isActive: true, updatedAt: true },
         orderBy: [{ isActive: "desc" }, { updatedAt: "desc" }, { id: "desc" }],
         ...args,
       }),
     () => prisma.knowledgeDoc.count({ where })
   );
+  return mapPage(page, (d) => ({ ...d, updatedAt: d.updatedAt.toISOString() }));
 }
 
 /** One doc by id, scoped to the clinic (ownership). Null if not found here. */

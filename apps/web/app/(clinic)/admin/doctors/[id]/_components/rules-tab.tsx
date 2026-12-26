@@ -26,11 +26,7 @@ import {
   useRuleForm,
   type RuleServiceOption,
 } from "@/components/availability/rule-fields";
-import {
-  ruleDraftToFormData,
-  ruleFormDefaults,
-  toRuleDraft,
-} from "@clinica/core/lib/validations/availability";
+import { ruleFormDefaults, toRuleDraft } from "@clinica/core/lib/validations/availability";
 
 export interface DoctorBranchHours {
   dayOfWeek: DayOfWeek;
@@ -63,12 +59,11 @@ interface RulesTabProps {
   doctorId: string;
   rules: RuleRow[];
   branches: DoctorBranchOption[];
-  clinicId: string;
   /** The doctor's services — a rule can be limited to some of them. */
   services?: RuleServiceOption[];
 }
 
-export default function RulesTab({ doctorId, rules, branches, clinicId, services }: RulesTabProps) {
+export default function RulesTab({ doctorId, rules, branches, services }: RulesTabProps) {
   const router = useRouter();
   const [addOpen, setAddOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -85,10 +80,8 @@ export default function RulesTab({ doctorId, rules, branches, clinicId, services
 
   const handleAdd = form.handleSubmit((values) => {
     setError(null);
-    const formData = ruleDraftToFormData(toRuleDraft(values));
-    formData.set("doctorId", doctorId);
     startTransition(async () => {
-      const res = await createRuleAction(formData, clinicId);
+      const res = await createRuleAction(doctorId, toRuleDraft(values));
       if (res?.error) {
         setError(res.error);
         return;
@@ -114,7 +107,7 @@ export default function RulesTab({ doctorId, rules, branches, clinicId, services
         </>
       ),
       warning: "سيتم حذف المواعيد المستقبلية غير المحجوزة التابعة لها، ولا يمكن التراجع.",
-      onConfirm: () => deleteRuleAction(rule.id, doctorId),
+      onConfirm: () => deleteRuleAction(rule.id),
     });
     if (deleted) startTransition(() => router.refresh());
   }
@@ -122,7 +115,7 @@ export default function RulesTab({ doctorId, rules, branches, clinicId, services
   function handleToggleActive(rule: AvailabilityRule) {
     setError(null);
     startTransition(async () => {
-      const res = await toggleRuleActiveAction(rule.id, !rule.isActive, doctorId);
+      const res = await toggleRuleActiveAction(rule.id, !rule.isActive);
       if (res?.error) {
         setError(res.error);
         return;
@@ -134,7 +127,7 @@ export default function RulesTab({ doctorId, rules, branches, clinicId, services
   async function handleGenerate(ruleId: string) {
     setGeneratingId(ruleId);
     setError(null);
-    const res = await generateSlotsAction(ruleId, doctorId);
+    const res = await generateSlotsAction(ruleId);
     setGeneratingId(null);
     if (res?.error) {
       setError(res.error);

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DayOfWeek, PhoneType, SocialPlatform } from "@prisma/client";
+import { normalizeHHMM } from "../availability/modes";
 import { isValidPhone, normalizePhone, PHONE_EXAMPLE } from "../phone";
 
 // Schemas for the clinic-admin forms (react-hook-form + zodResolver).
@@ -13,7 +14,13 @@ export type SpecialtyValues = z.infer<typeof specialtySchema>;
 const optionalUrl = z
   .string()
   .trim()
-  .pipe(z.union([z.literal(""), z.url("أدخل رابطاً صحيحاً يبدأ بـ https://")]));
+  .pipe(
+    z.union([
+      z.literal(""),
+      // Shown as a link on the clinic's site, so nothing but a web address.
+      z.url({ protocol: /^https?$/, error: "أدخل رابطاً صحيحاً يبدأ بـ https://" }),
+    ])
+  );
 
 /** One row of a branch's / the clinic's phone list. Rows left without a number are dropped on save. */
 export const phoneRowSchema = z.object({
@@ -45,6 +52,68 @@ export const branchFormSchema = z.object({
 });
 export type BranchFormValues = z.infer<typeof branchFormSchema>;
 export type BranchDayMode = BranchFormValues["hours"][DayOfWeek]["mode"];
+
+// ─── What the API takes for them ─────────────────────────────────────────────
+
+const INVALID = "بيانات غير صالحة";
+const optionalText = z.string(INVALID).trim().nullable();
+const phoneInput = z.object({
+  type: z.enum(PhoneType, INVALID),
+  number: z.string(INVALID).trim().min(1, INVALID),
+  label: optionalText,
+  isPrimary: z.boolean(INVALID),
+});
+const hour = z
+  .string(INVALID)
+  .nullable()
+  .transform((v, ctx) => {
+    if (!v) return null;
+    const time = normalizeHHMM(v);
+    if (!time) ctx.addIssue({ code: "custom", message: "صيغة الوقت غير صحيحة (مثال: 14:30)" });
+    return time;
+  });
+const coordinate = (max: number) =>
+  z
+    .number("إحداثيات الموقع غير صحيحة")
+    .min(-max, "إحداثيات الموقع غير صحيحة")
+    .max(max, "إحداثيات الموقع غير صحيحة")
+    .nullable();
+
+/** A branch's details. Which branch is the main one is a route of its own. */
+export const branchInputSchema = z.object({
+  name: z.string("اسم الفرع مطلوب.").trim().min(1, "اسم الفرع مطلوب."),
+  address: optionalText,
+  mapsUrl: optionalUrl.nullable(),
+  latitude: coordinate(90),
+  longitude: coordinate(180),
+  hasParking: z.boolean(INVALID),
+  parkingInfo: optionalText,
+  nearestLandmark: optionalText,
+  directions: optionalText,
+  phones: z.array(phoneInput, INVALID).max(50, INVALID),
+  hours: z
+    .array(
+      z.object({
+        dayOfWeek: z.enum(DayOfWeek, INVALID),
+        isClosed: z.boolean(INVALID),
+        openTime: hour,
+        closeTime: hour,
+      }),
+      INVALID
+    )
+    .max(7, INVALID),
+});
+export type BranchInput = z.input<typeof branchInputSchema>;
+
+export const clinicInfoInputSchema = z.object({
+  name: z.string("أدخل اسم العيادة.").trim().min(1, "أدخل اسم العيادة."),
+  description: optionalText,
+  phones: z.array(phoneInput, INVALID).max(50, INVALID),
+  socials: z
+    .array(z.object({ platform: z.enum(SocialPlatform, INVALID), url: optionalUrl }), INVALID)
+    .max(50, INVALID),
+});
+export type ClinicInfoInput = z.input<typeof clinicInfoInputSchema>;
 
 export const clinicInfoSchema = z.object({
   name: z.string().trim().min(1, "أدخل اسم العيادة."),

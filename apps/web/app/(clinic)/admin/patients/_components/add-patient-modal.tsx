@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { FormField } from "@/components/ui/form-field";
 import { createPatientAction } from "@/server/actions/admin";
-import { toFormData } from "@clinica/core/lib/form-data";
 import { PHONE_EXAMPLE } from "@clinica/core/lib/phone";
 import { newPatientSchema, type NewPatientInput } from "@clinica/core/lib/validations/admin";
 
@@ -35,7 +34,7 @@ export default function AddPatientModal() {
     setError(null);
     setExistingId(null);
     startTransition(async () => {
-      const res = await createPatientAction(toFormData(values));
+      const res = await createPatientAction(values);
       if ("error" in res && res.error) {
         setError(res.error);
         setExistingId(res.existingPatientId ?? null);
