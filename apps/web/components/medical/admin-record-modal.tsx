@@ -8,10 +8,8 @@ import RecordForm from "@/components/medical/record-form";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { createRecordAction, updateRecordAction } from "@/server/actions/treatments";
-import type {
-  RecordableVisit,
-  TreatmentRecordView,
-} from "@clinica/core/server/services/treatments";
+import type { TreatmentRecordView } from "@clinica/core/server/services/treatments";
+import type { RecordableVisit } from "@/lib/api-types";
 import { formatSlotDate } from "@clinica/core/lib/slot-time";
 
 // The admin's write surface for a patient's clinical record, on the patient's

@@ -11,6 +11,7 @@ import {
   OfficialWhatsappController,
   PlatformNumbersController,
 } from "./clinic-whatsapp.controller";
+import { OverviewController } from "./overview.controller";
 import { ClinicsController } from "./clinics.controller";
 
 /** The platform console: every route names its clinic in the path. */
@@ -18,6 +19,7 @@ import { ClinicsController } from "./clinics.controller";
   controllers: [
     ClinicRequestsController,
     ClinicsController,
+    OverviewController,
     PlatformAiSettingsController,
     ClinicUnitsController,
     ClinicAgentsController,

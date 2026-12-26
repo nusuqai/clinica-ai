@@ -1,9 +1,10 @@
 import { Coins, MessageSquare, CalendarClock, MessagesSquare } from "lucide-react";
 import { requirePermission } from "@/lib/auth";
+import type { getClinicAiUsage } from "@clinica/core/server/services/aiReports";
+import { load } from "@/lib/api";
 import PageHeader from "@/components/admin/page-header";
 import StatCard from "@/components/admin/stat-card";
 import BarList from "@/components/admin/bar-list";
-import { getClinicAiUsage } from "@clinica/core/server/services/aiReports";
 import { Card } from "@/components/ui/card";
 
 // The clinic's view of its AI meter: units, never dollars. One unit = one reply
@@ -15,8 +16,8 @@ const decimal = (n: number) =>
   n.toLocaleString("ar-EG", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 export default async function AiUsagePage() {
-  const { clinic } = await requirePermission("agent");
-  const report = await getClinicAiUsage(clinic.id);
+  await requirePermission("agent");
+  const report = await load<typeof getClinicAiUsage>("ai-settings/usage");
 
   const spentNothing = report.unitsUsed === 0;
 

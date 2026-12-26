@@ -1,35 +1,39 @@
-# Moving server actions to the API
+# The web app and the API
 
-NestJS becomes the whole backend and Next.js only the frontend, one area at a time. A
-server action that has moved does two things: call the API, and refresh the pages that show
-the result.
+NestJS is the whole backend and Next.js only the frontend: the web app never touches the
+database. A page asks the API for its data. A server action calls the API, and refreshes the
+pages that show the result.
 
 ```
-button → server action (apps/web/server/actions) → API route (apps/api/src) → service (packages/core)
+page   → load (apps/web/lib/api.ts)                → API route (apps/api/src) → screen (packages/core)
+button → server action (apps/web/server/actions)   → API route (apps/api/src) → service (packages/core)
 ```
+
+`npm run lint` fails when code in `apps/web` imports something that reaches the database
+(`scripts/check-web-imports.mjs`). `import type` is fine.
 
 ## Progress
 
-| Area                                                          | API routes                                                                                          | State   |
-| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------- |
-| Catalog, offers, packages                                     | `/api/catalog`, `/api/offers`, `/api/patient-packages`                                              | moved   |
-| Team and roles                                                | `/api/team`                                                                                         | moved   |
-| AI settings                                                   | `/api/ai-settings`                                                                                  | moved   |
-| Quick replies, with their images                              | `/api/quick-replies`                                                                                | moved   |
-| Inbox: conversations, replies, notes, reminders, files        | `/api/inbox`                                                                                        | moved   |
-| Dashboard: doctors, schedules, appointments, patients, clinic | `/api/doctors`, `/api/appointments`, `/api/patients`, `/api/clinic`, `/api/knowledge`               | moved   |
-| The doctor's own dashboard                                    | `/api/doctor`                                                                                       | moved   |
-| Treatment records, visit files, finishing a visit             | `/api/appointments/:id/{record,attachments,completion}`, `/api/medical-records`, `/api/attachments` | moved   |
-| Operations, with their files                                  | `/api/operations`, `/api/operation-{checklist,payments,attachments}`                                | moved   |
-| The clinic's website: doctors, who provides a service         | `/api/site`                                                                                         | moved   |
-| Booking: services, free times, prices                         | `/api/booking`                                                                                      | moved   |
-| The patient: booking, history, profile, packages              | `/api/my`, `/api/patients/:id/health-answers`                                                       | moved   |
-| Chat history                                                  | `/api/agent/messages`, `/api/agent/staff/messages`, `/api/agent/guest/:id/messages`                 | moved   |
-| WhatsApp numbers, Meta templates, reminders                   | `/api/whatsapp`                                                                                     | moved   |
-| Patient-data export, daily report                             | `/api/exports`                                                                                      | moved   |
-| Team assistant                                                | `/api/team-assistant`                                                                               | moved   |
-| Platform console                                              | `/api/platform`, `/api/clinic-requests`                                                             | moved   |
-| Pages that read the database themselves                       |                                                                                                     | in Next |
+| Area                                                          | API routes                                                                                          | State |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ----- |
+| Catalog, offers, packages                                     | `/api/catalog`, `/api/offers`, `/api/patient-packages`                                              | moved |
+| Team and roles                                                | `/api/team`                                                                                         | moved |
+| AI settings                                                   | `/api/ai-settings`                                                                                  | moved |
+| Quick replies, with their images                              | `/api/quick-replies`                                                                                | moved |
+| Inbox: conversations, replies, notes, reminders, files        | `/api/inbox`                                                                                        | moved |
+| Dashboard: doctors, schedules, appointments, patients, clinic | `/api/doctors`, `/api/appointments`, `/api/patients`, `/api/clinic`, `/api/knowledge`               | moved |
+| The doctor's own dashboard                                    | `/api/doctor`                                                                                       | moved |
+| Treatment records, visit files, finishing a visit             | `/api/appointments/:id/{record,attachments,completion}`, `/api/medical-records`, `/api/attachments` | moved |
+| Operations, with their files                                  | `/api/operations`, `/api/operation-{checklist,payments,attachments}`                                | moved |
+| The clinic's website: doctors, who provides a service         | `/api/site`                                                                                         | moved |
+| Booking: services, free times, prices                         | `/api/booking`                                                                                      | moved |
+| The patient: booking, history, profile, packages              | `/api/my`, `/api/patients/:id/health-answers`                                                       | moved |
+| Chat history                                                  | `/api/agent/messages`, `/api/agent/staff/messages`, `/api/agent/guest/:id/messages`                 | moved |
+| WhatsApp numbers, Meta templates, reminders                   | `/api/whatsapp`                                                                                     | moved |
+| Patient-data export, daily report                             | `/api/exports`                                                                                      | moved |
+| Team assistant                                                | `/api/team-assistant`                                                                               | moved |
+| Platform console                                              | `/api/platform`, `/api/clinic-requests`                                                             | moved |
+| Pages                                                         | a `GET` in each area above, `/api/session`, `/api/dashboard`                                        | moved |
 
 ## Layout of `apps/api/src`
 
@@ -49,10 +53,30 @@ modules/                  one folder per area: its module, controllers and tests
 testing/                  shared by the tests
 ```
 
-The services are still in `packages/core`, because pages and actions in the web app import
-them. Once an area has no such import left, its services can move into its module.
+The services are in `packages/core`. The web app only imports types from there now, so an
+area's services can move into its module.
 
-## Moving one
+## A page's data
+
+One `GET` answers everything a page (or a tab) shows, so the web app makes one call and a
+mobile app can make the same one.
+
+1. Write a function in `packages/core/src/server/screens/`: it gathers the page's data from
+   the services and picks what the caller may see. What another permission or another branch
+   hides is left out **here**, not in the page: anything in the answer can be read by whoever
+   may call the route. Not there for this person: `missing("…")`.
+2. Add the route to the area's module, with its access decorator.
+3. In the page: check access with `lib/auth.ts` (it redirects), then
+   `const data = await load<typeof thatScreen>("path")`. 401 goes to the login page, 403 home,
+   404 to the not-found page, and a failure to the error page (`app/error.tsx`).
+4. Dates arrive as text, and `load` types them so. A component that takes one gets its type
+   from `apps/web/lib/api-types.ts`.
+5. Add the page to `modules/dashboard/pages.test.ts`: who may open it, and what it leaves out.
+
+Every page starts from `GET /api/session`: who is asking, on which clinic's site, and what
+they may do there. `lib/auth.ts` calls it once per request, however many layouts ask.
+
+## A server action
 
 1. Put any rule or query still in the action into its service in `packages/core`.
 2. Write the route in `modules/<area>/` (a new area also goes in `modules/index.ts`): an access decorator, `@Ctx()` for the clinic and branches, `ZodPipe` for
@@ -98,5 +122,6 @@ checks what landed before a row is made (`packages/core/src/server/services/atta
 - A call that waits on something slow (sending a file over WhatsApp) passes `timeoutMs`; the
   default is a minute.
 
-The web server needs `API_URL` when it **runs**, not only when it is built. If the API is
-down, actions answer "تعذّر الاتصال بالخادم" instead of failing the page.
+The web server needs `API_URL` when it **runs**, not only when it is built, and no
+`DATABASE_URL`. If the API is down, actions answer "تعذّر الاتصال بالخادم" and pages show
+"تعذّر تحميل الصفحة" with a retry button; nobody is sent to the login page.

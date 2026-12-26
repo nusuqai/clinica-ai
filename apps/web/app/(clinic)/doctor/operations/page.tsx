@@ -1,25 +1,12 @@
-import { redirect } from "next/navigation";
 import { requireClinicMember } from "@/lib/auth";
-import { getDoctorByProfileId } from "@clinica/core/server/services/doctors";
-import { listOperations } from "@clinica/core/server/services/operations";
-import { OPEN_OPERATION_STATUSES } from "@clinica/core/lib/operations";
+import type { doctorOperations } from "@clinica/core/server/screens/doctor";
+import { load } from "@/lib/api";
 import OperationsTable from "@/components/operations/operations-table";
 
 // The surgeon's own operations, read only — the front desk runs the cases.
 export default async function DoctorOperationsPage() {
-  const ctx = await requireClinicMember(["DOCTOR"]);
-  const doctor = await getDoctorByProfileId(ctx.user.id, ctx.clinic.id);
-  if (!doctor) redirect("/doctor");
-
-  const [open, past] = await Promise.all([
-    listOperations(ctx.clinic.id, null, { doctorId: doctor.id, statuses: OPEN_OPERATION_STATUSES }),
-    listOperations(
-      ctx.clinic.id,
-      null,
-      { doctorId: doctor.id, statuses: ["CLOSED", "CANCELLED"] },
-      { take: 30 }
-    ),
-  ]);
+  await requireClinicMember(["DOCTOR"]);
+  const { open, past } = await load<typeof doctorOperations>("doctor/operations");
 
   return (
     <div>
@@ -30,15 +17,15 @@ export default async function DoctorOperationsPage() {
         </p>
       </div>
       <OperationsTable
-        items={open.items}
+        items={open}
         basePath={null}
         showMoney={false}
         emptyMessage="لا توجد عمليات قادمة"
       />
-      {past.items.length > 0 && (
+      {past.length > 0 && (
         <section className="mt-8">
           <h2 className="mb-4 font-heading text-lg font-bold text-foreground">السابقة</h2>
-          <OperationsTable items={past.items} basePath={null} showMoney={false} />
+          <OperationsTable items={past} basePath={null} showMoney={false} />
         </section>
       )}
     </div>

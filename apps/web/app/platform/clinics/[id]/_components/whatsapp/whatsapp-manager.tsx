@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { WhatsappConfigStatus } from "@clinica/core/lib/meta/whatsapp-config";
+import type { WhatsappConfigStatus } from "@/lib/api-types";
 import {
   deleteClinicEvolutionNumberAction,
   disconnectClinicEvolutionAction,

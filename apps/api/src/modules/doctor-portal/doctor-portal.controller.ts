@@ -16,6 +16,7 @@ import { pageRequest } from "@clinica/core/lib/pagination";
 import * as schemas from "@clinica/core/lib/validations/appointments";
 import { ruleDraftSchema } from "@clinica/core/lib/validations/availability";
 import { doctorProfileSchema } from "@clinica/core/lib/validations/doctor";
+import * as Screens from "@clinica/core/server/screens/doctor";
 import * as Appointments from "@clinica/core/server/services/appointments";
 import * as Portal from "@clinica/core/server/services/doctorPortal";
 import * as Doctors from "@clinica/core/server/services/doctors";
@@ -40,6 +41,29 @@ const patientsSchema = pageSchema.extend({ query: z.string("بيانات غير 
 @Controller("doctor")
 @ClinicMember("DOCTOR")
 export class DoctorPortalController {
+  /** Around every page. 403 when the member's doctor row was deleted. */
+  @Get("shell")
+  async shell(@Ctx() ctx: ClinicContext) {
+    await me(ctx);
+    return Screens.doctorShell(ctx);
+  }
+
+  @Get("home")
+  async home(@Ctx() ctx: ClinicContext) {
+    return Screens.doctorHome(await me(ctx));
+  }
+
+  /** Read only: the clinic's team runs the cases. */
+  @Get("operations")
+  async operations(@Ctx() ctx: ClinicContext) {
+    return Screens.doctorOperations(ctx.clinic.id, await me(ctx));
+  }
+
+  @Get("profile")
+  async profile(@Ctx() ctx: ClinicContext) {
+    return unwrap(await Screens.doctorProfile(ctx.clinic.id, await me(ctx)));
+  }
+
   @Put("profile")
   async updateProfile(
     @Ctx() ctx: ClinicContext,
@@ -54,6 +78,12 @@ export class DoctorPortalController {
     @Query(new ZodPipe(patientsSchema)) { page, query }: z.infer<typeof patientsSchema>
   ) {
     return Portal.listOwnPatients(await me(ctx), pageRequest(page), query);
+  }
+
+  /** Only someone they have an appointment with; then the clinic's whole record of them. */
+  @Get("patients/:id")
+  async patient(@Ctx() ctx: ClinicContext, @Id() id: string) {
+    return unwrap(await Screens.doctorPatient(ctx, id));
   }
 
   // ─── Appointments ───────────────────────────────────────────────────────────
@@ -114,6 +144,16 @@ export class DoctorPortalController {
   }
 
   // ─── Schedule ───────────────────────────────────────────────────────────────
+
+  @Get("rules")
+  async rules(@Ctx() ctx: ClinicContext) {
+    return Screens.doctorRules(ctx.clinic.id, await me(ctx));
+  }
+
+  @Get("slots")
+  async slots(@Ctx() ctx: ClinicContext) {
+    return Screens.doctorSlots(await me(ctx));
+  }
 
   @Post("rules")
   async createRule(

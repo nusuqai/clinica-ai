@@ -1,8 +1,8 @@
 import { BadgeCheck, CheckCircle2, LifeBuoy, Star } from "lucide-react";
 import { requirePermission } from "@/lib/auth";
+import type { whatsappNumbersPage } from "@clinica/core/server/screens/admin";
+import { load } from "@/lib/api";
 import PageHeader from "@/components/admin/page-header";
-import { getWhatsappNumbers } from "@clinica/core/lib/meta/whatsapp-config";
-import { prisma } from "@clinica/core/lib/prisma";
 import {
   deleteEvolutionNumberAction,
   disconnectEvolutionAction,
@@ -28,21 +28,11 @@ import { Card } from "@/components/ui/card";
  *  - Any number can be made the main one (the fallback sender).
  */
 export default async function WhatsAppConnectionPage() {
-  const { clinic, branchIds } = await requirePermission("whatsapp");
+  const { branchIds } = await requirePermission("whatsapp");
   // Clinic-wide managers (branchIds null) see and place every number; a
   // branch-limited one only their branches' numbers, and only into them.
   const clinicWide = branchIds === null;
-  const [allNumbers, branches] = await Promise.all([
-    getWhatsappNumbers(clinic.id),
-    prisma.branch.findMany({
-      where: { clinicId: clinic.id, ...(clinicWide ? {} : { id: { in: [...branchIds] } }) },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true },
-    }),
-  ]);
-  const numbers = clinicWide
-    ? allNumbers
-    : allNumbers.filter((n) => n.branchId && branchIds.includes(n.branchId));
+  const { numbers, branches } = await load<typeof whatsappNumbersPage>("whatsapp/numbers");
   const owners = [...(clinicWide ? [{ id: null, name: "العيادة (كل الفروع)" }] : []), ...branches];
   const official = numbers.find((n) => n.provider === "META_CLOUD") ?? null;
 
@@ -68,7 +58,8 @@ export default async function WhatsAppConnectionPage() {
               )}
             </div>
             <p className="text-xs text-muted-foreground">
-              آخر تحديث: <span dir="ltr">{official.updatedAt.toLocaleDateString("en-GB")}</span>
+              آخر تحديث:{" "}
+              <span dir="ltr">{new Date(official.updatedAt).toLocaleDateString("en-GB")}</span>
             </p>
             <p className="text-xs text-muted-foreground">
               تابع لـ:{" "}

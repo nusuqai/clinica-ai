@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { BookMarked, ChevronLeft } from "lucide-react";
 import { requirePlatformAdmin } from "@/lib/auth";
-import { getPlatformWhatsappOverview } from "@clinica/core/server/services/whatsappOverview";
-import type { WhatsappConfigStatus } from "@clinica/core/lib/meta/whatsapp-config";
+import type { getPlatformWhatsappOverview } from "@clinica/core/server/services/whatsappOverview";
+import { load } from "@/lib/api";
+import type { WhatsappConfigStatus } from "@/lib/api-types";
 import { cn } from "@/lib/utils";
 import PageHeader from "@/components/admin/page-header";
 import { Card } from "@/components/ui/card";
@@ -42,7 +43,7 @@ function numberLabel(n: WhatsappConfigStatus) {
  */
 export default async function PlatformWhatsappPage() {
   await requirePlatformAdmin();
-  const { clinics } = await getPlatformWhatsappOverview();
+  const { clinics } = await load<typeof getPlatformWhatsappOverview>("platform/whatsapp");
 
   const rows = clinics
     .map((c) => ({ ...c, state: clinicState(c.numbers) }))

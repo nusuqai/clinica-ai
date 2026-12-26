@@ -1,10 +1,11 @@
-import { Body, Controller, Delete, HttpCode, Post, Put } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Post, Put } from "@nestjs/common";
 import type { z } from "zod";
 import {
   moveSchema,
   questionInputSchema,
   sectionInputSchema,
 } from "@clinica/core/lib/health-profile";
+import { clinicHealthTab } from "@clinica/core/server/screens/platform";
 import * as Form from "@clinica/core/server/services/health-profile";
 import { PlatformAdmin } from "../auth/access.decorators";
 import { Target, type TargetClinic } from "../auth/target-clinic";
@@ -17,6 +18,12 @@ import { ZodPipe } from "../../core/http/zod.pipe";
 @Controller("platform/clinics/:clinicId/health-form")
 @PlatformAdmin()
 export class ClinicHealthFormController {
+  /** Archived questions too, and how many patients answered each. */
+  @Get()
+  form(@Target() { clinicId }: TargetClinic) {
+    return clinicHealthTab(clinicId);
+  }
+
   @Post("sections")
   async createSection(
     @Target() { clinicId }: TargetClinic,

@@ -11,11 +11,13 @@ import type { z } from "zod";
 import type { ClinicContext } from "@clinica/core/lib/auth-context";
 import { offsetRequest, pageRequest } from "@clinica/core/lib/pagination";
 import * as schemas from "@clinica/core/lib/validations/appointments";
+import { appointmentOptions } from "@clinica/core/server/screens/admin";
+import { appointmentPage } from "@clinica/core/server/screens/appointment";
 import * as Appointments from "@clinica/core/server/services/appointments";
 import { bookOnBehalf } from "@clinica/core/server/services/bookOnBehalf";
 import * as Booking from "@clinica/core/server/services/booking";
 import { appointmentInScope } from "@clinica/core/server/services/branchScope";
-import { Ctx, RequirePermission } from "../auth/access.decorators";
+import { ClinicMember, Ctx, RequirePermission } from "../auth/access.decorators";
 import { Id } from "../../core/http/id.param";
 import { mustFind, unwrap } from "../../core/http/result";
 import { ZodPipe } from "../../core/http/zod.pipe";
@@ -37,6 +39,19 @@ export class AppointmentsController {
       { ...filters, branchScope: ctx.branchIds },
       offset === undefined ? pageRequest(page) : offsetRequest(offset)
     );
+  }
+
+  /** The doctors and branches the board filters by and books with. */
+  @Get("options")
+  options(@Ctx() ctx: ClinicContext) {
+    return appointmentOptions(ctx);
+  }
+
+  /** One visit's page: its patient's, its doctor's, or the team's, each seeing what they may. */
+  @Get(":id")
+  @ClinicMember()
+  async detail(@Ctx() ctx: ClinicContext, @Id() id: string) {
+    return unwrap(await appointmentPage(ctx, id));
   }
 
   /** Books for a patient. Booked by the clinic itself, so it is confirmed at once. */

@@ -1,8 +1,9 @@
-import { Body, Controller, Delete, Patch, Post, Put } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Patch, Post, Put } from "@nestjs/common";
 import type { z } from "zod";
 import { can, type ClinicContext } from "@clinica/core/lib/auth-context";
 import type { BranchScope } from "@clinica/core/lib/branch-scope";
 import { branchInputSchema } from "@clinica/core/lib/validations/admin";
+import * as Admin from "@clinica/core/server/screens/admin";
 import * as Branches from "@clinica/core/server/services/branches";
 import { branchInScope } from "@clinica/core/server/services/branchScope";
 import { Ctx, RequirePermission } from "../auth/access.decorators";
@@ -16,6 +17,12 @@ import { ZodPipe } from "../../core/http/zod.pipe";
 @Controller("branches")
 @RequirePermission("clinic")
 export class BranchesController {
+  @Get()
+  @RequirePermission("clinic", "branches")
+  list(@Ctx() ctx: ClinicContext) {
+    return Admin.branchesPage(ctx);
+  }
+
   @Post()
   async create(
     @Ctx() ctx: ClinicContext,

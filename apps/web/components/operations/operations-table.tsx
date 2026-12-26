@@ -16,7 +16,7 @@ import {
   OPERATION_STATUS_VARIANT,
   formatHHMMAr,
 } from "@clinica/core/lib/operations";
-import type { OperationListItem } from "@clinica/core/server/services/operations";
+import type { OperationListItem } from "@/lib/api-types";
 
 /**
  * The operations list. `basePath` = where a row links to (null = no detail

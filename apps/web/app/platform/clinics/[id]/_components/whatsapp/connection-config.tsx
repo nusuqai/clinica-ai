@@ -10,7 +10,7 @@ import {
   saveClinicWhatsappConfigAction,
 } from "@/server/actions/platformWhatsapp";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import type { WhatsappConfigStatus } from "@clinica/core/lib/meta/whatsapp-config";
+import type { WhatsappConfigStatus } from "@/lib/api-types";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";

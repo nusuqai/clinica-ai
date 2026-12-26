@@ -1,6 +1,7 @@
-import { Body, Controller, Delete, HttpCode, Post, Put } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Post, Put } from "@nestjs/common";
 import { z } from "zod";
 import type { ClinicContext } from "@clinica/core/lib/auth-context";
+import * as Admin from "@clinica/core/server/screens/admin";
 import * as Team from "@clinica/core/server/services/team";
 import { ClinicMember, Ctx } from "../auth/access.decorators";
 import { Id } from "../../core/http/id.param";
@@ -44,6 +45,12 @@ const assignmentSchema = z.object({ assignment });
 @Controller("team")
 @ClinicMember("ADMIN")
 export class TeamController {
+  /** The members, the roles, and the branches a member can be limited to. */
+  @Get()
+  team(@Ctx() ctx: ClinicContext) {
+    return Admin.teamPage(ctx.clinic.id);
+  }
+
   @Post("roles")
   async createRole(
     @Ctx() ctx: ClinicContext,

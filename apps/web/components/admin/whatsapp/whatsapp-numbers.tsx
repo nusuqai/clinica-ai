@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, QrCode, Star, TriangleAlert } from "lucide-react";
-import type { WhatsappConfigStatus } from "@clinica/core/lib/meta/whatsapp-config";
+import type { WhatsappNumber } from "@/lib/api-types";
 import EvolutionConnection, {
   type NumberOwnerOption,
   type WhatsappNumberActions,
@@ -20,7 +20,7 @@ interface Props {
   actions: WhatsappNumberActions;
   /** The numbers this manager may see (the official one is rendered elsewhere,
    *  but its `isPrimary` matters here). */
-  numbers: WhatsappConfigStatus[];
+  numbers: WhatsappNumber[];
   /** Owners this manager may give a number: the clinic itself (id null) only for
    *  clinic-wide managers, plus the branches they manage. */
   owners: NumberOwnerOption[];

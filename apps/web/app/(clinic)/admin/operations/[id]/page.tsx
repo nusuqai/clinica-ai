@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import {
   ArrowRight,
   Calendar,
@@ -13,7 +12,8 @@ import {
   UserCog,
 } from "lucide-react";
 import { can, requirePermission } from "@/lib/auth";
-import { prisma } from "@clinica/core/lib/prisma";
+import type { operationPage } from "@clinica/core/server/screens/admin";
+import { load, route } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import {
@@ -31,11 +31,6 @@ import {
   OPERATION_STATUS_LABEL,
   OPERATION_STATUS_VARIANT,
 } from "@clinica/core/lib/operations";
-import {
-  getOperation,
-  operationFormOptions,
-  whenLabel,
-} from "@clinica/core/server/services/operations";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -44,18 +39,14 @@ interface PageProps {
 export default async function OperationPage({ params }: PageProps) {
   const { id } = await params;
   const ctx = await requirePermission("operations");
-  const [op, options, clinic] = await Promise.all([
-    getOperation(ctx.clinic.id, ctx.branchIds, id),
-    operationFormOptions(ctx.clinic.id, ctx.branchIds),
-    prisma.clinic.findUnique({ where: { id: ctx.clinic.id }, select: { timezone: true } }),
-  ]);
-  const timeZone = clinic?.timezone ?? "Africa/Cairo";
-  if (!op) notFound();
+  const {
+    operation: op,
+    when,
+    options,
+    timeZone,
+  } = await load<typeof operationPage>(route`operations/${id}`);
 
   const editable = op.status !== "CANCELLED" && op.status !== "CLOSED";
-  const when = op.scheduledDate
-    ? whenLabel(new Date(`${op.scheduledDate}T00:00:00Z`), op.startTime)
-    : null;
   const place = op.branchName
     ? `فرع ${op.branchName}${op.branchAddress ? ` — ${op.branchAddress}` : ""}`
     : op.hospitalName;

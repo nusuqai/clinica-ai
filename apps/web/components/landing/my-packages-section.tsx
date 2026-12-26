@@ -3,10 +3,10 @@ import { BAND_CANVAS, LANDING_CONTAINER, SectionIntro } from "./landing-ui";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { PAYMENT_STATUS_LABEL, creditLineText } from "@clinica/core/lib/packages";
-import type { PatientPackageView } from "@clinica/core/server/services/packages";
+import type { PatientPackageView } from "@/lib/api-types";
 
 const shortDay = (key: string) => key.split("-").reverse().join("/");
-const fmtDate = (d: Date) =>
+const fmtDate = (d: string) =>
   new Date(d).toLocaleDateString("ar-EG", { day: "numeric", month: "short" });
 
 /** The signed-in patient's active packages: what's left, until when, recent use. */

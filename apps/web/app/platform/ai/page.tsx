@@ -1,8 +1,9 @@
 import { Suspense } from "react";
 import { LayoutDashboard, Receipt, Trophy } from "lucide-react";
 import { requirePlatformAdmin } from "@/lib/auth";
+import type { getAiAnalytics } from "@clinica/core/server/services/platformAiAnalytics";
+import { load, withQuery } from "@/lib/api";
 import { parseAiRange, aiRangeParams } from "@clinica/core/lib/platform/ai-range";
-import { getAiAnalytics } from "@clinica/core/server/services/platformAiAnalytics";
 import PageHeader from "@/components/admin/page-header";
 import LinkTabs from "@/components/general/link-tabs";
 import { Await } from "@/components/general/await";
@@ -38,7 +39,9 @@ export default async function PlatformAiPage({ searchParams }: PageProps) {
   // nothing before the <Suspense> is awaited, so a tab or range switch commits
   // (and the URL updates) at once. The shell itself shows no data. The check
   // stays here because a ?tab= switch renders this page without its layout.
-  const analytics = requirePlatformAdmin().then(() => getAiAnalytics(range));
+  const analytics = requirePlatformAdmin().then(() =>
+    load<typeof getAiAnalytics>(withQuery("platform/ai", aiRangeParams(range)))
+  );
 
   const href = (t: Tab) =>
     `/platform/ai?${new URLSearchParams({ ...aiRangeParams(range), tab: t })}`;

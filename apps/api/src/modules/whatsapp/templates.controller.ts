@@ -3,6 +3,7 @@ import type { AppointmentTemplatePurpose } from "@prisma/client";
 import type { z } from "zod";
 import type { ClinicContext } from "@clinica/core/lib/auth-context";
 import * as schemas from "@clinica/core/lib/validations/whatsapp";
+import { automationPage } from "@clinica/core/server/screens/admin";
 import * as Templates from "@clinica/core/server/services/appointmentTemplates";
 import { clinicMessageTemplates } from "@clinica/core/server/services/officialWhatsapp";
 import { Ctx, RequirePermission } from "../auth/access.decorators";
@@ -20,6 +21,12 @@ export class TemplatesController {
   @RequirePermission("messages", "whatsapp")
   async templates(@Ctx() ctx: ClinicContext) {
     return unwrap(await clinicMessageTemplates(ctx.clinic.id));
+  }
+
+  /** Which kind of number sends the automatic messages. */
+  @Get("automation")
+  automation(@Ctx() ctx: ClinicContext) {
+    return automationPage(ctx.clinic.id);
   }
 
   @Get("reminders")

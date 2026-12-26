@@ -1,9 +1,8 @@
 import { Suspense } from "react";
 import { ClinicKind } from "@prisma/client";
 import { requirePermission } from "@/lib/auth";
-import { branchesInScope, listBranches } from "@clinica/core/server/services/branches";
-import { listSpecialtyOptions } from "@clinica/core/server/services/specialties";
-import { countActiveDoctors } from "@clinica/core/server/services/clinic-kind";
+import type { doctorOptions } from "@clinica/core/server/screens/admin";
+import { load } from "@/lib/api";
 import { doctorsPageAction } from "@/server/actions/admin";
 import PageHeader from "@/components/admin/page-header";
 import { Await } from "@/components/general/await";
@@ -18,7 +17,7 @@ interface PageProps {
 }
 
 export default async function AdminDoctorsPage({ searchParams }: PageProps) {
-  const { clinic, branchIds: scope } = await requirePermission("doctors");
+  const { clinic } = await requirePermission("doctors");
   const { q, specialty, branch, status } = await searchParams;
   const filters = { query: q, specialtyId: specialty, branchId: branch, status };
 
@@ -29,21 +28,7 @@ export default async function AdminDoctorsPage({ searchParams }: PageProps) {
   // Solo-doctor clinic: exactly one active doctor — the add button is offered
   // only while there is none (the service enforces it either way).
   const isSolo = clinic.kind === ClinicKind.SOLO_DOCTOR;
-  const [branchRows, specialties, activeDoctors] = await Promise.all([
-    listBranches(clinic.id, { activeOnly: true }).then((rows) => branchesInScope(rows, scope)),
-    listSpecialtyOptions(clinic.id),
-    isSolo ? countActiveDoctors(clinic.id) : Promise.resolve(0),
-  ]);
-  const branches = branchRows.map((b) => ({
-    id: b.id,
-    name: b.name,
-    hours: b.hours.map((h) => ({
-      dayOfWeek: h.dayOfWeek,
-      isClosed: h.isClosed,
-      openTime: h.openTime,
-      closeTime: h.closeTime,
-    })),
-  }));
+  const { branches, specialties, canAdd } = await load<typeof doctorOptions>("doctors/options");
 
   const filterFields: FilterField[] = [
     { type: "search", param: "q", placeholder: "بحث بالاسم أو رقم الهاتف..." },
@@ -91,11 +76,7 @@ export default async function AdminDoctorsPage({ searchParams }: PageProps) {
               </PendingSwap>
             )
           }
-          action={
-            !isSolo || activeDoctors === 0 ? (
-              <AddDoctorModal branches={branches} specialties={specialties} />
-            ) : null
-          }
+          action={canAdd ? <AddDoctorModal branches={branches} specialties={specialties} /> : null}
         />
         {isSolo ? (
           <p className="mb-4 rounded-xl border border-border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">

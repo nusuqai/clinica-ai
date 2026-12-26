@@ -1,10 +1,12 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   Logger,
   NotFoundException,
   Post,
+  Query,
   Req,
   Res,
 } from "@nestjs/common";
@@ -14,12 +16,15 @@ import { findActiveClinic } from "@clinica/core/lib/auth-context";
 import { AUTH_COOKIE_OPTIONS, SESSION_COOKIE, SIGNUP_COOKIE } from "@clinica/core/lib/auth/cookies";
 import {
   forgotPasswordSchema,
+  linkSchema,
   loginSchema,
   registerSchema,
   setPasswordSchema,
+  signupEmailSchema,
   tokenSchema,
   verifyOtpSchema,
 } from "@clinica/core/lib/validations/auth";
+import { findAuthLink } from "@clinica/core/lib/auth/links";
 import * as Auth from "@clinica/core/server/services/auth";
 import { ZodPipe } from "../../core/http/zod.pipe";
 import { Public } from "./access.decorators";
@@ -86,6 +91,16 @@ export class AuthController {
     return result.ok ? { retryAfter: result.retryAfter } : answer(res, result);
   }
 
+  /** Seconds until another code may be emailed to this address. */
+  @Get("register/resend")
+  async resendIn(
+    @Req() req: Request,
+    @Query(new ZodPipe(signupEmailSchema)) { email }: z.infer<typeof signupEmailSchema>
+  ) {
+    const clinic = await requireClinic(req);
+    return { retryAfter: await Auth.signupCodeCooldown(clinic.id, email) };
+  }
+
   @Post("register/verify")
   @HttpCode(200)
   async verify(
@@ -114,6 +129,13 @@ export class AuthController {
       this.logger.error(e instanceof Error ? e.stack : e)
     );
     return { sent: true };
+  }
+
+  /** Whether an emailed link still works, before its page shows a form. */
+  @Post("links/check")
+  @HttpCode(200)
+  async checkLink(@Body(new ZodPipe(linkSchema)) { token, kind }: z.infer<typeof linkSchema>) {
+    return { valid: (await findAuthLink(token, kind)) !== null };
   }
 
   @Post("password")

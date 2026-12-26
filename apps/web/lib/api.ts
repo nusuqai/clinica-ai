@@ -1,11 +1,13 @@
 import "server-only";
 import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
+import { notFound, redirect } from "next/navigation";
 import { SESSION_COOKIE } from "@clinica/core/lib/auth/cookies";
+import type { Json } from "@clinica/core/lib/json";
 
-// How server actions reach the NestJS API (apps/api). An action only passes the call on
-// and refreshes the pages that show the result: who may do what, and whether the input
-// is valid, is decided by the API.
+// How pages and server actions reach the NestJS API (apps/api). A page gets its data with
+// `load`; an action only passes the call on and refreshes the pages that show the result.
+// Who may see or do what, and whether the input is valid, is decided by the API.
 
 const API_URL = process.env.API_URL ?? "http://localhost:4000";
 const TIMEOUT_MS = 60_000;
@@ -87,6 +89,29 @@ export function route(parts: TemplateStringsArray, ...values: string[]): string 
 export function withQuery(path: string, filters: object): string {
   const set = Object.entries(filters).filter(([, value]) => value != null && value !== "");
   return set.length ? `${path}?${new URLSearchParams(set)}` : path;
+}
+
+/** What a screen function answers, found or not, once it was found. */
+type ScreenData<Answer> = [Extract<Answer, { ok: true }>] extends [never]
+  ? Answer
+  : Extract<Answer, { ok: true }> extends { data: infer Data }
+    ? Data
+    : never;
+
+/**
+ * A page's data: the answer of the route that serves `Screen` (packages/core/src/server/
+ * screens). What isn't there for this person is a 404 page, and an area that isn't theirs
+ * sends them home. A failure is the error page, never an empty list.
+ */
+export async function load<Screen extends (...args: never[]) => unknown>(
+  path: string
+): Promise<Json<ScreenData<Awaited<ReturnType<Screen>>>>> {
+  const res = await api.get<Json<ScreenData<Awaited<ReturnType<Screen>>>>>(path);
+  if (res.ok) return res.data;
+  if (res.status === 401) redirect("/login");
+  if (res.status === 403) redirect("/");
+  if (res.status === 404) notFound();
+  throw new Error(res.error);
 }
 
 /** The answer, or a thrown error: for lists, whose screens show a "try again" on one. */

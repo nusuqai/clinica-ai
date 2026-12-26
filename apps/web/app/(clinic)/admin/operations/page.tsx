@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Search } from "lucide-react";
 import type { OperationStatus } from "@prisma/client";
 import { requirePermission } from "@/lib/auth";
+import type { operationsPage } from "@clinica/core/server/screens/admin";
+import { load, withQuery } from "@/lib/api";
 import PageHeader from "@/components/admin/page-header";
 import { Input } from "@/components/ui/input";
 import OperationsTable from "@/components/operations/operations-table";
@@ -11,11 +13,6 @@ import {
   OPERATION_STATUSES,
   OPERATION_STATUS_LABEL,
 } from "@clinica/core/lib/operations";
-import {
-  countOperationsByStatus,
-  listOperations,
-  operationFormOptions,
-} from "@clinica/core/server/services/operations";
 
 interface PageProps {
   searchParams: Promise<{ tab?: string; q?: string }>;
@@ -28,16 +25,12 @@ function isTab(v: string | undefined): v is Tab {
 }
 
 export default async function AdminOperationsPage({ searchParams }: PageProps) {
-  const ctx = await requirePermission("operations");
+  await requirePermission("operations");
   const { tab: rawTab, q = "" } = await searchParams;
   const tab: Tab = isTab(rawTab) ? rawTab : "open";
-  const statuses = tab === "open" ? OPEN_OPERATION_STATUSES : tab === "all" ? undefined : [tab];
-
-  const [{ items, total }, counts, options] = await Promise.all([
-    listOperations(ctx.clinic.id, ctx.branchIds, { statuses, query: q }),
-    countOperationsByStatus(ctx.clinic.id, ctx.branchIds),
-    operationFormOptions(ctx.clinic.id, ctx.branchIds),
-  ]);
+  const { items, total, counts, options } = await load<typeof operationsPage>(
+    withQuery("operations", { tab, query: q })
+  );
   const openCount = OPEN_OPERATION_STATUSES.reduce((n, s) => n + counts[s], 0);
 
   const tabs: { key: Tab; label: string; count: number }[] = [

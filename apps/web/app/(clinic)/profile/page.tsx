@@ -13,10 +13,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { requireClinicMember } from "@/lib/auth";
-import { getPatientStats } from "@clinica/core/server/services/appointments";
-import { countPatientRecords } from "@clinica/core/server/services/treatments";
+import type { ownProfile } from "@clinica/core/server/screens/patient";
+import { load } from "@/lib/api";
 import { ProfileForm } from "@/components/dashboard/profile-form";
-import { getPatientHealthProfile } from "@clinica/core/server/services/health-profile";
 import HealthProfileEditor from "@/components/health-profile/health-profile-editor";
 import { ClinicPageShell, PageHero } from "@/components/landing/clinic-page-shell";
 import { CARD_SHELL, LANDING_CONTAINER } from "@/components/landing/landing-ui";
@@ -30,12 +29,7 @@ export default async function PatientProfilePage() {
   const ctx = await requireClinicMember(["PATIENT"]);
   const { user, clinic } = ctx;
 
-  const [stats, recordCount, health] = await Promise.all([
-    getPatientStats(user.id, clinic.id),
-    countPatientRecords(clinic.id, user.id),
-    // Patient-visible questions only — staff-only ones never reach the patient.
-    getPatientHealthProfile(clinic.id, user.id, { audience: "PATIENT" }),
-  ]);
+  const { stats, recordCount, health } = await load<typeof ownProfile>("my/profile");
   const hasHealthForm = health.sections.some((s) => s.questions.length > 0);
 
   const fullName = user.profile.fullName;

@@ -1,4 +1,4 @@
-import type { PatientAppointment } from "@clinica/core/server/services/appointments";
+import type { PatientAppointment } from "@/lib/api-types";
 import type { TreatmentRecordView } from "@clinica/core/server/services/treatments";
 import type { Paginated } from "@clinica/core/lib/pagination";
 import { PatientHistoryPanels } from "@/components/landing/patient-history-panels";

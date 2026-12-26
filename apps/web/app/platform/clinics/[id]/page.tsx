@@ -1,22 +1,11 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
 import { BookMarked } from "lucide-react";
-import { Role } from "@prisma/client";
 import { requirePlatformAdmin } from "@/lib/auth";
-import { prisma } from "@clinica/core/lib/prisma";
-import { parseAiRange } from "@clinica/core/lib/platform/ai-range";
-import { getAiAnalytics } from "@clinica/core/server/services/platformAiAnalytics";
-import { getPlatformKnowledgeOverview } from "@clinica/core/server/services/knowledgeOverview";
-import { getPlatformAiAgentsOverview } from "@clinica/core/server/services/aiAgents";
-import { getPlatformWhatsappOverview } from "@clinica/core/server/services/whatsappOverview";
-import {
-  countAnswersByQuestion,
-  getClinicForm,
-} from "@clinica/core/server/services/health-profile";
-import { getClinicAiStatus } from "@clinica/core/server/services/aiCredit";
-import { getClinicAiProfile } from "@clinica/core/server/services/clinicAiProfile";
-import { listTeamMembers } from "@clinica/core/server/services/team";
+import { aiRangeParams, parseAiRange } from "@clinica/core/lib/platform/ai-range";
+import type * as Screens from "@clinica/core/server/screens/platform";
+import type { getAiAnalytics } from "@clinica/core/server/services/platformAiAnalytics";
+import { load, route, withQuery } from "@/lib/api";
 import AiSettingsForm from "@/components/admin/ai/ai-settings-form";
 import { FigureGroup } from "@/app/platform/_components/ai/figures";
 import RangePicker from "@/app/platform/_components/ai/range-picker";
@@ -92,25 +81,9 @@ async function TabPanel({
 }
 
 async function InfoTab({ clinicId }: { clinicId: string }) {
-  const [clinic, team] = await Promise.all([
-    prisma.clinic.findUnique({
-      where: { id: clinicId },
-      select: {
-        id: true,
-        name: true,
-        description: true,
-        logoUrl: true,
-        primaryColor: true,
-        accentColor: true,
-        kind: true,
-      },
-    }),
-    listTeamMembers(clinicId),
-  ]);
-  if (!clinic) notFound();
-  const admins = team
-    .filter((m) => m.role === Role.ADMIN)
-    .map((m) => ({ id: m.id, fullName: m.fullName, email: m.email, hasSignedIn: m.hasSignedIn }));
+  const { clinic, admins } = await load<typeof Screens.clinicInfoTab>(
+    route`platform/clinics/${clinicId}/info`
+  );
   return (
     <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-5">
       <FigureGroup title="البيانات الأساسية" className="xl:col-span-3">
@@ -128,22 +101,23 @@ async function InfoTab({ clinicId }: { clinicId: string }) {
 }
 
 async function KnowledgeTab({ clinicId }: { clinicId: string }) {
-  const { clinics } = await getPlatformKnowledgeOverview(clinicId);
+  const docs = await load<typeof Screens.clinicKnowledgeTab>(
+    route`platform/clinics/${clinicId}/knowledge`
+  );
   return (
     <FigureGroup
       title="قاعدة المعرفة"
       hint="المستندات التي يعتمد عليها المساعد في الإجابة. يرى مدير العيادة نسخة للاطّلاع فقط."
     >
-      <KnowledgeManager clinicId={clinicId} docs={clinics[0]?.docs ?? []} />
+      <KnowledgeManager clinicId={clinicId} docs={docs} />
     </FigureGroup>
   );
 }
 
 async function HealthTab({ clinicId }: { clinicId: string }) {
-  const [sections, answerCounts] = await Promise.all([
-    getClinicForm(clinicId, { includeArchived: true }),
-    countAnswersByQuestion(clinicId),
-  ]);
+  const { sections, answerCounts } = await load<typeof Screens.clinicHealthTab>(
+    route`platform/clinics/${clinicId}/health-form`
+  );
   return (
     <FigureGroup
       title="ملف المريض"
@@ -155,8 +129,9 @@ async function HealthTab({ clinicId }: { clinicId: string }) {
 }
 
 async function WhatsappTab({ clinicId }: { clinicId: string }) {
-  const { clinics } = await getPlatformWhatsappOverview(clinicId);
-  const c = clinics[0];
+  const { numbers, branches } = await load<typeof Screens.clinicWhatsappTab>(
+    route`platform/clinics/${clinicId}/numbers`
+  );
   return (
     <FigureGroup title="واتساب" hint="الرقم الرسمي (Cloud API) وأرقام واتساب ويب لهذه العيادة.">
       <div className="-mt-2 mb-4 flex justify-end">
@@ -170,8 +145,8 @@ async function WhatsappTab({ clinicId }: { clinicId: string }) {
       </div>
       <WhatsappManager
         clinicId={clinicId}
-        numbers={c?.numbers ?? []}
-        branches={c?.branches ?? []}
+        numbers={numbers}
+        branches={branches}
         appUrl={process.env.APP_URL ?? ""}
       />
     </FigureGroup>
@@ -179,12 +154,9 @@ async function WhatsappTab({ clinicId }: { clinicId: string }) {
 }
 
 async function AgentsTab({ clinicId }: { clinicId: string }) {
-  const [{ clinics }, status, settings, aiProfile] = await Promise.all([
-    getPlatformAiAgentsOverview(clinicId),
-    getClinicAiStatus(clinicId),
-    prisma.clinic.findUnique({ where: { id: clinicId }, select: { debounceSeconds: true } }),
-    getClinicAiProfile(clinicId),
-  ]);
+  const { agents, settings, profile } = await load<typeof Screens.clinicAgentsTab>(
+    route`platform/clinics/${clinicId}/agents`
+  );
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
       <FigureGroup
@@ -192,19 +164,19 @@ async function AgentsTab({ clinicId }: { clinicId: string }) {
         hint="لكل موظف اسم وشخصية ودوام. خارج الدوام — أو بلا موظفين — لا يردّ المساعد وتُحوَّل الرسالة لفريق العيادة."
         className="xl:col-span-3"
       >
-        <AgentsManager clinicId={clinicId} agents={clinics[0]?.agents ?? []} />
+        <AgentsManager clinicId={clinicId} agents={agents} />
       </FigureGroup>
       <div className="xl:col-span-2">
         <AiSettingsForm
           platformClinicId={clinicId}
-          initialEnabled={status.aiEnabled}
-          initialVoiceReplyEnabled={status.voiceReplyEnabled}
-          initialImageAnalysisEnabled={status.imageAnalysisEnabled}
-          initialImageAutoReplyEnabled={status.imageAutoReplyEnabled}
-          initialDebounceSeconds={settings?.debounceSeconds ?? 15}
-          unitBalance={status.unitBalance}
-          lowUnits={status.lowUnits}
-          sufficient={status.sufficient}
+          initialEnabled={settings.aiEnabled}
+          initialVoiceReplyEnabled={settings.voiceReplyEnabled}
+          initialImageAnalysisEnabled={settings.imageAnalysisEnabled}
+          initialImageAutoReplyEnabled={settings.imageAutoReplyEnabled}
+          initialDebounceSeconds={settings.debounceSeconds}
+          unitBalance={settings.unitBalance}
+          lowUnits={settings.lowUnits}
+          sufficient={settings.sufficient}
         />
       </div>
       <FigureGroup
@@ -213,7 +185,7 @@ async function AgentsTab({ clinicId }: { clinicId: string }) {
         className="xl:col-span-5"
       >
         <div className="max-w-3xl">
-          <AiInstructionsForm clinicId={clinicId} initial={aiProfile} />
+          <AiInstructionsForm clinicId={clinicId} initial={profile} />
         </div>
       </FigureGroup>
     </div>
@@ -228,7 +200,9 @@ async function AiTab({
   params: { range?: string; from?: string; to?: string };
 }) {
   const range = parseAiRange(params);
-  const a = await getAiAnalytics(range, clinicId);
+  const a = await load<typeof getAiAnalytics>(
+    withQuery(route`platform/clinics/${clinicId}/ai`, aiRangeParams(range))
+  );
   return (
     <div className="space-y-4">
       <RangePicker range={range} />

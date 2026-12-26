@@ -12,14 +12,10 @@ import {
   Bot,
   FileSpreadsheet,
 } from "lucide-react";
-import {
-  getCatalogReport,
-  getDashboardStats,
-  getDoctorLoad,
-} from "@clinica/core/server/services/reports";
 import { formatFee } from "@clinica/core/lib/currency";
-import { getClinicAiUsage } from "@clinica/core/server/services/aiReports";
 import { requirePermission } from "@/lib/auth";
+import type { reportsPage } from "@clinica/core/server/screens/admin";
+import { load } from "@/lib/api";
 import StatCard from "@/components/admin/stat-card";
 import BarList from "@/components/admin/bar-list";
 import PageHeader from "@/components/admin/page-header";
@@ -31,17 +27,10 @@ const decimal = (n: number) =>
   n.toLocaleString("ar-EG", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 export default async function AdminReportsPage() {
-  const { clinic, branchIds: scope } = await requirePermission("reports");
-  // A branch-limited member gets the branch-carrying numbers only (appointments
-  // and doctors, cut to their branches). Members, conversations and AI usage
-  // have no branch — showing clinic-wide totals there would leak other branches.
-  const limited = scope !== null;
-  const [stats, doctorLoad, ai, catalog] = await Promise.all([
-    getDashboardStats(clinic.id, scope),
-    getDoctorLoad(clinic.id, scope),
-    limited ? null : getClinicAiUsage(clinic.id),
-    getCatalogReport(clinic.id, scope),
-  ]);
+  await requirePermission("reports");
+  const { stats, doctorLoad, ai, catalog } = await load<typeof reportsPage>("dashboard/reports");
+  // Null for a member limited to some branches: these have no branch to be cut by.
+  const { clinicWide } = stats;
 
   const totalAppts = stats.totalAppointments || 1;
 
@@ -52,10 +41,13 @@ export default async function AdminReportsPage() {
     { label: "ملغاة", value: stats.cancelledAppointments },
   ];
 
-  const userBreakdown = [
-    { label: "مرضى", value: stats.totalPatients },
+  const userBreakdown = clinicWide && [
+    { label: "مرضى", value: clinicWide.totalPatients },
     { label: "أطباء", value: stats.totalDoctors },
-    { label: "مسؤولون", value: stats.totalUsers - stats.totalDoctors - stats.totalPatients },
+    {
+      label: "مسؤولون",
+      value: clinicWide.totalUsers - stats.totalDoctors - clinicWide.totalPatients,
+    },
   ];
 
   return (
@@ -74,10 +66,10 @@ export default async function AdminReportsPage() {
 
       {/* KPI overview */}
       <div className="mb-8 grid grid-cols-2 gap-4 md:grid-cols-4">
-        {!limited && (
+        {clinicWide && (
           <StatCard
             label="إجمالي المستخدمين"
-            value={stats.totalUsers}
+            value={clinicWide.totalUsers}
             icon={Users}
             color="primary"
           />
@@ -89,10 +81,10 @@ export default async function AdminReportsPage() {
           icon={CalendarDays}
           color="primary"
         />
-        {!limited && (
+        {clinicWide && (
           <StatCard
             label="المحادثات"
-            value={stats.totalConversations}
+            value={clinicWide.totalConversations}
             icon={MessageCircle}
             color="accent"
           />
@@ -155,7 +147,7 @@ export default async function AdminReportsPage() {
         </Card>
 
         {/* User breakdown */}
-        {!limited && (
+        {clinicWide && userBreakdown && (
           <Card className="p-6">
             <h2 className="mb-6 font-heading font-semibold text-foreground">توزيع المستخدمين</h2>
 
@@ -168,7 +160,7 @@ export default async function AdminReportsPage() {
               ))}
             </div>
 
-            <BarList items={userBreakdown} max={stats.totalUsers || 1} color="bg-accent" />
+            <BarList items={userBreakdown} max={clinicWide.totalUsers || 1} color="bg-accent" />
           </Card>
         )}
       </div>

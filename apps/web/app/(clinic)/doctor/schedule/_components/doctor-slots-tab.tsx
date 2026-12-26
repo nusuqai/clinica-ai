@@ -7,7 +7,7 @@ import { toggleMySlotBlockedAction } from "@/server/actions/doctor";
 import { AppointmentStatusBadge } from "@/components/admin/status-badge";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import type { DoctorSlot } from "@clinica/core/server/services/doctors";
+import type { DoctorSlot } from "@/lib/api-types";
 import type { AppointmentStatus } from "@prisma/client";
 import { formatSlotDate, formatSlotTime } from "@clinica/core/lib/slot-time";
 import { Card } from "@/components/ui/card";

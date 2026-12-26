@@ -1,8 +1,10 @@
 import { Body, Controller, Get, HttpCode, Patch, Post, Put, Query } from "@nestjs/common";
-import type { z } from "zod";
+import { OperationStatus } from "@prisma/client";
+import { z } from "zod";
 import type { ClinicContext } from "@clinica/core/lib/auth-context";
 import { newFileSchema, uploadedFileSchema } from "@clinica/core/lib/validations/attachments";
 import * as schemas from "@clinica/core/lib/validations/operations";
+import * as Admin from "@clinica/core/server/screens/admin";
 import { finishUpload, startUpload } from "@clinica/core/server/services/attachments";
 import * as Operations from "@clinica/core/server/services/operations";
 import { Ctx, RequirePermission } from "../auth/access.decorators";
@@ -10,11 +12,30 @@ import { Id } from "../../core/http/id.param";
 import { mustFind, unwrap } from "../../core/http/result";
 import { ZodPipe } from "../../core/http/zod.pipe";
 
+/** A tab that doesn't exist is the open cases. */
+const listSchema = z.object({
+  tab: z.union([z.enum(["open", "all"]), z.enum(OperationStatus)]).catch("open"),
+  query: z.string("بيانات غير صالحة").optional(),
+});
+
 /** Members limited to some branches reach the cases in them, and those at an outside
  *  hospital. */
 @Controller("operations")
 @RequirePermission("operations")
 export class OperationsController {
+  @Get()
+  list(
+    @Ctx() ctx: ClinicContext,
+    @Query(new ZodPipe(listSchema)) { tab, query }: z.infer<typeof listSchema>
+  ) {
+    return Admin.operationsPage(ctx, tab, query);
+  }
+
+  @Get(":id")
+  async detail(@Ctx() ctx: ClinicContext, @Id() id: string) {
+    return unwrap(await Admin.operationPage(ctx, id));
+  }
+
   @Post()
   async create(
     @Ctx() ctx: ClinicContext,

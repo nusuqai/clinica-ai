@@ -1,23 +1,9 @@
 import { Suspense } from "react";
 import { can, requirePermission } from "@/lib/auth";
+import type { inboxPage } from "@clinica/core/server/screens/admin";
+import { api, load, route, withQuery } from "@/lib/api";
 import PageHeader from "@/components/admin/page-header";
 import ChatInbox from "@/components/admin/chat-inbox";
-import {
-  getConversations,
-  getConversationDetail,
-  getMessages,
-  markConversationRead,
-} from "@clinica/core/server/services/messages";
-import {
-  acknowledgeAssignment,
-  listInboxTeammates,
-  listInternalNotes,
-  listMyLabels,
-} from "@clinica/core/server/services/inbox";
-import { listTeamMembers } from "@clinica/core/server/services/team";
-import { aiAgentNames } from "@clinica/core/server/services/aiAgents";
-import { getWhatsappNumbers } from "@clinica/core/lib/meta/whatsapp-config";
-import { inboxNumberScope } from "@clinica/core/lib/inbox-scope";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -34,7 +20,7 @@ interface PageProps {
 export default async function AdminMessagesPage({ searchParams }: PageProps) {
   const { id: rawId, q, channel, show, label } = await searchParams;
   // The `id` query param is user-controlled (URL bar, bookmarks, stale
-  // links) — never pass it to Prisma unvalidated.
+  // links) — never pass it on unvalidated.
   const id = rawId && UUID_RE.test(rawId) ? rawId : undefined;
 
   const ctx = await requirePermission("messages");
@@ -42,37 +28,14 @@ export default async function AdminMessagesPage({ searchParams }: PageProps) {
 
   // Opening a conversation acknowledges the viewer's "assigned to you" alert —
   // before the reads below, so the list/counter already reflect it.
-  if (id) await acknowledgeAssignment(id, user.id).catch(() => {});
+  if (id) await api.post(route`inbox/conversations/${id}/acknowledge`);
 
-  // Branch-limited staff see (and send from) only their branches' numbers.
-  const scope = await inboxNumberScope(ctx);
+  const inbox = await load<typeof inboxPage>(
+    withQuery("inbox", { id, query: q, channel, show, label })
+  );
 
-  const [conversations, selectedConversation, team, agentNames, labels, teammates, waNumbers] =
-    await Promise.all([
-      getConversations(clinic.id, { query: q, channel, show, label }, user.id, scope),
-      id ? getConversationDetail(id, clinic.id, user.id, scope) : Promise.resolve(null),
-      listTeamMembers(clinic.id),
-      aiAgentNames(clinic.id),
-      listMyLabels(clinic.id, user.id),
-      listInboxTeammates(clinic.id),
-      getWhatsappNumbers(clinic.id),
-    ]);
-  // Only read the thread once the conversation is confirmed to be this clinic's.
-  const [messages, internalNotes] = selectedConversation
-    ? await Promise.all([
-        getMessages(selectedConversation.id, user.id, scope),
-        listInternalNotes(selectedConversation.id),
-      ])
-    : [[], []];
-
-  // id → name for the team, so a colleague's reply arriving over realtime (a
-  // bare row with only senderId) can still be labelled with who sent it.
-  const staffNames = Object.fromEntries(team.map((m) => [m.id, m.fullName]));
-
-  // Mark messages as read when admin opens a conversation
-  if (selectedConversation) {
-    await markConversationRead(selectedConversation.id, scope);
-  }
+  // Seen now — after the read above, which still says what was new.
+  if (inbox.open) await api.post(route`inbox/conversations/${inbox.open.id}/read`);
 
   return (
     <div className="flex h-full flex-col">
@@ -82,36 +45,20 @@ export default async function AdminMessagesPage({ searchParams }: PageProps) {
       </div>
       <Suspense>
         <ChatInbox
-          conversations={conversations}
-          selectedConversation={selectedConversation}
-          messages={messages}
-          internalNotes={internalNotes}
+          conversations={inbox.conversations}
+          selectedConversation={inbox.open}
+          messages={inbox.messages}
+          internalNotes={inbox.notes}
           clinicId={clinic.id}
           currentUserId={user.id}
           currentUserName={user.profile.fullName}
-          staffNames={staffNames}
-          agentNames={agentNames}
+          staffNames={inbox.staffNames}
+          agentNames={inbox.agentNames}
           canOpenPatientProfile={can(ctx, "patients")}
-          labels={labels}
-          teammates={teammates}
+          labels={inbox.labels}
+          teammates={inbox.teammates}
           requestedId={id ?? null}
-          whatsappNumbers={waNumbers
-            .filter((n) => scope === null || scope.includes(n.id))
-            .map((n) => ({
-              id: n.id,
-              provider: n.provider,
-              isPrimary: n.isPrimary,
-              unlinked: n.unlinkedAt !== null,
-              // Owner first — "which branch did this come through" is the point.
-              label: [
-                n.branchName ?? "العيادة",
-                n.provider === "META_CLOUD" ? "الرسمي" : null,
-                n.phone ? `+${n.phone}` : n.provider === "EVOLUTION" ? "واتساب ويب" : null,
-                n.unlinkedAt ? "رقم مفصول" : null,
-              ]
-                .filter(Boolean)
-                .join(" · "),
-            }))}
+          whatsappNumbers={inbox.numbers}
         />
       </Suspense>
     </div>

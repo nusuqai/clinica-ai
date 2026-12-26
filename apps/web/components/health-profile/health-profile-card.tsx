@@ -8,10 +8,7 @@ import {
   isQuestionVisible,
   missingRequired,
 } from "@clinica/core/lib/health-profile";
-import type {
-  AnswerRevisionView,
-  PatientHealthProfileView,
-} from "@clinica/core/server/services/health-profile";
+import type { AnswerRevisionView, PatientHealthProfileView } from "@/lib/api-types";
 
 /**
  * Staff view of a patient's health profile ("ملف المريض"): every question by
@@ -46,7 +43,7 @@ export default function HealthProfileCard({
         <div className="flex items-center gap-3">
           {updatedAt && (
             <span className="font-sans text-xs text-muted-foreground">
-              آخر تحديث: {updatedAt.toLocaleDateString("ar-EG", { dateStyle: "medium" })}
+              آخر تحديث: {new Date(updatedAt).toLocaleDateString("ar-EG", { dateStyle: "medium" })}
             </span>
           )}
           {hasForm && action}
@@ -126,7 +123,10 @@ export default function HealthProfileCard({
                 <span className="text-foreground">{r.newDisplay}</span>
                 <span className="ms-2">
                   — {r.editedBy} ({SOURCE_LABEL[r.source]}) ·{" "}
-                  {r.editedAt.toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" })}
+                  {new Date(r.editedAt).toLocaleString("ar-EG", {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  })}
                 </span>
               </li>
             ))}

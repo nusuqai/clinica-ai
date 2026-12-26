@@ -1,29 +1,24 @@
 import "server-only";
 import { cache } from "react";
-import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { SESSION_COOKIE } from "@clinica/core/lib/auth/cookies";
-import { findAuthLink } from "@clinica/core/lib/auth/links";
 import {
   canAny,
-  findActiveClinic,
-  resolveClinicContext,
   roleHome,
   type ClinicContext,
   type ClinicSummary,
   type CurrentUser,
-} from "@clinica/core/lib/auth-context";
-import { resolveSession } from "@clinica/core/server/services/auth";
+} from "@clinica/core/lib/access";
 import type { Permission } from "@clinica/core/lib/permissions";
+import type { sessionView } from "@clinica/core/server/screens/session";
+import { api, dataOrThrow } from "@/lib/api";
 import { getTenantSlug } from "@/lib/tenant";
 import type { AuthTokenKind, Role } from "@prisma/client";
 
-export { can, canAny, firstPermittedHref, roleHome } from "@clinica/core/lib/auth-context";
-export type { ClinicContext, ClinicSummary, CurrentUser } from "@clinica/core/lib/auth-context";
+export { can, canAny, firstPermittedHref, roleHome } from "@clinica/core/lib/access";
+export type { ClinicContext, ClinicSummary, CurrentUser } from "@clinica/core/lib/access";
 
-// The Next.js side of auth/tenancy: session cookies, host and redirects. The rules
-// themselves are framework-free in @clinica/core/lib/auth-context. An account belongs
-// to one clinic (User.clinicId); its role there lives on ClinicMember.
+// The Next.js side of auth/tenancy: who the API says this is, and redirects. An account
+// belongs to one clinic (User.clinicId); its role there lives on ClinicMember.
 //
 // The clinic is ALWAYS resolved from the request's host (see lib/tenant.ts) —
 // never from a URL segment or a cookie — so pages, layouts and server actions
@@ -31,12 +26,16 @@ export type { ClinicContext, ClinicSummary, CurrentUser } from "@clinica/core/li
 
 // ─── Identity ───────────────────────────────────────────────────────────────
 
-// `cache` dedupes per request: a layout and its page both asking who the user is
-// (or which clinic this is) costs one round trip, not two.
-export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
-  const [jar, slug] = await Promise.all([cookies(), getTenantSlug()]);
-  return resolveSession(jar.get(SESSION_COOKIE)?.value, slug);
-});
+/** Who is asking and on which clinic's site: one call per request, however many layouts
+ *  and pages ask (`cache`). Throws if the API can't answer, since "signed out" would send
+ *  everyone to the login page. */
+const getSession = cache(async () =>
+  dataOrThrow(await api.get<Awaited<ReturnType<typeof sessionView>>>("session"))
+);
+
+export async function getCurrentUser(): Promise<CurrentUser | null> {
+  return (await getSession()).user;
+}
 
 export async function requireUser(): Promise<CurrentUser> {
   const user = await getCurrentUser();
@@ -61,7 +60,11 @@ export async function requireAuthLink(
   token: string | string[] | undefined,
   kind: AuthTokenKind
 ): Promise<string> {
-  if (typeof token !== "string" || !(await findAuthLink(token, kind))) redirect("/auth/error");
+  if (typeof token !== "string") redirect("/auth/error");
+  const res = await api.post<{ valid: boolean }>("auth/links/check", { token, kind });
+  // 400: not even shaped like one of ours.
+  if (!res.ok && res.status !== 400) throw new Error(res.error);
+  if (!res.ok || !res.data.valid) redirect("/auth/error");
   return token;
 }
 
@@ -72,11 +75,11 @@ export async function requireAuthLink(
  * for a subdomain with no matching active clinic). No auth involved — use it
  * for public surfaces like the clinic landing page and the auth screens.
  */
-export const getHostClinic = cache(async (): Promise<ClinicSummary | null> => {
-  const slug = await getTenantSlug();
-  if (!slug) return null;
-  return findActiveClinic(slug);
-});
+export async function getHostClinic(): Promise<ClinicSummary | null> {
+  // The platform's own site has no clinic to ask about.
+  if (!(await getTenantSlug())) return null;
+  return (await getSession()).clinic;
+}
 
 /**
  * Same, but a subdomain that names no active clinic is a 404 rather than a
@@ -95,10 +98,8 @@ export async function getHostClinicOrNotFound(): Promise<ClinicSummary | null> {
  * this and return an error instead of navigating.
  */
 export async function getClinicContext(): Promise<ClinicContext | null> {
-  const [user, clinic] = await Promise.all([getCurrentUser(), getHostClinic()]);
-  if (!user || !clinic) return null;
-
-  return resolveClinicContext(user, clinic);
+  const { user, clinic, member } = await getSession();
+  return user && clinic && member && { user, clinic, ...member };
 }
 
 /**

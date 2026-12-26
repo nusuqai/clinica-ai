@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 import { Role } from "@prisma/client";
 import { requireClinicMember, roleHome } from "@/lib/auth";
-import { getClinicWhatsappProviders } from "@clinica/core/lib/whatsapp/transport";
-import { getAssistantAdminView } from "@clinica/core/server/services/staff/settings";
+import type { assistantPage } from "@clinica/core/server/screens/admin";
+import { load } from "@/lib/api";
 import PageHeader from "@/components/admin/page-header";
 import AssistantSettings from "@/components/admin/staff-assistant/assistant-settings";
 
@@ -12,10 +12,7 @@ export default async function AssistantSettingsPage() {
   const ctx = await requireClinicMember();
   if (ctx.role !== Role.ADMIN) redirect(roleHome(ctx.role));
 
-  const [view, providers] = await Promise.all([
-    getAssistantAdminView(ctx.clinic.id),
-    getClinicWhatsappProviders(ctx.clinic.id),
-  ]);
+  const { view, hasOfficialNumber } = await load<typeof assistantPage>("team-assistant/settings");
 
   return (
     <div>
@@ -23,7 +20,7 @@ export default async function AssistantSettingsPage() {
         title="مساعد الفريق"
         subtitle="إدارة العيادة بالمحادثة من واتساب، وتنبيهات الفريق على واتساب"
       />
-      <AssistantSettings view={view} hasOfficialNumber={providers.includes("META_CLOUD")} />
+      <AssistantSettings view={view} hasOfficialNumber={hasOfficialNumber} />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { getCurrentUser, getHostClinicOrNotFound } from "@/lib/auth";
-import { prisma } from "@clinica/core/lib/prisma";
+import type { platformHome } from "@clinica/core/server/screens/site";
+import { load } from "@/lib/api";
 import { ClinicLanding } from "@/components/landing/clinic-landing";
 import { MarketingNav } from "@/components/marketing/marketing-nav";
 import {
@@ -22,7 +23,7 @@ export default async function LandingPage() {
   const isAuthenticated = !!user;
   const continueHref = user ? "/platform" : "/login";
 
-  const clinicCount = await prisma.clinic.count({ where: { isActive: true } });
+  const { clinicCount } = await load<typeof platformHome>("site/platform");
 
   return (
     <div className="flex min-h-screen flex-col bg-background">

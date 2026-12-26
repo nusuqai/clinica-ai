@@ -1,4 +1,3 @@
-import { notFound } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -9,31 +8,21 @@ import {
   ShieldAlert,
   FileText,
 } from "lucide-react";
-import { Role } from "@prisma/client";
-import { can, requirePermission } from "@/lib/auth";
-import { getClinicUser } from "@clinica/core/server/services/users";
-import { listPatientRecords, listRecordableVisits } from "@clinica/core/server/services/treatments";
-import { listAttachmentsForAppointments } from "@clinica/core/server/services/attachments";
+import { requirePermission } from "@/lib/auth";
+import type { patientPage } from "@clinica/core/server/screens/admin";
+import { load, route } from "@/lib/api";
 import RecordTimeline from "@/components/medical/record-timeline";
 import RecordRevisions from "@/components/medical/record-revisions";
 import AppointmentAttachments from "@/components/appointments/appointment-attachments";
 import AdminRecordModal from "@/components/medical/admin-record-modal";
 import HealthProfileCard from "@/components/health-profile/health-profile-card";
 import EditHealthProfileModal from "@/components/health-profile/edit-health-profile-modal";
-import {
-  getPatientHealthProfile,
-  listAnswerRevisions,
-} from "@clinica/core/server/services/health-profile";
 import EditPatientModal from "./_components/edit-patient-modal";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import PatientPackagesSection from "@/components/packages/patient-packages-section";
-import { listPatientPackages, listPackages } from "@clinica/core/server/services/packages";
-import { listCategories, listServices } from "@clinica/core/server/services/catalog";
-import { branchesInScope, listBranches } from "@clinica/core/server/services/branches";
-import { listOperations, operationFormOptions } from "@clinica/core/server/services/operations";
 import OperationsTable from "@/components/operations/operations-table";
 import NewOperationButton from "@/components/operations/new-operation-button";
 
@@ -62,56 +51,16 @@ const ADDED_NOTICE: Record<string, { variant: "success" | "warning"; text: strin
 export default async function UserDetailPage({ params, searchParams }: PageProps) {
   const { id } = await params;
   const notice = ADDED_NOTICE[(await searchParams).added ?? ""];
-  const ctx = await requirePermission("patients");
-  const { clinic } = ctx;
+  await requirePermission("patients");
 
-  // Patients only: team members and doctors are managed on their own pages, and
-  // "manage patients" must not double as a way to edit a colleague's account.
-  const user = await getClinicUser(id, clinic.id);
-  if (!user || user.role !== Role.PATIENT) notFound();
-
-  // The clinical history is its own permission — a receptionist may manage a
-  // patient's contact details without reading their medical record.
-  const canViewRecords = can(ctx, "medical_records");
-
-  // Clinic-scoped: this clinic's records only. The same person's history at
-  // another clinic is not this admin's to see.
-  // Completed visits without a record feed the admin's "add record" form —
-  // admins may only document a visit that actually happened.
-  const isPatient = canViewRecords;
-  const [records, recordableVisits, health, healthRevisions] = isPatient
-    ? await Promise.all([
-        listPatientRecords({ clinicId: clinic.id, patientId: id }),
-        listRecordableVisits(clinic.id, id),
-        getPatientHealthProfile(clinic.id, id),
-        listAnswerRevisions(clinic.id, id),
-      ])
-    : [[], [], null, []];
-
-  // Files attached to those visits, so each record shows its own attachments
-  // (lab results, x-rays, documents) inline alongside the clinical details.
-  const appointmentIds = records.flatMap((r) => (r.appointmentId ? [r.appointmentId] : []));
-  const attachmentsByAppointment = await listAttachmentsForAppointments(appointmentIds, clinic.id);
-
-  // Packages: their own permission (selling / adjusting credit).
-  const canPackages = can(ctx, "patient_packages");
-  const packagesData = canPackages
-    ? await Promise.all([
-        listPatientPackages(clinic.id, id, ctx.branchIds),
-        listPackages(clinic.id, ctx.branchIds),
-        listBranches(clinic.id, { activeOnly: true }),
-        listCategories(clinic.id),
-        listServices(clinic.id, null),
-      ])
-    : null;
-
-  // Operations: their own permission (the surgical cases this patient has here).
-  const operationsData = can(ctx, "operations")
-    ? await Promise.all([
-        listOperations(clinic.id, ctx.branchIds, { patientId: id }),
-        operationFormOptions(clinic.id, ctx.branchIds),
-      ])
-    : null;
+  // The medical history, packages and operations are permissions of their own: null
+  // without them. A receptionist may manage a patient's contact details alone.
+  const {
+    patient: user,
+    medical,
+    packages,
+    operations,
+  } = await load<typeof patientPage>(route`patients/${id}`);
 
   const initials = user.fullName
     .split(" ")
@@ -183,10 +132,10 @@ export default async function UserDetailPage({ params, searchParams }: PageProps
                 <Calendar className="h-3.5 w-3.5" />
                 {user.appointmentCount} موعد إجمالاً
               </span>
-              {canViewRecords && (
+              {medical && (
                 <span className="flex items-center gap-1.5 font-sans text-sm text-muted-foreground">
                   <FileText className="h-3.5 w-3.5" />
-                  {records.length} زيارة مسجّلة
+                  {medical.records.length} زيارة مسجّلة
                 </span>
               )}
             </div>
@@ -204,41 +153,28 @@ export default async function UserDetailPage({ params, searchParams }: PageProps
         </div>
       </Card>
 
-      {packagesData && (
+      {packages && (
         <PatientPackagesSection
           patientId={user.id}
-          packages={packagesData[0]}
-          sellable={packagesData[1]
-            .filter((p) => p.isActive)
-            .map((p) => ({
-              id: p.id,
-              name: p.name,
-              allBranches: p.allBranches,
-              branchIds: p.branches.map((b) => b.branchId),
-            }))}
-          branches={branchesInScope(packagesData[2], ctx.branchIds).map((b) => ({
-            id: b.id,
-            name: b.name,
-          }))}
-          names={{
-            categories: Object.fromEntries(packagesData[3].map((c) => [c.id, c.name])),
-            services: Object.fromEntries(packagesData[4].map((s) => [s.id, s.name])),
-          }}
+          packages={packages.owned}
+          sellable={packages.sellable}
+          branches={packages.branches}
+          names={packages.names}
         />
       )}
 
-      {operationsData && (
+      {operations && (
         <section className="mt-8">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-heading text-lg font-bold text-foreground">العمليات</h2>
             <NewOperationButton
               size="sm"
-              options={operationsData[1]}
+              options={operations.options}
               patient={{ id: user.id, fullName: user.fullName, phone: user.phone }}
             />
           </div>
           <OperationsTable
-            items={operationsData[0].items}
+            items={operations.items}
             basePath="/admin/operations"
             showPatient={false}
             emptyMessage="لا توجد عمليات لهذا المريض"
@@ -248,30 +184,34 @@ export default async function UserDetailPage({ params, searchParams }: PageProps
 
       {/* Health profile + clinical history — only for members who may manage
           medical records. */}
-      {isPatient && health && (
+      {medical && (
         <section className="mt-6">
           <HealthProfileCard
-            profile={health}
-            revisions={healthRevisions}
+            profile={medical.health}
+            revisions={medical.healthRevisions}
             action={
               <EditHealthProfileModal
                 patientId={user.id}
-                sections={health.sections}
-                answers={health.answers}
+                sections={medical.health.sections}
+                answers={medical.health.answers}
               />
             }
           />
         </section>
       )}
 
-      {isPatient && (
+      {medical && (
         <section className="mt-8">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-heading text-lg font-bold text-foreground">السجل العلاجي</h2>
-            <AdminRecordModal mode="create" patientName={user.fullName} visits={recordableVisits} />
+            <AdminRecordModal
+              mode="create"
+              patientName={user.fullName}
+              visits={medical.recordableVisits}
+            />
           </div>
           <RecordTimeline
-            records={records}
+            records={medical.records}
             emptyMessage="لا يوجد سجل علاجي لهذا المريض بعد"
             appointmentBasePath="/admin/appointments"
             renderRevisionBadge={(record) => <RecordRevisions record={record} />}
@@ -279,7 +219,7 @@ export default async function UserDetailPage({ params, searchParams }: PageProps
               record.appointmentId ? (
                 <AppointmentAttachments
                   appointmentId={record.appointmentId}
-                  attachments={attachmentsByAppointment[record.appointmentId] ?? []}
+                  attachments={medical.attachments[record.appointmentId] ?? []}
                   canManage
                 />
               ) : null

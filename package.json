@@ -31,7 +31,7 @@
     "start:dev": "dotenv -e .env.dev -- npm run start -w @clinica/web",
     "start:prod": "dotenv -e .env.prod -- npm run start -w @clinica/web",
     "start:api": "npm run start -w @clinica/api",
-    "lint": "npm run lint -w @clinica/web",
+    "lint": "npm run lint -w @clinica/web && node scripts/check-web-imports.mjs",
     "typecheck": "npm run typecheck -w @clinica/api && npm run typecheck -w @clinica/web",
     "test": "node scripts/test.mjs",
     "test:db:up": "docker compose -f docker/test/docker-compose.yml up -d --wait",

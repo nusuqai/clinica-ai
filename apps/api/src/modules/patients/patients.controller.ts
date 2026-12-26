@@ -15,9 +15,11 @@ import {
   patientProfileSchema,
 } from "@clinica/core/lib/validations/admin";
 import { healthAnswersSchema } from "@clinica/core/lib/validations/booking";
+import * as Admin from "@clinica/core/server/screens/admin";
 import { saveAnswers } from "@clinica/core/server/services/health-profile";
 import { createClinicPatient } from "@clinica/core/server/services/patients";
 import { authorizePatientHistory } from "@clinica/core/server/services/treatmentAccess";
+import { listPatients } from "@clinica/core/server/services/team";
 import * as Users from "@clinica/core/server/services/users";
 import { ClinicMember, Ctx, RequirePermission } from "../auth/access.decorators";
 import { Id } from "../../core/http/id.param";
@@ -39,6 +41,16 @@ export class PatientsController {
     @Query(new ZodPipe(searchSchema)) { query }: z.infer<typeof searchSchema>
   ) {
     return Users.searchPatients(ctx.clinic.id, query);
+  }
+
+  @Get()
+  list(@Ctx() ctx: ClinicContext) {
+    return listPatients(ctx.clinic.id);
+  }
+
+  @Get(":id")
+  async detail(@Ctx() ctx: ClinicContext, @Id() id: string) {
+    return unwrap(await Admin.patientPage(ctx, id));
   }
 
   /** By name and phone; an email also lets them sign in to the website. */

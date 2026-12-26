@@ -4,6 +4,8 @@ import type { ClinicContext } from "@clinica/core/lib/auth-context";
 import { pageRequest } from "@clinica/core/lib/pagination";
 import * as schemas from "@clinica/core/lib/validations/booking";
 import { patientProfileSelfSchema } from "@clinica/core/lib/validations/public";
+import { ownProfile } from "@clinica/core/server/screens/patient";
+import { patientHome } from "@clinica/core/server/screens/site";
 import { saveAnswers } from "@clinica/core/server/services/health-profile";
 import { purchasePackage } from "@clinica/core/server/services/packages";
 import * as Portal from "@clinica/core/server/services/patientPortal";
@@ -29,6 +31,17 @@ const recordsSchema = historySchema.extend({ query: z.string(INVALID).max(200).o
 @Controller("my")
 @ClinicMember("PATIENT")
 export class PatientPortalController {
+  /** Their part of the clinic's home page. */
+  @Get("home")
+  home(@Ctx() { user, clinic }: ClinicContext) {
+    return patientHome(clinic.id, user.id);
+  }
+
+  @Get("profile")
+  profile(@Ctx() { user, clinic }: ClinicContext) {
+    return ownProfile(clinic.id, user.id);
+  }
+
   @Put("profile")
   async updateProfile(
     @Ctx() { user, clinic }: ClinicContext,

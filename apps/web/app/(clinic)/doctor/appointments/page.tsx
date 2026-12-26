@@ -1,7 +1,5 @@
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
 import { requireClinicMember } from "@/lib/auth";
-import { getDoctorByProfileId } from "@clinica/core/server/services/doctors";
 import type { AppointmentStatus } from "@prisma/client";
 import { APPOINTMENT_STATUS_LABELS } from "@clinica/core/lib/labels";
 import { myAppointmentsPageAction } from "@/server/actions/doctor";
@@ -21,9 +19,7 @@ interface PageProps {
 }
 
 export default async function DoctorAppointmentsPage({ searchParams }: PageProps) {
-  const ctx = await requireClinicMember(["DOCTOR"]);
-  const doctor = await getDoctorByProfileId(ctx.user.id, ctx.clinic.id);
-  if (!doctor) redirect(`/`);
+  await requireClinicMember(["DOCTOR"]);
 
   const { status, q, date } = await searchParams;
   const filterStatus = Object.keys(APPOINTMENT_STATUS_LABELS).includes(status ?? "")

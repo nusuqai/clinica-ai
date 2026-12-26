@@ -6,6 +6,7 @@ import {
   exportPatientQuerySchema,
   reportScheduleSchema,
 } from "@clinica/core/lib/validations/exports";
+import * as Admin from "@clinica/core/server/screens/admin";
 import { accessFor, buildExportFile } from "@clinica/core/server/services/exports/delivery";
 import {
   saveReportSchedule,
@@ -33,6 +34,12 @@ export class ExportsController {
       type: XLSX_MIME,
       disposition: `attachment; filename="report.xlsx"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
     });
+  }
+
+  /** The export page: what it can filter by, and for admins the daily report's settings. */
+  @Get("options")
+  options(@Ctx() ctx: ClinicContext) {
+    return Admin.exportPage(ctx);
   }
 
   /** For the patient filter. */

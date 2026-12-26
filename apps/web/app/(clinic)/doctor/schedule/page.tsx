@@ -1,16 +1,10 @@
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
 import LinkTabs from "@/components/general/link-tabs";
 import { Activity, CalendarClock } from "lucide-react";
 import { requireClinicMember } from "@/lib/auth";
-import {
-  listDoctorRules,
-  listDoctorSlots,
-  getDoctorByProfileId,
-} from "@clinica/core/server/services/doctors";
-import { listBranches } from "@clinica/core/server/services/branches";
-import { listDoctorServiceOptions } from "@clinica/core/server/services/catalog";
-import DoctorRulesTab, { type DoctorBranchOption } from "./_components/doctor-rules-tab";
+import type { doctorRules, doctorSlots } from "@clinica/core/server/screens/doctor";
+import { load } from "@/lib/api";
+import DoctorRulesTab from "./_components/doctor-rules-tab";
 import DoctorSlotsTab from "./_components/doctor-slots-tab";
 import { CardGridSkeleton } from "@/components/ui/skeleton";
 
@@ -26,9 +20,7 @@ interface PageProps {
 }
 
 export default async function DoctorSchedulePage({ searchParams }: PageProps) {
-  const ctx = await requireClinicMember(["DOCTOR"]);
-  const doctor = await getDoctorByProfileId(ctx.user.id, ctx.clinic.id);
-  if (!doctor) redirect(`/`);
+  await requireClinicMember(["DOCTOR"]);
 
   const { tab } = await searchParams;
   const activeTab: Tab = (TABS.map((t) => t.key) as string[]).includes(tab ?? "")
@@ -58,16 +50,12 @@ export default async function DoctorSchedulePage({ searchParams }: PageProps) {
         {/* Each panel behind its own Suspense: the header and tabs stay put. */}
         {activeTab === "rules" && (
           <Suspense key="rules" fallback={<CardGridSkeleton count={6} />}>
-            <RulesContent
-              doctorId={doctor.id}
-              clinicId={ctx.clinic.id}
-              branchIds={doctor.branchIds}
-            />
+            <RulesContent />
           </Suspense>
         )}
         {activeTab === "slots" && (
           <Suspense key="slots" fallback={<CardGridSkeleton count={6} />}>
-            <SlotsContent doctorId={doctor.id} />
+            <SlotsContent />
           </Suspense>
         )}
       </LinkTabs>
@@ -75,36 +63,11 @@ export default async function DoctorSchedulePage({ searchParams }: PageProps) {
   );
 }
 
-async function RulesContent({
-  doctorId,
-  clinicId,
-  branchIds,
-}: {
-  doctorId: string;
-  clinicId: string;
-  branchIds: string[];
-}) {
-  const [rules, branchRows] = await Promise.all([
-    listDoctorRules(doctorId),
-    listBranches(clinicId, { activeOnly: true }),
-  ]);
-  const branches: DoctorBranchOption[] = branchRows
-    .filter((b) => branchIds.includes(b.id))
-    .map((b) => ({
-      id: b.id,
-      name: b.name,
-      hours: b.hours.map((h) => ({
-        dayOfWeek: h.dayOfWeek,
-        isClosed: h.isClosed,
-        openTime: h.openTime,
-        closeTime: h.closeTime,
-      })),
-    }));
-  const services = await listDoctorServiceOptions(doctorId);
+async function RulesContent() {
+  const { rules, branches, services } = await load<typeof doctorRules>("doctor/rules");
   return <DoctorRulesTab rules={rules} branches={branches} services={services} />;
 }
 
-async function SlotsContent({ doctorId }: { doctorId: string }) {
-  const slots = await listDoctorSlots(doctorId);
-  return <DoctorSlotsTab slots={slots} />;
+async function SlotsContent() {
+  return <DoctorSlotsTab slots={await load<typeof doctorSlots>("doctor/slots")} />;
 }

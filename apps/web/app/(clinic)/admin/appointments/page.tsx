@@ -1,9 +1,9 @@
 import { Suspense } from "react";
 import { AppointmentStatus } from "@prisma/client";
 import { requirePermission } from "@/lib/auth";
+import type { appointmentOptions } from "@clinica/core/server/screens/admin";
+import { load } from "@/lib/api";
 import { appointmentsPageAction } from "@/server/actions/admin";
-import { listDoctors } from "@clinica/core/server/services/doctors";
-import { branchesInScope, listBranches } from "@clinica/core/server/services/branches";
 import { FilterBar, type FilterField } from "@/components/ui/filter-bar";
 import PageHeader from "@/components/admin/page-header";
 import { Await } from "@/components/general/await";
@@ -19,7 +19,7 @@ interface PageProps {
 }
 
 export default async function AdminAppointmentsPage({ searchParams }: PageProps) {
-  const { clinic, branchIds: scope } = await requirePermission("appointments");
+  await requirePermission("appointments");
   const { doctor, branch, q, date } = await searchParams;
   const filters = { doctorId: doctor, branchId: branch, patientQuery: q, date };
 
@@ -29,11 +29,8 @@ export default async function AdminAppointmentsPage({ searchParams }: PageProps)
   const pagesPromise = Promise.all(
     STATUSES.map((status) => appointmentsPageAction({ ...filters, status }, 1))
   );
-  const [doctors, branches] = await Promise.all([
-    // The doctor / branch pickers offer only what this member's branches cover.
-    listDoctors(clinic.id, scope),
-    listBranches(clinic.id).then((rows) => branchesInScope(rows, scope)),
-  ]);
+  // Only what this member's branches cover.
+  const { doctors, branches } = await load<typeof appointmentOptions>("appointments/options");
   // Keyed by the filters, so a filter change (same route, new search params)
   // shows the fallback again instead of the stale board.
   const filtersKey = JSON.stringify(filters);
@@ -46,7 +43,7 @@ export default async function AdminAppointmentsPage({ searchParams }: PageProps)
       allLabel: "كل الأطباء",
       options: doctors.map((d) => ({
         value: d.id,
-        label: `${d.profile.fullName} · ${d.specialty}`,
+        label: `${d.name} · ${d.specialty}`,
       })),
     },
     // Only worth a control when the clinic actually has several branches.
@@ -83,7 +80,7 @@ export default async function AdminAppointmentsPage({ searchParams }: PageProps)
                 .filter((d) => d.isActive)
                 .map((d) => ({
                   id: d.id,
-                  name: d.profile.fullName,
+                  name: d.name,
                   specialty: d.specialty,
                 }))}
             />

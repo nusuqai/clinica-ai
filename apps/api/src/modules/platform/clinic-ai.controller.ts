@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, HttpCode, Patch, Post, Put } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Patch, Post, Put } from "@nestjs/common";
 import { z } from "zod";
 import type { CurrentUser } from "@clinica/core/lib/auth-context";
 import {
@@ -6,6 +6,7 @@ import {
   knowledgeDocSchema,
   unitsSchema,
 } from "@clinica/core/lib/validations/platform";
+import * as Screens from "@clinica/core/server/screens/platform";
 import * as Agents from "@clinica/core/server/services/aiAgents";
 import * as Credit from "@clinica/core/server/services/aiCredit";
 import * as Knowledge from "@clinica/core/server/services/knowledge";
@@ -32,6 +33,11 @@ const thresholdSchema = unitsSchema("nonNegative");
 @Controller("platform/clinics/:clinicId/units")
 @PlatformAdmin()
 export class ClinicUnitsController {
+  @Get()
+  units(@Target() { clinicId }: TargetClinic) {
+    return Screens.clinicUnitsTab(clinicId);
+  }
+
   @Post("top-up")
   @HttpCode(200)
   async topUp(
@@ -81,6 +87,12 @@ export class ClinicUnitsController {
 @Controller("platform/clinics/:clinicId/agents")
 @PlatformAdmin()
 export class ClinicAgentsController {
+  /** With the clinic's AI settings and instructions, which are on the same tab. */
+  @Get()
+  list(@Target() { clinicId }: TargetClinic) {
+    return Screens.clinicAgentsTab(clinicId);
+  }
+
   @Post()
   async create(
     @Target() { clinicId }: TargetClinic,
@@ -109,6 +121,11 @@ export class ClinicAgentsController {
 @Controller("platform/clinics/:clinicId/knowledge")
 @PlatformAdmin()
 export class ClinicKnowledgeController {
+  @Get()
+  list(@Target() { clinicId }: TargetClinic) {
+    return Screens.clinicKnowledgeTab(clinicId);
+  }
+
   @Post()
   async create(
     @Target() { clinicId }: TargetClinic,

@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
 import Link from "next/link";
 import LinkTabs from "@/components/general/link-tabs";
 import {
@@ -13,24 +12,16 @@ import {
   Sparkles,
 } from "lucide-react";
 import { can, requirePermission } from "@/lib/auth";
-import {
-  listCategories,
-  listDoctorServiceOptions,
-  listDoctorServices,
-  listServices,
-} from "@clinica/core/server/services/catalog";
+import type {
+  doctorDaysTab,
+  doctorPage,
+  doctorRulesTab,
+  doctorServicesTab,
+} from "@clinica/core/server/screens/admin";
+import { load, route } from "@/lib/api";
 import DoctorServicesTab from "./_components/services-tab";
-import {
-  getDoctor,
-  listDoctorRules,
-  getDoctorScheduleDays,
-} from "@clinica/core/server/services/doctors";
-import { branchesInScope, listBranches } from "@clinica/core/server/services/branches";
-import type { BranchScope } from "@clinica/core/lib/branch-scope";
-import { listSpecialtyOptions } from "@clinica/core/server/services/specialties";
 import { appointmentsPageAction } from "@/server/actions/admin";
-import type { DoctorBranchOption } from "./_components/rules-tab";
-import RulesTab from "./_components/rules-tab";
+import RulesTab, { type DoctorBranchOption } from "./_components/rules-tab";
 import SlotsTab from "./_components/slots-tab";
 import QueuePanel from "./_components/queue-panel";
 import DoctorAppointmentsTab from "./_components/appointments-tab";
@@ -68,34 +59,11 @@ export default async function DoctorDetailsPage({ params, searchParams }: PagePr
     : "appointments";
 
   const ctx = await requirePermission("doctors");
-  const { clinic, branchIds: scope } = ctx;
   // A branch-limited member only reaches doctors who work at their branches,
-  // and everything below (branch options, rules, days) is cut to those branches.
-  const doctor = await getDoctor(id, clinic.id, scope);
-  if (!doctor) notFound();
-
-  const [branchRows, specialties] = await Promise.all([
-    listBranches(clinic.id, { activeOnly: true }).then((rows) => branchesInScope(rows, scope)),
-    listSpecialtyOptions(clinic.id),
-  ]);
-  const branchHours = (b: (typeof branchRows)[number]) =>
-    b.hours.map((h) => ({
-      dayOfWeek: h.dayOfWeek,
-      isClosed: h.isClosed,
-      openTime: h.openTime,
-      closeTime: h.closeTime,
-    }));
-  // Branch options for the edit modal include hours so its inline availability
-  // editor can hint each branch's opening window.
-  const branchOptions = branchRows.map((b) => ({
-    id: b.id,
-    name: b.name,
-    hours: branchHours(b),
-  }));
-  // Branches this doctor works at, with hours — powers the rules editor helper.
-  const doctorBranches: DoctorBranchOption[] = branchRows
-    .filter((b) => doctor.branchIds.includes(b.id))
-    .map((b) => ({ id: b.id, name: b.name, hours: branchHours(b) }));
+  // and everything below (branches, rules, days) is cut to those branches.
+  const { doctor, branches, specialties } = await load<typeof doctorPage>(route`doctors/${id}`);
+  // The branches this doctor works at — powers the rules editor helper.
+  const doctorBranches = branches.filter((b) => doctor.branchIds.includes(b.id));
 
   const initials = doctor.profile.fullName
     .split(" ")
@@ -190,7 +158,7 @@ export default async function DoctorDetailsPage({ params, searchParams }: PagePr
             )}
           </div>
           <div className="flex-shrink-0">
-            <EditDoctorModal doctor={doctor} branches={branchOptions} specialties={specialties} />
+            <EditDoctorModal doctor={doctor} branches={branches} specialties={specialties} />
           </div>
         </div>
       </Card>
@@ -249,25 +217,18 @@ export default async function DoctorDetailsPage({ params, searchParams }: PagePr
             <ServicesContent
               doctorId={id}
               doctorBranchIds={doctor.branchIds}
-              clinicId={clinic.id}
-              scope={scope}
               canManageCatalog={can(ctx, "services")}
             />
           </Suspense>
         )}
         {activeTab === "rules" && (
           <Suspense key="rules" fallback={<ListCardSkeleton rows={4} />}>
-            <RulesContent
-              doctorId={id}
-              branches={doctorBranches}
-              clinicId={clinic.id}
-              scope={scope}
-            />
+            <RulesContent doctorId={id} branches={doctorBranches} />
           </Suspense>
         )}
         {activeTab === "slots" && (
           <Suspense key="slots" fallback={<ListCardSkeleton rows={5} />}>
-            <SlotsContent doctorId={id} scope={scope} />
+            <SlotsContent doctorId={id} />
           </Suspense>
         )}
         {activeTab === "queue" && <QueuePanel doctorId={id} />}
@@ -292,21 +253,15 @@ async function AppointmentsContent({
 async function ServicesContent({
   doctorId,
   doctorBranchIds,
-  clinicId,
-  scope,
   canManageCatalog,
 }: {
   doctorId: string;
   doctorBranchIds: string[];
-  clinicId: string;
-  scope: BranchScope;
   canManageCatalog: boolean;
 }) {
-  const [categories, services, assigned] = await Promise.all([
-    listCategories(clinicId),
-    listServices(clinicId, scope),
-    listDoctorServices(doctorId),
-  ]);
+  const { categories, services, assigned } = await load<typeof doctorServicesTab>(
+    route`doctors/${doctorId}/services`
+  );
   return (
     <DoctorServicesTab
       doctorId={doctorId}
@@ -322,22 +277,17 @@ async function ServicesContent({
 async function RulesContent({
   doctorId,
   branches,
-  clinicId,
-  scope,
 }: {
   doctorId: string;
   branches: DoctorBranchOption[];
-  clinicId: string;
-  scope: BranchScope;
 }) {
-  const [rules, services] = await Promise.all([
-    listDoctorRules(doctorId, clinicId, scope),
-    listDoctorServiceOptions(doctorId),
-  ]);
+  const { rules, services } = await load<typeof doctorRulesTab>(
+    route`doctors/${doctorId}/availability`
+  );
   return <RulesTab doctorId={doctorId} rules={rules} branches={branches} services={services} />;
 }
 
-async function SlotsContent({ doctorId, scope }: { doctorId: string; scope: BranchScope }) {
-  const days = await getDoctorScheduleDays(doctorId, 30, scope);
+async function SlotsContent({ doctorId }: { doctorId: string }) {
+  const days = await load<typeof doctorDaysTab>(route`doctors/${doctorId}/days`);
   return <SlotsTab doctorId={doctorId} days={days} />;
 }

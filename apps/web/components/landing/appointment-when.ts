@@ -1,4 +1,4 @@
-import type { PatientAppointment } from "@clinica/core/server/services/appointments";
+import type { PatientAppointment } from "@/lib/api-types";
 import { formatSlotDate, formatSlotTime, visitDate } from "@clinica/core/lib/slot-time";
 
 /**

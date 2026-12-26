@@ -1,19 +1,15 @@
 import Link from "next/link";
 import { BarChart3 } from "lucide-react";
 import { requirePermission } from "@/lib/auth";
-import { prisma } from "@clinica/core/lib/prisma";
+import type { aiSettingsPage } from "@clinica/core/server/screens/admin";
+import { load } from "@/lib/api";
 import PageHeader from "@/components/admin/page-header";
 import AiSettingsForm from "@/components/admin/ai/ai-settings-form";
-import { getClinicAiStatus } from "@clinica/core/server/services/aiCredit";
 import { Button } from "@/components/ui/button";
 
 export default async function AiSettingsPage() {
-  const { clinic } = await requirePermission("agent");
-  const status = await getClinicAiStatus(clinic.id);
-  const settings = await prisma.clinic.findUnique({
-    where: { id: clinic.id },
-    select: { debounceSeconds: true },
-  });
+  await requirePermission("agent");
+  const settings = await load<typeof aiSettingsPage>("ai-settings");
 
   return (
     <div>
@@ -35,14 +31,14 @@ export default async function AiSettingsPage() {
       />
       <div className="max-w-xl">
         <AiSettingsForm
-          initialEnabled={status.aiEnabled}
-          initialVoiceReplyEnabled={status.voiceReplyEnabled}
-          initialImageAnalysisEnabled={status.imageAnalysisEnabled}
-          initialImageAutoReplyEnabled={status.imageAutoReplyEnabled}
-          initialDebounceSeconds={settings?.debounceSeconds ?? 15}
-          unitBalance={status.unitBalance}
-          lowUnits={status.lowUnits}
-          sufficient={status.sufficient}
+          initialEnabled={settings.aiEnabled}
+          initialVoiceReplyEnabled={settings.voiceReplyEnabled}
+          initialImageAnalysisEnabled={settings.imageAnalysisEnabled}
+          initialImageAutoReplyEnabled={settings.imageAutoReplyEnabled}
+          initialDebounceSeconds={settings.debounceSeconds}
+          unitBalance={settings.unitBalance}
+          lowUnits={settings.lowUnits}
+          sufficient={settings.sufficient}
         />
       </div>
     </div>

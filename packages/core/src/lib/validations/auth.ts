@@ -74,6 +74,8 @@ export type SetPasswordValues = z.infer<typeof setPasswordSchema>;
 
 /** The secret from an emailed link. */
 export const tokenSchema = z.object({ token: z.string().min(1).max(200) });
+export const linkSchema = tokenSchema.extend({ kind: z.enum(["PASSWORD", "EMAIL_CHANGE"]) });
+export const signupEmailSchema = z.object({ email: z.string("بيانات غير صالحة").max(320) });
 
 /** First validation message, for server actions that return a single `{ error }`. */
 export function firstIssue(error: z.ZodError): string {

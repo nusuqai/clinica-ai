@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put } from "@nest
 import type { z } from "zod";
 import { deleteWhatsappConfig } from "@clinica/core/lib/meta/whatsapp-config";
 import * as schemas from "@clinica/core/lib/validations/platform";
+import { clinicWhatsappTab } from "@clinica/core/server/screens/platform";
 import * as Official from "@clinica/core/server/services/officialWhatsapp";
 import { PlatformAdmin } from "../auth/access.decorators";
 import { Target, type TargetClinic } from "../auth/target-clinic";
@@ -12,7 +13,13 @@ import { ZodPipe } from "../../core/http/zod.pipe";
 /** The numbers the clinic also manages itself, for any clinic. */
 @Controller("platform/clinics/:clinicId/numbers")
 @PlatformAdmin()
-export class PlatformNumbersController extends NumberRoutes {}
+export class PlatformNumbersController extends NumberRoutes {
+  /** The official number too, and the clinic's branches. */
+  @Get()
+  list(@Target() { clinicId }: TargetClinic) {
+    return clinicWhatsappTab(clinicId);
+  }
+}
 
 const connectionSchema = schemas.whatsappConnectionSchema(true);
 

@@ -1,11 +1,12 @@
 import { requireClinicMember } from "@/lib/auth";
+import type { doctorShell } from "@clinica/core/server/screens/doctor";
+import { load } from "@/lib/api";
 import DashboardShell from "@/components/general/dashboard-shell";
 import ChatBubble from "@/components/chat/chat-bubble";
-import { assistantOpenFor } from "@clinica/core/server/services/staff/access";
 
 export default async function DoctorLayout({ children }: { children: React.ReactNode }) {
   const ctx = await requireClinicMember(["DOCTOR"]);
-  const showAssistant = await assistantOpenFor(ctx.clinic.id, ctx.user.id);
+  const { assistantOpen } = await load<typeof doctorShell>("doctor/shell");
 
   return (
     <DashboardShell
@@ -19,7 +20,7 @@ export default async function DoctorLayout({ children }: { children: React.React
     >
       {children}
       {/* Team assistant (#89) — only when it's open to this member. */}
-      {showAssistant && <ChatBubble variant="staff" />}
+      {assistantOpen && <ChatBubble variant="staff" />}
     </DashboardShell>
   );
 }

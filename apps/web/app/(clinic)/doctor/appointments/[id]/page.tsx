@@ -1,10 +1,7 @@
-import { notFound } from "next/navigation";
 import { Role } from "@prisma/client";
 import { requireClinicMember } from "@/lib/auth";
-import { authorizeAppointmentView } from "@/server/services/appointmentAccess";
-import { getAppointmentForDetail } from "@clinica/core/server/services/appointments";
-import { getRecordForAppointment } from "@clinica/core/server/services/treatments";
-import { listAppointmentAttachments } from "@clinica/core/server/services/attachments";
+import type { appointmentPage } from "@clinica/core/server/screens/appointment";
+import { load, route } from "@/lib/api";
 import AppointmentDetail from "@/components/appointments/appointment-detail";
 
 interface PageProps {
@@ -15,16 +12,12 @@ export default async function DoctorAppointmentDetailPage({ params }: PageProps)
   const { id } = await params;
   await requireClinicMember(["DOCTOR"]);
 
-  const access = await authorizeAppointmentView(id);
-  if (!access.ok) notFound();
-
-  const appt = await getAppointmentForDetail(id, access.clinicId);
-  if (!appt) notFound();
-
-  const [record, attachments] = await Promise.all([
-    getRecordForAppointment(id, access.clinicId),
-    listAppointmentAttachments(id, access.clinicId),
-  ]);
+  const {
+    appointment: appt,
+    record,
+    attachments,
+    canEdit,
+  } = await load<typeof appointmentPage>(route`appointments/${id}`);
 
   return (
     <AppointmentDetail
@@ -32,7 +25,7 @@ export default async function DoctorAppointmentDetailPage({ params }: PageProps)
       record={record}
       attachments={attachments}
       viewerRole={Role.DOCTOR}
-      canEdit={access.canEdit}
+      canEdit={canEdit}
       backHref="/doctor/appointments"
       backLabel="المواعيد"
       patientHistoryHref={`/doctor/patients/${appt.patient.id}`}

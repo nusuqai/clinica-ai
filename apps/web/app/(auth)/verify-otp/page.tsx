@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getHostClinic } from "@/lib/auth";
-import { signupCodeCooldown } from "@clinica/core/server/services/auth";
+import { api, dataOrThrow, withQuery } from "@/lib/api";
 import { VerifyOtpForm } from "../_components/verify-otp-form";
 
 export default async function VerifyOtpPage({
@@ -19,7 +19,9 @@ export default async function VerifyOtpPage({
 
   // Seconds left on the resend cooldown, computed from the last-sent time in the
   // DB — so a page refresh shows the true remaining time, not a fresh 60s.
-  const resendIn = await signupCodeCooldown(clinic.id, email);
+  const { retryAfter } = dataOrThrow(
+    await api.get<{ retryAfter: number }>(withQuery("auth/register/resend", { email }))
+  );
 
-  return <VerifyOtpForm clinicName={clinic.name} email={email} initialResendIn={resendIn} />;
+  return <VerifyOtpForm clinicName={clinic.name} email={email} initialResendIn={retryAfter} />;
 }

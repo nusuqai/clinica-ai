@@ -1,11 +1,7 @@
 import { redirect } from "next/navigation";
 import { can, requirePermission } from "@/lib/auth";
-import { branchesInScope, listBranches } from "@clinica/core/server/services/branches";
-import {
-  listCategories,
-  listPractitionerOptions,
-  listServices,
-} from "@clinica/core/server/services/catalog";
+import type { servicesPage } from "@clinica/core/server/screens/admin";
+import { load } from "@/lib/api";
 import PageHeader from "@/components/admin/page-header";
 import ServicesManager from "./_components/services-manager";
 
@@ -13,20 +9,8 @@ export default async function AdminServicesPage() {
   const ctx = await requirePermission(["services", "offers"]);
   // Offers-only members land on their own tab.
   if (!can(ctx, "services")) redirect("/admin/services/offers");
-  const { clinic } = ctx;
-  const scope = ctx.branchIds;
-
-  const [categories, services, allBranches, practitioners] = await Promise.all([
-    listCategories(clinic.id),
-    listServices(clinic.id, scope),
-    listBranches(clinic.id),
-    listPractitionerOptions(clinic.id, scope),
-  ]);
-  const branches = branchesInScope(allBranches, scope).map((b) => ({
-    id: b.id,
-    name: b.name,
-    isActive: b.isActive,
-  }));
+  const { categories, services, branches, practitioners } =
+    await load<typeof servicesPage>("catalog");
 
   return (
     <div>
@@ -39,7 +23,7 @@ export default async function AdminServicesPage() {
         services={services}
         branches={branches}
         practitioners={practitioners}
-        limited={scope !== null}
+        limited={ctx.branchIds !== null}
       />
     </div>
   );

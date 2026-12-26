@@ -4,8 +4,7 @@ import "./globals.css";
 import { ConfirmProvider } from "@/components/ui/confirm-dialog";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { prisma } from "@clinica/core/lib/prisma";
-import { getTenantSlug } from "@/lib/tenant";
+import { getHostClinic } from "@/lib/auth";
 import { clinicOrigin, rootOrigin } from "@clinica/core/lib/clinic-url";
 
 // Brand fonts (preserved from the original app's Google Fonts link).
@@ -41,13 +40,7 @@ const PLATFORM_DESCRIPTION =
  * of the platform. The root domain keeps the Clinica AI identity.
  */
 export async function generateMetadata(): Promise<Metadata> {
-  const slug = await getTenantSlug();
-  const clinic = slug
-    ? await prisma.clinic.findFirst({
-        where: { slug, isActive: true },
-        select: { slug: true, name: true, description: true, logoUrl: true },
-      })
-    : null;
+  const clinic = await getHostClinic();
 
   if (!clinic) {
     return {

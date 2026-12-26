@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
-import { ClinicRequestStatus } from "@prisma/client";
 import { requirePlatformAdmin } from "@/lib/auth";
+import type { platformShell } from "@clinica/core/server/screens/platform";
+import { load } from "@/lib/api";
 import { getTenantSlug } from "@/lib/tenant";
-import { prisma } from "@clinica/core/lib/prisma";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import PlatformSidebar from "./_components/platform-sidebar";
 import MobileBar from "./_components/mobile-bar";
@@ -13,9 +13,7 @@ export default async function PlatformLayout({ children }: { children: React.Rea
   if (await getTenantSlug()) notFound();
 
   const user = await requirePlatformAdmin();
-  const pendingRequests = await prisma.clinicRequest.count({
-    where: { status: ClinicRequestStatus.PENDING },
-  });
+  const { pendingRequests } = await load<typeof platformShell>("platform/shell");
 
   return (
     <div dir="rtl">

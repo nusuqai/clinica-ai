@@ -14,7 +14,7 @@ import {
   UserRound,
   type LucideIcon,
 } from "lucide-react";
-import type { AppointmentDetailView } from "@clinica/core/server/services/appointments";
+import type { AppointmentDetailView } from "@/lib/api-types";
 import type { TreatmentRecordView } from "@clinica/core/server/services/treatments";
 import type { AttachmentView } from "@clinica/core/server/services/attachments";
 import { AppointmentStatusBadge } from "@/components/admin/status-badge";

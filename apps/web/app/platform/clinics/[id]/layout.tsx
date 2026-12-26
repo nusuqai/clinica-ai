@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { requirePlatformAdmin } from "@/lib/auth";
-import { prisma } from "@clinica/core/lib/prisma";
+import type { clinicHeader } from "@clinica/core/server/screens/platform";
+import { load, route } from "@/lib/api";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RememberClinic } from "@/app/platform/_components/recent-clinics";
 import ClinicHeader from "./_components/clinic-header";
@@ -37,36 +38,12 @@ export default async function PlatformClinicLayout({
 
 async function Header({ clinicId }: { clinicId: string }) {
   await requirePlatformAdmin();
-  const clinic = await prisma.clinic.findUnique({
-    where: { id: clinicId },
-    select: {
-      id: true,
-      name: true,
-      slug: true,
-      logoUrl: true,
-      isActive: true,
-      kind: true,
-      aiCredit: { select: { unitBalance: true, lowUnitsThreshold: true, aiEnabled: true } },
-    },
-  });
-  if (!clinic) notFound();
+  const clinic = await load<typeof clinicHeader>(route`platform/clinics/${clinicId}`);
 
   return (
     <>
       <RememberClinic clinic={{ id: clinic.id, name: clinic.name, logoUrl: clinic.logoUrl }} />
-      <ClinicHeader
-        clinic={{
-          id: clinic.id,
-          name: clinic.name,
-          slug: clinic.slug,
-          logoUrl: clinic.logoUrl,
-          isActive: clinic.isActive,
-          kind: clinic.kind,
-          unitBalance: clinic.aiCredit?.unitBalance ?? 0,
-          lowUnitsThreshold: clinic.aiCredit?.lowUnitsThreshold ?? 50,
-          aiEnabled: clinic.aiCredit?.aiEnabled ?? true,
-        }}
-      />
+      <ClinicHeader clinic={clinic} />
     </>
   );
 }

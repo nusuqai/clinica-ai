@@ -34,7 +34,7 @@ import {
   setChecklistItemDoneAction,
   updateOperationAction,
 } from "@/server/actions/operations";
-import type { OperationDetail } from "@clinica/core/server/services/operations";
+import type { OperationDetail } from "@/lib/api-types";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -56,7 +56,7 @@ function useRun() {
   return { run, isPending };
 }
 
-const fmtDate = (d: Date) =>
+const fmtDate = (d: string) =>
   new Date(d).toLocaleDateString("ar-EG", { day: "numeric", month: "short", year: "numeric" });
 
 function SectionCard({

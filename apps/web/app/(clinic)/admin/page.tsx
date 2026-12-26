@@ -8,10 +8,10 @@ import {
   CheckCircle,
   Coins,
 } from "lucide-react";
-import { getDashboardStats, getRecentActivity } from "@clinica/core/server/services/reports";
-import { getClinicUnitSummary } from "@clinica/core/server/services/aiCredit";
 import { redirect } from "next/navigation";
 import { can, firstPermittedHref, requireClinicMember } from "@/lib/auth";
+import type { dashboardPage } from "@clinica/core/server/screens/admin";
+import { load } from "@/lib/api";
 import StatCard from "@/components/admin/stat-card";
 import PageHeader from "@/components/admin/page-header";
 import { AppointmentStatusBadge } from "@/components/admin/status-badge";
@@ -44,19 +44,7 @@ export default async function AdminHomePage() {
     return <NoSectionsNotice roleName={ctx.roleName} />;
   }
 
-  const { clinic, branchIds: scope } = ctx;
-  // Branch-limited members see only the branch-carrying numbers — see the
-  // reports page. Recent messages are clinic-wide, so they need "messages".
-  const limited = scope !== null;
-  const showUnits = can(ctx, "agent");
-  const [stats, activity, units] = await Promise.all([
-    getDashboardStats(clinic.id, scope),
-    getRecentActivity(clinic.id, 8, {
-      branchScope: scope,
-      includeMessages: !limited || can(ctx, "messages"),
-    }),
-    showUnits ? getClinicUnitSummary(clinic.id) : null,
-  ]);
+  const { stats, activity, units } = await load<typeof dashboardPage>("dashboard");
 
   return (
     <div>
@@ -112,10 +100,10 @@ export default async function AdminHomePage() {
 
       {/* KPI grid */}
       <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-4">
-        {!limited && (
+        {stats.clinicWide && (
           <StatCard
             label="إجمالي المستخدمين"
-            value={stats.totalUsers}
+            value={stats.clinicWide.totalUsers}
             icon={Users}
             color="primary"
           />
@@ -127,10 +115,10 @@ export default async function AdminHomePage() {
           icon={CalendarDays}
           color="primary"
         />
-        {!limited && (
+        {stats.clinicWide && (
           <StatCard
             label="المحادثات"
-            value={stats.totalConversations}
+            value={stats.clinicWide.totalConversations}
             icon={MessageCircle}
             color="accent"
           />

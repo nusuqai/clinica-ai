@@ -3,6 +3,7 @@ import { AppointmentsModule } from "./appointments/appointments.module";
 import { AuthModule } from "./auth/auth.module";
 import { CatalogModule } from "./catalog/catalog.module";
 import { ClinicModule } from "./clinic/clinic.module";
+import { DashboardModule } from "./dashboard/dashboard.module";
 import { DoctorPortalModule } from "./doctor-portal/doctor-portal.module";
 import { DoctorsModule } from "./doctors/doctors.module";
 import { ExportsModule } from "./exports/exports.module";
@@ -26,6 +27,7 @@ export const FEATURE_MODULES = [
   AuthModule,
   HealthModule,
   SiteModule,
+  DashboardModule,
   ClinicModule,
   TeamModule,
   CatalogModule,

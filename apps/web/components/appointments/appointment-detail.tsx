@@ -24,7 +24,7 @@ import AppointmentAttachments from "@/components/appointments/appointment-attach
 import DayTimeEditor from "@/components/appointments/day-time-editor";
 import ItemPriceEditor from "@/components/appointments/item-price-editor";
 import { formatSlotDate, formatSlotTime } from "@clinica/core/lib/slot-time";
-import type { AppointmentDetailView } from "@clinica/core/server/services/appointments";
+import type { AppointmentDetailView } from "@/lib/api-types";
 import type { TreatmentRecordView } from "@clinica/core/server/services/treatments";
 import type { AttachmentView } from "@clinica/core/server/services/attachments";
 import { Card } from "@/components/ui/card";

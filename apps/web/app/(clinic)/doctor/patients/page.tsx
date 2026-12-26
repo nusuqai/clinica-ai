@@ -1,8 +1,6 @@
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
 import { Users } from "lucide-react";
 import { requireClinicMember } from "@/lib/auth";
-import { getDoctorByProfileId } from "@clinica/core/server/services/doctors";
 import { myPatientsPageAction } from "@/server/actions/doctor";
 import PatientsTable from "./_components/patients-table";
 import { FilterBar } from "@/components/ui/filter-bar";
@@ -16,9 +14,7 @@ interface PageProps {
 }
 
 export default async function DoctorPatientsPage({ searchParams }: PageProps) {
-  const ctx = await requireClinicMember(["DOCTOR"]);
-  const doctor = await getDoctorByProfileId(ctx.user.id, ctx.clinic.id);
-  if (!doctor) redirect(`/doctor`);
+  await requireClinicMember(["DOCTOR"]);
 
   const { q = "" } = await searchParams;
   // Not awaited: the header and search render at once; the count and the

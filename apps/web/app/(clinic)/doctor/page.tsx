@@ -1,9 +1,8 @@
-import { redirect } from "next/navigation";
 import Link from "next/link";
 import { CalendarDays, Clock, CheckCircle, Users, ChevronLeft } from "lucide-react";
 import { requireClinicMember } from "@/lib/auth";
-import { getDoctorStats, getDoctorByProfileId } from "@clinica/core/server/services/doctors";
-import { getDoctorAppointments } from "@clinica/core/server/services/appointments";
+import type { doctorHome } from "@clinica/core/server/screens/doctor";
+import { load } from "@/lib/api";
 import { AppointmentStatusBadge } from "@/components/admin/status-badge";
 import { formatSlotDate, formatSlotTime } from "@clinica/core/lib/slot-time";
 import { Card } from "@/components/ui/card";
@@ -11,15 +10,9 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
 export default async function DoctorDashboardPage() {
   const ctx = await requireClinicMember(["DOCTOR"]);
-  const doctor = await getDoctorByProfileId(ctx.user.id, ctx.clinic.id);
-  if (!doctor) redirect(`/`);
+  const { stats, upcoming } = await load<typeof doctorHome>("doctor/home");
 
-  const [stats, upcoming] = await Promise.all([
-    getDoctorStats(doctor.id),
-    getDoctorAppointments(doctor.id, { upcoming: true, limit: 5 }),
-  ]);
-
-  const firstName = (ctx.user.profile.fullName || doctor.fullName)?.split(" ")[0] ?? "دكتور";
+  const firstName = ctx.user.profile.fullName?.split(" ")[0] ?? "دكتور";
 
   return (
     <div>

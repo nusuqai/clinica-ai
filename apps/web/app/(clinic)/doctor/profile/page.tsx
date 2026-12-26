@@ -1,35 +1,15 @@
-import { redirect } from "next/navigation";
 import { UserCircle, Stethoscope, Phone } from "lucide-react";
 import { requireClinicMember } from "@/lib/auth";
-import { getDoctorByProfileId } from "@clinica/core/server/services/doctors";
-import { listSpecialtyOptions } from "@clinica/core/server/services/specialties";
+import type { doctorProfile } from "@clinica/core/server/screens/doctor";
+import { load } from "@/lib/api";
 import ProfileForm from "./_components/profile-form";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { listPublicServices } from "@clinica/core/server/services/catalog";
-import { prisma } from "@clinica/core/lib/prisma";
-import { servicePriceText } from "@clinica/core/lib/catalog";
 
 export default async function DoctorProfilePage() {
-  const ctx = await requireClinicMember(["DOCTOR"]);
-  const doctor = await getDoctorByProfileId(ctx.user.id, ctx.clinic.id);
-  if (!doctor) redirect(`/doctor`);
-  const specialties = await listSpecialtyOptions(ctx.clinic.id);
-  // The services I provide, with my price when the clinic set one for me.
-  const own = await prisma.doctorService.findMany({
-    where: { doctorId: doctor.id },
-    select: { serviceId: true, price: true },
-  });
-  const catalog = await listPublicServices(ctx.clinic.id, { ids: own.map((o) => o.serviceId) });
-  const myServices = catalog.map((sv) => {
-    const mine = own.find((o) => o.serviceId === sv.id)?.price;
-    return {
-      id: sv.id,
-      name: sv.name,
-      priceText: servicePriceText({ ...sv, price: mine != null ? Number(mine) : sv.price }),
-    };
-  });
+  await requireClinicMember(["DOCTOR"]);
+  const { doctor, specialties, services } = await load<typeof doctorProfile>("doctor/profile");
 
   const initials = doctor.profile.fullName
     .split(" ")
@@ -96,11 +76,11 @@ export default async function DoctorProfilePage() {
         <p className="mb-4 font-sans text-xs text-muted-foreground">
           تحدّد العيادة الخدمات التي تقدّمها وأسعارها.
         </p>
-        {myServices.length === 0 ? (
+        {services.length === 0 ? (
           <p className="font-sans text-sm text-muted-foreground">لم تُسند لك خدمات بعد.</p>
         ) : (
           <div className="divide-y divide-border">
-            {myServices.map((sv) => (
+            {services.map((sv) => (
               <div
                 key={sv.id}
                 className="flex flex-wrap justify-between gap-2 py-2 font-sans text-sm"

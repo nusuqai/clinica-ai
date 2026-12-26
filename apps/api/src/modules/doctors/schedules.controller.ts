@@ -3,6 +3,7 @@ import type { z } from "zod";
 import type { ClinicContext } from "@clinica/core/lib/auth-context";
 import { dayQuerySchema } from "@clinica/core/lib/validations/appointments";
 import { ruleDraftSchema } from "@clinica/core/lib/validations/availability";
+import * as Admin from "@clinica/core/server/screens/admin";
 import * as Scope from "@clinica/core/server/services/branchScope";
 import * as Doctors from "@clinica/core/server/services/doctors";
 import { getDayQueueView } from "@clinica/core/server/services/queue";
@@ -20,6 +21,21 @@ const DAYS_AHEAD = 30;
 @Controller()
 @RequirePermission("doctors")
 export class SchedulesController {
+  /** The rules as they stand, and the services a rule can be kept for. */
+  @Get("doctors/:id/availability")
+  async availability(@Ctx() ctx: ClinicContext, @Id() doctorId: string) {
+    await mustReachDoctor(ctx, doctorId);
+    return Admin.doctorRulesTab(ctx, doctorId);
+  }
+
+  /** The coming days with slots or a queue, and how full each is. */
+  @Get("doctors/:id/days")
+  async days(@Ctx() ctx: ClinicContext, @Id() doctorId: string) {
+    await mustReachDoctor(ctx, doctorId);
+    return Admin.doctorDaysTab(ctx, doctorId);
+  }
+
+  /** The rules as the edit form takes them. */
   @Get("doctors/:id/rules")
   async rules(@Ctx() ctx: ClinicContext, @Id() doctorId: string) {
     await mustReachDoctor(ctx, doctorId);

@@ -2,6 +2,7 @@ import { Controller, Get, NotFoundException, Query, Req } from "@nestjs/common";
 import type { Request } from "express";
 import { z } from "zod";
 import { pageRequest } from "@clinica/core/lib/pagination";
+import * as Screens from "@clinica/core/server/screens/site";
 import * as Site from "@clinica/core/server/services/publicSite";
 import { Id } from "../../core/http/id.param";
 import { hostClinic } from "../../core/http/request";
@@ -21,13 +22,24 @@ const doctorsSchema = pageSchema.extend({
 @Controller("site")
 @Public()
 export class SiteController {
+  /** The home page. On the main site there is no clinic: see `platform`. */
+  @Get()
+  async home(@Req() req: Request) {
+    return Screens.clinicHome(await visitedClinic(req));
+  }
+
+  @Get("platform")
+  platform() {
+    return Screens.platformHome();
+  }
+
   @Get("doctors")
   async doctors(
     @Req() req: Request,
     @Query(new ZodPipe(doctorsSchema)) { page, ...filters }: z.infer<typeof doctorsSchema>
   ) {
     return Site.listPublicDoctors(
-      await visitedClinic(req),
+      (await visitedClinic(req)).id,
       filters,
       pageRequest(page, DOCTORS_PER_PAGE)
     );
@@ -36,12 +48,12 @@ export class SiteController {
   /** Who provides a service. */
   @Get("services/:id/providers")
   async providers(@Req() req: Request, @Id() id: string) {
-    return Site.listPublicProviders(await visitedClinic(req), id);
+    return Site.listPublicProviders((await visitedClinic(req)).id, id);
   }
 }
 
-async function visitedClinic(req: Request): Promise<string> {
+async function visitedClinic(req: Request) {
   const clinic = await hostClinic(req);
   if (!clinic) throw new NotFoundException("العيادة غير موجودة");
-  return clinic.id;
+  return clinic;
 }

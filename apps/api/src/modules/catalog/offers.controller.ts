@@ -1,7 +1,8 @@
-import { Body, Controller, Delete, Patch, Post, Put } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Patch, Post, Put } from "@nestjs/common";
 import type { z } from "zod";
 import type { ClinicContext } from "@clinica/core/lib/auth-context";
 import { offerInputSchema } from "@clinica/core/lib/validations/catalog";
+import * as Admin from "@clinica/core/server/screens/admin";
 import * as Offers from "@clinica/core/server/services/offers";
 import { Ctx, RequirePermission } from "../auth/access.decorators";
 import { Id } from "../../core/http/id.param";
@@ -13,6 +14,12 @@ import { ZodPipe } from "../../core/http/zod.pipe";
 @Controller("offers")
 @RequirePermission("offers")
 export class OffersController {
+  /** The offers, and everything one can be put on. */
+  @Get()
+  list(@Ctx() ctx: ClinicContext) {
+    return Admin.offersPage(ctx);
+  }
+
   @Post()
   async create(
     @Ctx() ctx: ClinicContext,

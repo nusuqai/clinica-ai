@@ -4,6 +4,7 @@ import {
   Delete,
   ForbiddenException,
   Get,
+  HttpCode,
   NotFoundException,
   Post,
   Put,
@@ -12,10 +13,11 @@ import {
 } from "@nestjs/common";
 import { Role } from "@prisma/client";
 import type { Response } from "express";
-import type { z } from "zod";
+import { z } from "zod";
 import { can, type ClinicContext } from "@clinica/core/lib/auth-context";
 import { inboxNumberScope } from "@clinica/core/lib/inbox-scope";
 import * as schemas from "@clinica/core/lib/validations/inbox";
+import * as Admin from "@clinica/core/server/screens/admin";
 import * as Inbox from "@clinica/core/server/services/inbox";
 import * as Writes from "@clinica/core/server/services/inboxWrites";
 import * as Messages from "@clinica/core/server/services/messages";
@@ -26,6 +28,11 @@ import { unwrap } from "../../core/http/result";
 import { enabledSchema } from "../../core/http/schemas";
 import { ZodPipe } from "../../core/http/zod.pipe";
 
+/** The inbox page. A link to a conversation that isn't well formed opens none. */
+const inboxSchema = schemas.conversationFiltersSchema.extend({
+  id: z.guid().optional().catch(undefined),
+});
+
 /**
  * The team's inbox: reading conversations, and the tools around them. Writing to the
  * patient is in replies.controller.ts. Members limited to some branches see only what
@@ -35,6 +42,15 @@ import { ZodPipe } from "../../core/http/zod.pipe";
 @RequirePermission("messages")
 export class InboxController {
   // ─── Reading ───────────────────────────────────────────────────────────────
+
+  /** The whole page, with the conversation `id` open. */
+  @Get()
+  page(
+    @Ctx() ctx: ClinicContext,
+    @Query(new ZodPipe(inboxSchema)) { id, ...filters }: z.infer<typeof inboxSchema>
+  ) {
+    return Admin.inboxPage(ctx, filters, id);
+  }
 
   @Get("conversations")
   async conversations(
@@ -64,6 +80,22 @@ export class InboxController {
   async notes(@Ctx() ctx: ClinicContext, @Id() id: string) {
     await this.mustSee(ctx, id);
     return Inbox.listInternalNotes(id);
+  }
+
+  /** The caller has seen that it was assigned to them. */
+  @Post("conversations/:id/acknowledge")
+  @HttpCode(200)
+  async acknowledge(@Ctx() ctx: ClinicContext, @Id() id: string) {
+    await this.mustSee(ctx, id);
+    await Inbox.acknowledgeAssignment(id, ctx.user.id);
+  }
+
+  /** Its messages were seen: those this member can see, not another branch's. */
+  @Post("conversations/:id/read")
+  @HttpCode(200)
+  async read(@Ctx() ctx: ClinicContext, @Id() id: string) {
+    await this.mustSee(ctx, id);
+    await Messages.markConversationRead(id, await inboxNumberScope(ctx));
   }
 
   private async mustSee(ctx: ClinicContext, id: string) {

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Eye } from "lucide-react";
 import { requirePermission } from "@/lib/auth";
-import { listPatients } from "@clinica/core/server/services/team";
+import type { listPatients } from "@clinica/core/server/services/team";
+import { load } from "@/lib/api";
 import PageHeader from "@/components/admin/page-header";
 import {
   Table,
@@ -18,8 +19,8 @@ import AddPatientModal from "./_components/add-patient-modal";
 // The clinic's patients only. Team members (admins + staff) live on /admin/team
 // and doctors on /admin/doctors.
 export default async function AdminPatientsPage() {
-  const { clinic } = await requirePermission("patients");
-  const patients = await listPatients(clinic.id);
+  await requirePermission("patients");
+  const patients = await load<typeof listPatients>("patients");
 
   return (
     <div>

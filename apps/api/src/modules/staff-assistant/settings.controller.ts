@@ -1,8 +1,9 @@
-import { Body, Controller, Delete, Param, Put } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Put } from "@nestjs/common";
 import type { StaffEvent } from "@prisma/client";
 import type { z } from "zod";
 import type { ClinicContext } from "@clinica/core/lib/auth-context";
 import * as schemas from "@clinica/core/lib/validations/staff-assistant";
+import * as Admin from "@clinica/core/server/screens/admin";
 import { unlinkMemberWhatsapp } from "@clinica/core/server/services/staff/link";
 import * as Settings from "@clinica/core/server/services/staff/settings";
 import { ClinicMember, Ctx } from "../auth/access.decorators";
@@ -16,6 +17,11 @@ import { ZodPipe } from "../../core/http/zod.pipe";
 @Controller("team-assistant")
 @ClinicMember("ADMIN")
 export class StaffAssistantSettingsController {
+  @Get("settings")
+  settings(@Ctx() ctx: ClinicContext) {
+    return Admin.assistantPage(ctx.clinic.id);
+  }
+
   @Put("settings")
   async save(
     @Ctx() ctx: ClinicContext,

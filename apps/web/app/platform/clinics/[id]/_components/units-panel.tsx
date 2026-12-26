@@ -1,5 +1,6 @@
 import { AiUnitLedgerType } from "@prisma/client";
-import { prisma } from "@clinica/core/lib/prisma";
+import type { clinicUnitsTab } from "@clinica/core/server/screens/platform";
+import { load, route } from "@/lib/api";
 import { Figure, FigureGroup } from "@/app/platform/_components/ai/figures";
 import { count } from "@/app/platform/_components/ai/format";
 import CreditManager from "./credit-manager";
@@ -16,27 +17,12 @@ const TYPE_LABEL: Record<AiUnitLedgerType, string> = {
  * tab is where consumption is read).
  */
 export default async function UnitsPanel({ clinicId }: { clinicId: string }) {
-  const [credit, movements] = await Promise.all([
-    prisma.clinicAiCredit.findUnique({
-      where: { clinicId },
-      select: { unitBalance: true, lowUnitsThreshold: true, aiEnabled: true },
-    }),
-    prisma.aiUnitLedger.findMany({
-      where: { clinicId, type: { not: AiUnitLedgerType.USAGE } },
-      orderBy: { createdAt: "desc" },
-      take: 20,
-      select: {
-        id: true,
-        type: true,
-        amount: true,
-        balanceAfter: true,
-        note: true,
-        createdAt: true,
-      },
-    }),
-  ]);
-  const balance = credit?.unitBalance ?? 0;
-  const threshold = credit?.lowUnitsThreshold ?? 50;
+  const {
+    unitBalance: balance,
+    lowUnitsThreshold: threshold,
+    aiEnabled,
+    movements,
+  } = await load<typeof clinicUnitsTab>(route`platform/clinics/${clinicId}/units`);
 
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
@@ -47,7 +33,7 @@ export default async function UnitsPanel({ clinicId }: { clinicId: string }) {
             label="الوحدات المتبقية"
             value={count(balance)}
             tone={balance <= 0 ? "danger" : balance <= threshold ? "warning" : "default"}
-            sub={!credit?.aiEnabled ? "المساعد موقوف في هذه العيادة" : undefined}
+            sub={!aiEnabled ? "المساعد موقوف في هذه العيادة" : undefined}
           />
           <Figure label="حد التنبيه" value={count(threshold)} sub="يرى مدير العيادة تنبيهاً تحته" />
         </div>
@@ -72,7 +58,7 @@ export default async function UnitsPanel({ clinicId }: { clinicId: string }) {
                 <div className="min-w-0">
                   <p className="text-foreground">{TYPE_LABEL[m.type]}</p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {m.createdAt.toLocaleDateString("ar-EG", {
+                    {new Date(m.createdAt).toLocaleDateString("ar-EG", {
                       day: "numeric",
                       month: "short",
                       year: "numeric",

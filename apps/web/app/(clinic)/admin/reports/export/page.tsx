@@ -1,10 +1,6 @@
-import { Role } from "@prisma/client";
 import { requirePermission } from "@/lib/auth";
-import { prisma } from "@clinica/core/lib/prisma";
-import {
-  getExportOptions,
-  getReportScheduleView,
-} from "@clinica/core/server/services/exports/settings";
+import type { exportPage } from "@clinica/core/server/screens/admin";
+import { load } from "@/lib/api";
 import PageHeader from "@/components/admin/page-header";
 import ExportForm from "@/components/admin/exports/export-form";
 import ReportSchedule from "@/components/admin/exports/report-schedule";
@@ -14,12 +10,7 @@ import ReportSchedule from "@/components/admin/exports/report-schedule";
 // scheduled report below is for the clinic ADMIN only.
 export default async function ExportPage() {
   const ctx = await requirePermission("reports");
-  const isAdmin = ctx.role === Role.ADMIN;
-  const [options, clinic, schedule] = await Promise.all([
-    getExportOptions(ctx.clinic.id, ctx.branchIds),
-    prisma.clinic.findUnique({ where: { id: ctx.clinic.id }, select: { timezone: true } }),
-    isAdmin ? getReportScheduleView(ctx.clinic.id) : null,
-  ]);
+  const { options, timeZone, schedule } = await load<typeof exportPage>("exports/options");
 
   return (
     <div className="space-y-6">
@@ -29,7 +20,7 @@ export default async function ExportPage() {
       />
       <ExportForm
         options={options}
-        timeZone={clinic?.timezone ?? "Africa/Cairo"}
+        timeZone={timeZone}
         branchLimited={ctx.branchIds !== null}
         medical={ctx.permissions.includes("medical_records")}
       />

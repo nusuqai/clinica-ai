@@ -14,7 +14,8 @@ import Modal from "@/components/admin/modal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { DayOfWeek, type AvailabilityRule } from "@prisma/client";
+import { DayOfWeek } from "@prisma/client";
+import type { RuleRow } from "@/lib/api-types";
 import { formatSlotDate } from "@clinica/core/lib/slot-time";
 import { isDayBookedMode, MODE_BADGE_AR } from "@clinica/core/lib/availability/modes";
 import { Card } from "@/components/ui/card";
@@ -39,11 +40,6 @@ export interface DoctorBranchOption {
   name: string;
   hours: DoctorBranchHours[];
 }
-
-type RuleRow = AvailabilityRule & {
-  branch: { id: string; name: string } | null;
-  services?: { serviceId: string; service: { name: string } }[];
-};
 
 const DAY_LABELS: Record<DayOfWeek, string> = {
   [DayOfWeek.SUN]: "الأحد",
@@ -92,7 +88,7 @@ export default function DoctorRulesTab({ rules, branches, services }: DoctorRule
     });
   });
 
-  async function handleDelete(rule: AvailabilityRule) {
+  async function handleDelete(rule: RuleRow) {
     setError(null);
     const deleted = await confirm({
       title: "حذف القاعدة",
@@ -111,7 +107,7 @@ export default function DoctorRulesTab({ rules, branches, services }: DoctorRule
     if (deleted) startTransition(() => router.refresh());
   }
 
-  function handleToggleActive(rule: AvailabilityRule) {
+  function handleToggleActive(rule: RuleRow) {
     setError(null);
     startTransition(async () => {
       const res = await toggleMyRuleActiveAction(rule.id, !rule.isActive);

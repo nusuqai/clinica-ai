@@ -13,6 +13,7 @@ import { z } from "zod";
 import type { ClinicContext } from "@clinica/core/lib/auth-context";
 import { pageRequest } from "@clinica/core/lib/pagination";
 import { addDoctorSchema, editDoctorSchema } from "@clinica/core/lib/validations/doctor";
+import * as Admin from "@clinica/core/server/screens/admin";
 import * as Scope from "@clinica/core/server/services/branchScope";
 import * as Doctors from "@clinica/core/server/services/doctors";
 import * as Writes from "@clinica/core/server/services/doctorWrites";
@@ -45,6 +46,24 @@ export class DoctorsController {
       { ...filters, branchScope: ctx.branchIds },
       pageRequest(page)
     );
+  }
+
+  /** What the list filters by, and what a new doctor is given. */
+  @Get("options")
+  options(@Ctx() ctx: ClinicContext) {
+    return Admin.doctorOptions(ctx);
+  }
+
+  @Get(":id")
+  async detail(@Ctx() ctx: ClinicContext, @Id() id: string) {
+    return unwrap(await Admin.doctorPage(ctx, id));
+  }
+
+  /** The clinic's services, and which of them the doctor provides. */
+  @Get(":id/services")
+  async services(@Ctx() ctx: ClinicContext, @Id() id: string) {
+    await mustReachDoctor(ctx, id);
+    return Admin.doctorServicesTab(ctx, id);
   }
 
   /** With the availability rules drafted for them. */

@@ -28,7 +28,8 @@ import {
   creditLineText,
 } from "@clinica/core/lib/packages";
 import { formatFee } from "@clinica/core/lib/currency";
-import type { PackageQuote, PatientPackageView } from "@clinica/core/server/services/packages";
+import type { PackageQuote } from "@clinica/core/server/services/packages";
+import type { PatientPackageView } from "@/lib/api-types";
 
 const STATUS_VARIANT: Record<PatientPackageStatus, BadgeVariant> = {
   ACTIVE: "success",
@@ -42,7 +43,7 @@ const PAYMENT_VARIANT: Record<PackagePaymentStatus, BadgeVariant> = {
 };
 
 const shortDay = (key: string) => key.split("-").reverse().join("/");
-const fmtDate = (d: Date) =>
+const fmtDate = (d: string) =>
   new Date(d).toLocaleDateString("ar-EG", { day: "numeric", month: "short", year: "numeric" });
 
 export interface SellablePackage {

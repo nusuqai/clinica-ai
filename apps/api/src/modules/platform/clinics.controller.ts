@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { CurrentUser } from "@clinica/core/lib/auth-context";
 import { pageRequest } from "@clinica/core/lib/pagination";
 import * as schemas from "@clinica/core/lib/validations/platform";
+import * as Screens from "@clinica/core/server/screens/platform";
 import { setClinicKind } from "@clinica/core/server/services/clinic-kind";
 import { saveClinicAiProfile } from "@clinica/core/server/services/clinicAiProfile";
 import * as Clinics from "@clinica/core/server/services/platformClinics";
@@ -22,6 +23,12 @@ const querySchema = pageSchema.extend({
 @Controller("platform")
 @PlatformAdmin()
 export class ClinicsController {
+  /** The menu's counters. */
+  @Get("shell")
+  shell() {
+    return Screens.platformShell();
+  }
+
   @Get("clinics")
   list(@Query(new ZodPipe(querySchema)) { page, ...filters }: z.infer<typeof querySchema>) {
     return Clinics.clinicsPage(filters, pageRequest(page));
@@ -43,6 +50,17 @@ export class ClinicsController {
     @Body(new ZodPipe(schemas.logoFileSchema)) body: z.infer<typeof schemas.logoFileSchema>
   ) {
     return unwrap(await Clinics.startLogoUpload(body));
+  }
+
+  /** The top of a clinic's page. Each tab below it is a route of its own. */
+  @Get("clinics/:clinicId")
+  async header(@Target() { clinicId }: TargetClinic) {
+    return unwrap(await Screens.clinicHeader(clinicId));
+  }
+
+  @Get("clinics/:clinicId/info")
+  async info(@Target() { clinicId }: TargetClinic) {
+    return unwrap(await Screens.clinicInfoTab(clinicId));
   }
 
   @Patch("clinics/:clinicId")

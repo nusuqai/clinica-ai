@@ -1,17 +1,11 @@
-import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight, Phone } from "lucide-react";
 import { requireClinicMember } from "@/lib/auth";
-import { prisma } from "@clinica/core/lib/prisma";
-import { authorizePatientHistory } from "@/server/services/treatmentAccess";
-import { listPatientRecords } from "@clinica/core/server/services/treatments";
+import type { doctorPatient } from "@clinica/core/server/screens/doctor";
+import { load, route } from "@/lib/api";
 import RecordTimeline from "@/components/medical/record-timeline";
 import HealthProfileCard from "@/components/health-profile/health-profile-card";
 import EditHealthProfileModal from "@/components/health-profile/edit-health-profile-modal";
-import {
-  getPatientHealthProfile,
-  listAnswerRevisions,
-} from "@clinica/core/server/services/health-profile";
 import { Card } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
@@ -23,18 +17,10 @@ export default async function DoctorPatientHistoryPage({ params }: PageProps) {
   const { id } = await params;
   await requireClinicMember(["DOCTOR"]);
 
-  // The read rule decides whether this doctor may see this patient at all — a
-  // patient they have never had an appointment with is a 404, not an empty page.
-  const access = await authorizePatientHistory(id);
-  if (!access.ok) notFound();
-
-  const [patient, records, health, healthRevisions] = await Promise.all([
-    prisma.profile.findUnique({ where: { id }, select: { fullName: true, phone: true } }),
-    listPatientRecords({ clinicId: access.clinicId, patientId: id }),
-    getPatientHealthProfile(access.clinicId, id),
-    listAnswerRevisions(access.clinicId, id),
-  ]);
-  if (!patient) notFound();
+  // A patient they have never had an appointment with is a 404, not an empty page.
+  const { patient, records, health, healthRevisions } = await load<typeof doctorPatient>(
+    route`doctor/patients/${id}`
+  );
 
   return (
     <div>

@@ -24,10 +24,10 @@ import {
   updateOperationAction,
 } from "@/server/actions/operations";
 import type {
-  OperationDetail,
   OperationFormOptions,
   OperationMessageKind,
 } from "@clinica/core/server/services/operations";
+import type { OperationDetail } from "@/lib/api-types";
 
 function showConflicts(conflicts: string[] | undefined) {
   if (conflicts?.length)

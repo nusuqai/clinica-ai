@@ -12,7 +12,7 @@ import {
   Sparkles,
   Stethoscope,
 } from "lucide-react";
-import type { PatientAppointment } from "@clinica/core/server/services/appointments";
+import type { PatientAppointment } from "@/lib/api-types";
 import { AppointmentStatusBadge } from "@/components/admin/status-badge";
 import { CancelAppointmentButton } from "@/components/dashboard/cancel-appointment-button";
 import { Button } from "@/components/ui/button";

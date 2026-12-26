@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   ForbiddenException,
+  Get,
   HttpCode,
   NotFoundException,
   Patch,
@@ -17,6 +18,7 @@ import {
   packageInputSchema,
   serviceInputSchema,
 } from "@clinica/core/lib/validations/catalog";
+import * as Admin from "@clinica/core/server/screens/admin";
 import { doctorInScope } from "@clinica/core/server/services/branchScope";
 import * as Catalog from "@clinica/core/server/services/catalog";
 import * as Packages from "@clinica/core/server/services/packages";
@@ -38,6 +40,17 @@ const templateSchema = z.object({ key: z.string("بيانات غير صالحة"
 @Controller("catalog")
 @RequirePermission("services")
 export class CatalogController {
+  /** The services with their categories, and who can provide them where. */
+  @Get()
+  services(@Ctx() ctx: ClinicContext) {
+    return Admin.servicesPage(ctx);
+  }
+
+  @Get("packages")
+  packages(@Ctx() ctx: ClinicContext) {
+    return Admin.packagesPage(ctx);
+  }
+
   // ─── Categories: shared by every branch ─────────────────────────────────────
 
   @Post("categories")
