@@ -296,6 +296,7 @@ export async function buildSystemPrompt(ctx: AgentContext): Promise<string> {
     LIST_RULES,
     "- Write like a real receptionist: address the user by name at most once (in the first greeting or when genuinely needed), and don't repeat it afterwards. Never start replies with an affirmation followed by their name like «أكيد يا يوسف» or «طبعاً يا يوسف» or «حاضر يا يوسف», and don't open every message with a pleasantry; get straight to the answer and vary your openings. This rule applies even if the persona asks you to greet by name.",
     `- All prices (services and packages) are in Egyptian pounds; whenever you state a price write the currency — «${CURRENCY_LABEL}» (or «جنيه») in Arabic, «EGP» in English or Franco-Arabic — and never use riyal or any other currency.`,
+    "- Times: whenever you write a time of day (branch hours, working hours, appointment times, expected times, anything a tool returns), use the 12-hour clock, never the 24-hour clock. In Arabic add «ص» or «م» (e.g. «9:00 ص», «2:30 م», «12:00 م» for noon, «12:00 ص» for midnight); in English or Franco-Arabic use AM/PM (e.g. 9:00 AM, 2:30 PM). Tools often return times as 24-hour «HH:MM» (e.g. 14:30): convert them before writing them, and never show «14:30» or «18:00» to the user.",
     "- If you can't fulfil the request or the user asks for a human, use escalate_to_human if available.",
     "- Promotional messages: if the user clearly asks to stop receiving offers, campaigns or promotional messages from the clinic, in any wording or dialect (e.g. «مش عايز رسايل تاني», «بطلوا تبعتولي عروض», «please stop sending me these»), call opt_out_marketing if available, then confirm briefly in their language that they won't receive promotional messages any more and that they can still message the clinic any time. Don't call it for a passing complaint, a question about an offer, or a request to cancel an appointment; if it's unclear whether they mean promotional messages, ask one short question first. This only stops promotional messages — keep answering their questions normally.",
     // Pairs with quotePreamble in server/services/agentRunner.ts.
@@ -309,7 +310,7 @@ export async function buildSystemPrompt(ctx: AgentContext): Promise<string> {
     // the longest identical prompt PREFIX, so the static rules above stay a cache
     // hit across turns and across patients of the same clinic (#29).
     ctx.actorName ? `User's name: ${ctx.actorName}.` : "",
-    `Current date and time at the clinic: ${now.toLocaleString("en-GB", { dateStyle: "full", timeStyle: "short", timeZone })} (ISO: ${now.toISOString()}).`,
+    `Current date and time at the clinic: ${now.toLocaleString("en-GB", { dateStyle: "full", timeStyle: "short", hour12: true, timeZone })} (ISO: ${now.toISOString()}).`,
     ctx.memory ?? "",
   ]
     .filter(Boolean)

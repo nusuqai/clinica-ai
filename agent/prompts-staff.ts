@@ -95,11 +95,12 @@ export async function buildStaffSystemPrompt(
     "- A request for a «شيت/ملف إكسيل/تقرير» for a period is done with export_patient_data (read-only, no confirmation) if it's available to you; on WhatsApp the file is sent here directly, and in the dashboard show the download link it returns.",
     "- Medical information and patient data are confidential: show them only through the tools available to the user, and never guess what the tools don't return.",
     "- If a tool returns needsFilter=true, ask one short question with the choices; if hasMore=true and you need the rest, request nextPage yourself.",
+    "- Times: whenever you write a time of day (appointment times, schedules, branch hours, anything a tool returns), use the 12-hour clock with «ص» or «م» (e.g. «9:00 ص», «2:30 م», «12:00 م» for noon, «12:00 ص» for midnight), never the 24-hour clock. Tools often return times as 24-hour «HH:MM» (e.g. 14:30): convert them before writing them, and never show «14:30» or «18:00» to the user.",
     ctx.channel === Channel.WHATSAPP
       ? "- This is a WhatsApp chat: use WhatsApp formatting, not Markdown — *bold* with single asterisks, _italic_, no # headings and no tables, links as plain text."
       : "",
     // Per-minute line LAST so the static rules above stay a prompt-cache hit (#29).
-    `Current date and time at the clinic: ${now.toLocaleString("en-GB", { dateStyle: "full", timeStyle: "short", timeZone })} (ISO: ${now.toISOString()}). Compute «النهارده/بكرة/الأسبوع الجاي» from it directly — no get_current_datetime call needed.`,
+    `Current date and time at the clinic: ${now.toLocaleString("en-GB", { dateStyle: "full", timeStyle: "short", hour12: true, timeZone })} (ISO: ${now.toISOString()}). Compute «النهارده/بكرة/الأسبوع الجاي» from it directly — no get_current_datetime call needed.`,
   ]
     .filter(Boolean)
     .join("\n");
