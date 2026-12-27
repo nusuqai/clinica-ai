@@ -1,11 +1,17 @@
 "use server";
 
 import type { ClinicContext } from "@/lib/auth";
-import { canAccessMessage, conversationScopeWhere, inboxNumberScope } from "@/lib/inbox-scope";
+import {
+  canAccessMessage,
+  conversationScopeWhere,
+  inboxNumberScope,
+  sendableNumberIds,
+} from "@/lib/inbox-scope";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { Channel, SenderType, type Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { routedBranchTag } from "@/server/services/agentRouting";
 import { can, getClinicContext } from "@/lib/auth";
 import { sendTemplateMessage } from "@/lib/meta/whatsapp";
 import { getClinicWhatsappCredentials } from "@/lib/meta/whatsapp-config";
@@ -108,7 +114,7 @@ async function staffTransport(
 ): Promise<WhatsAppTransport | null> {
   return resolveWhatsappTransport(ctx.clinic.id, conversationId, {
     preferredConfigId: pickedConfigId,
-    allowed: await inboxNumberScope(ctx),
+    allowed: await sendableNumberIds(await inboxNumberScope(ctx), conversationId),
   });
 }
 
@@ -198,6 +204,7 @@ export async function sendAdminReply(
         clinicId: ctx.clinic.id,
         replyToId: quoted?.id ?? null,
         whatsappConfigId: transport?.configId ?? null,
+        branchId: await routedBranchTag(conversationId, transport?.configId ?? null),
       },
     });
 
@@ -382,6 +389,7 @@ export async function sendAdminMediaReply(
         metadata: { media: mediaMeta } as unknown as Prisma.InputJsonValue,
         replyToId: quoted?.id ?? null,
         whatsappConfigId: transport?.configId ?? null,
+        branchId: await routedBranchTag(conversationId, transport?.configId ?? null),
       },
     });
     await prisma.escalation.updateMany({
@@ -557,8 +565,8 @@ export async function sendWhatsappTemplate(
   const creds = await getClinicWhatsappCredentials(ctx.clinic.id);
   if (!creds) return { ok: false, reason: "not_configured" };
   // A branch-limited sender can only use the official number if it's their branch's.
-  const scope = await inboxNumberScope(ctx);
-  if (scope && !scope.includes(creds.configId)) return { ok: false, reason: "not_configured" };
+  const allowed = await sendableNumberIds(await inboxNumberScope(ctx), conversationId);
+  if (allowed && !allowed.includes(creds.configId)) return { ok: false, reason: "not_configured" };
 
   let templateWamid: string | null = null;
   try {
@@ -589,6 +597,7 @@ export async function sendWhatsappTemplate(
         clinicId: ctx.clinic.id,
         whatsappMessageId: templateWamid,
         whatsappConfigId: creds.configId,
+        branchId: await routedBranchTag(conversationId, creds.configId),
       },
     });
     await prisma.escalation.updateMany({
@@ -749,6 +758,7 @@ export async function sendAdminVoiceReply(
         metadata: { voice: voiceMeta } as unknown as Prisma.InputJsonValue,
         replyToId: quoted?.id ?? null,
         whatsappConfigId: transport?.configId ?? null,
+        branchId: await routedBranchTag(conversationId, transport?.configId ?? null),
       },
     });
     await prisma.escalation.updateMany({

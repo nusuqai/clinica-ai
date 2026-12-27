@@ -17,7 +17,7 @@ import {
 import { listTeamMembers } from "@/server/services/team";
 import { aiAgentNames } from "@/server/services/aiAgents";
 import { getWhatsappNumbers } from "@/lib/meta/whatsapp-config";
-import { inboxNumberScope } from "@/lib/inbox-scope";
+import { inboxNumberScope, sendableNumberIds } from "@/lib/inbox-scope";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -59,12 +59,14 @@ export default async function AdminMessagesPage({ searchParams }: PageProps) {
     ]);
   // Only read the thread once the conversation is confirmed to be this clinic's.
   // The newest page; older pages load as the thread is scrolled up.
-  const [messagePage, internalNotes] = selectedConversation
-    ? await Promise.all([
-        getMessagePage(selectedConversation.id, user.id, scope),
-        listInternalNotes(selectedConversation.id),
-      ])
-    : [{ messages: [], hasOlder: false }, []];
+  const [messagePage, internalNotes, sendable] = await Promise.all([
+    selectedConversation
+      ? getMessagePage(selectedConversation.id, user.id, scope)
+      : { messages: [], hasOlder: false },
+    selectedConversation ? listInternalNotes(selectedConversation.id) : [],
+    // The picker serves whichever chat is open — the server checks each send.
+    sendableNumberIds(scope, null),
+  ]);
 
   // id → name for the team, so a colleague's reply arriving over realtime (a
   // bare row with only senderId) can still be labelled with who sent it.
@@ -98,7 +100,7 @@ export default async function AdminMessagesPage({ searchParams }: PageProps) {
           teammates={teammates}
           requestedId={id ?? null}
           whatsappNumbers={waNumbers
-            .filter((n) => scope === null || scope.includes(n.id))
+            .filter((n) => sendable === undefined || sendable.includes(n.id))
             .map((n) => ({
               id: n.id,
               provider: n.provider,

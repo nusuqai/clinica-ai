@@ -90,6 +90,7 @@ import { Alert } from "@/components/ui/alert";
 import { Separator } from "@/components/ui/separator";
 import { ConversationList } from "@/components/admin/inbox/conversation-list";
 import { ThreadHeader, type ThreadDialog } from "@/components/admin/inbox/thread-header";
+import { RoutingStrip } from "@/components/admin/inbox/routing-strip";
 import type { ConversationMenuDialog } from "@/components/admin/inbox/conversation-menu";
 import { MessageBubble, InternalNoteBubble } from "@/components/admin/inbox/message-bubble";
 import { LabelsDialog } from "@/components/admin/inbox/labels-dialog";
@@ -1754,6 +1755,8 @@ export default function ChatInbox({
                 setSelectedConversation((prev) => (prev ? { ...prev, ...patch } : prev))
               }
             />
+
+            <RoutingStrip conversationId={selectedConversation.id} />
 
             {/* A thread with several clinic numbers: show one number's messages. */}
             {threadNumberCounts.size > 1 && selectedConversation && (

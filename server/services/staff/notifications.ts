@@ -156,7 +156,8 @@ function clockIn(date: Date, timeZone: string): string {
   return date.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit", timeZone });
 }
 
-/** Contact name + the branch of the number the conversation last went through. */
+/** Contact name + the branch the conversation last went through: the branch a
+ *  routed message was tagged with (branch routing), else its number's branch. */
 async function conversationInfo(conversationId: string) {
   const conv = await prisma.conversation.findUnique({
     where: { id: conversationId },
@@ -166,10 +167,10 @@ async function conversationInfo(conversationId: string) {
       whatsappPhone: true,
       user: { select: { fullName: true } },
       messages: {
-        where: { whatsappConfigId: { not: null } },
+        where: { OR: [{ whatsappConfigId: { not: null } }, { branchId: { not: null } }] },
         orderBy: { createdAt: "desc" },
         take: 1,
-        select: { whatsappConfig: { select: { branchId: true } } },
+        select: { branchId: true, whatsappConfig: { select: { branchId: true } } },
       },
     },
   });
@@ -178,7 +179,7 @@ async function conversationInfo(conversationId: string) {
     kind: conv.kind,
     name: conv.user?.fullName || conv.whatsappName || conv.whatsappPhone || "عميل",
     // Website chats / untagged history have no number → no branch.
-    branchId: conv.messages[0]?.whatsappConfig?.branchId ?? null,
+    branchId: conv.messages[0]?.branchId ?? conv.messages[0]?.whatsappConfig?.branchId ?? null,
   };
 }
 

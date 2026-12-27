@@ -17,6 +17,11 @@ import {
   type InternalNoteItem,
 } from "@/server/services/inbox";
 import { notifyColleagueEscalation } from "@/server/services/staff/notifications";
+import {
+  getConversationRouting,
+  routeConversation,
+  type ConversationRouting,
+} from "@/server/services/agentRouting";
 
 // Inbox utilities — write side. Every action resolves the clinic from the
 // request host (never the caller), requires `messages`, and checks that the
@@ -54,6 +59,30 @@ export async function fetchInboxTeammates(): Promise<InboxTeammate[]> {
   const ctx = await inboxContext();
   if (!ctx) return [];
   return listInboxTeammates(ctx.clinic.id);
+}
+
+// ─── Branch routing ──────────────────────────────────────────────────────────
+
+/** Which branch's AI agent holds the chat (branch routing), and where it can
+ *  be moved. `enabled: false` when the clinic doesn't route. */
+export async function fetchConversationRouting(
+  conversationId: string
+): Promise<ConversationRouting | null> {
+  const ctx = await inboxContext();
+  if (!ctx || !(await ownConversation(ctx, conversationId))) return null;
+  return getConversationRouting(ctx.clinic.id, conversationId);
+}
+
+/** Hands the chat to a branch's AI agent, or back to reception (null). */
+export async function moveConversationToBranch(
+  conversationId: string,
+  branchId: string | null
+): Promise<InboxActionResult> {
+  const ctx = await inboxContext();
+  if (!ctx) return fail("غير مصرح");
+  if (!(await ownConversation(ctx, conversationId))) return fail("المحادثة غير موجودة");
+  const res = await routeConversation(ctx.clinic.id, conversationId, branchId);
+  return res.ok ? { ok: true } : fail(res.error);
 }
 
 // ─── Pins (per user) ─────────────────────────────────────────────────────────

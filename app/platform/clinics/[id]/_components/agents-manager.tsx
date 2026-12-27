@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Bot, Clock, Pencil, Plus, Trash2 } from "lucide-react";
+import { Bot, Building2, Clock, GitBranch, Pencil, Phone, Plus, Trash2 } from "lucide-react";
 import { DayOfWeek } from "@prisma/client";
 import Modal from "@/components/admin/modal";
 import { Alert } from "@/components/ui/alert";
@@ -17,8 +17,16 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Hint } from "@/components/ui/tooltip";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   createClinicAiAgentAction,
   deleteClinicAiAgentAction,
+  setClinicBranchRoutingAction,
   updateClinicAiAgentAction,
 } from "@/server/actions/platformAiAgents";
 
@@ -28,6 +36,17 @@ export interface AiAgentShiftView {
   dayOfWeek: DayOfWeek;
   startTime: string;
   endTime: string;
+}
+
+export type AgentScope = "CLINIC" | "NUMBERS" | "RECEPTION" | "BRANCHES";
+export type AgentBranchAccess = "OWN_BRANCH" | "ALL_BRANCHES";
+
+export interface AgentInstructionsView {
+  about: string;
+  rules: string;
+  restrictions: string;
+  workflow: string;
+  specialCases: string;
 }
 
 export interface AiAgentView {
@@ -40,9 +59,93 @@ export interface AiAgentView {
   hours: AiAgentShiftView[];
   dailyUnitCap: number | null;
   dailyUnitCapPerConversation: number | null;
+  scope: AgentScope;
+  branchAccess: AgentBranchAccess;
+  instructions: AgentInstructionsView;
+  numberIds: string[];
+  branchIds: string[];
   onShiftNow: boolean;
   unitsLast24h: number;
   unitsLast30d: number;
+}
+
+/** A WhatsApp number or branch an agent can be linked to. */
+export interface AgentLinkOption {
+  id: string;
+  label: string;
+  branchName?: string | null;
+}
+
+const SCOPES: { key: AgentScope; label: string; hint: string }[] = [
+  {
+    key: "CLINIC",
+    label: "عام للعيادة",
+    hint: "يردّ على الأرقام التي ليس لها موظف خاص، وعلى محادثة الموقع.",
+  },
+  {
+    key: "NUMBERS",
+    label: "مرتبط بأرقام واتساب",
+    hint: "يردّ فقط على الرسائل التي تصل إلى الأرقام المختارة، ويتذكّر محادثاتها فقط.",
+  },
+  {
+    key: "RECEPTION",
+    label: "الاستقبال (توجيه الفروع)",
+    hint: "مع تفعيل توجيه الفروع: يجيب الأسئلة العامة ويحوّل المريض لفرعه. لا يحجز.",
+  },
+  {
+    key: "BRANCHES",
+    label: "موظف فرع (توجيه الفروع)",
+    hint: "مع تفعيل توجيه الفروع: يكمل مع المريض بعد تحويله إلى فرعه.",
+  },
+];
+
+const SCOPE_LABEL = Object.fromEntries(SCOPES.map((s) => [s.key, s.label])) as Record<
+  AgentScope,
+  string
+>;
+
+const INSTRUCTION_FIELDS: {
+  key: keyof AgentInstructionsView;
+  label: string;
+  placeholder: string;
+}[] = [
+  {
+    key: "about",
+    label: "معلومات عن المكان الذي يعمل له",
+    placeholder:
+      "مثال: هذا الفرع يُقدَّم باسم «عيادة سمايل للأسنان»، متخصص في التقويم وزراعة الأسنان…",
+  },
+  {
+    key: "rules",
+    label: "قواعد يجب اتباعها",
+    placeholder: "مثال: اعرض باقة التبييض قبل أي حجز تنظيف…",
+  },
+  { key: "restrictions", label: "ممنوعات", placeholder: "مثال: لا تعد المريض بخصم إضافي…" },
+  {
+    key: "workflow",
+    label: "طريقة سير المحادثة والحجز",
+    placeholder: "مثال: اسأل عن سن المريض أولاً قبل اقتراح الطبيب…",
+  },
+  {
+    key: "specialCases",
+    label: "حالات خاصة",
+    placeholder: "مثال: إذا كانت الحالة طارئة ← أعطه رقم الطوارئ في الفرع فوراً…",
+  },
+];
+
+const EMPTY_INSTRUCTIONS: AgentInstructionsView = {
+  about: "",
+  rules: "",
+  restrictions: "",
+  workflow: "",
+  specialCases: "",
+};
+
+/** Whether the agent works for one branch (and so the branch switch applies). */
+function hasBranch(scope: AgentScope, numberIds: string[], numbers: AgentLinkOption[]): boolean {
+  if (scope === "BRANCHES") return true;
+  if (scope !== "NUMBERS") return false;
+  return numberIds.some((id) => numbers.find((n) => n.id === id)?.branchName);
 }
 
 const DAYS: { key: DayOfWeek; label: string }[] = [
@@ -83,16 +186,43 @@ function hoursSummary(agent: AiAgentView): string {
 export default function AgentsManager({
   clinicId,
   agents,
+  numbers,
+  branches,
+  branchRouting,
 }: {
   /** The clinic these agents belong to. Named explicitly because the console
       runs on the root domain, where there is no tenant to infer from the host. */
   clinicId: string;
   agents: AiAgentView[];
+  /** What an agent can be linked to. */
+  numbers: AgentLinkOption[];
+  branches: AgentLinkOption[];
+  branchRouting: boolean;
 }) {
   const router = useRouter();
   const confirm = useConfirm();
   // null = closed, "new" = create, otherwise the agent being edited.
   const [editing, setEditing] = useState<AiAgentView | "new" | null>(null);
+  const [routing, setRouting] = useState(branchRouting);
+  const [routingPending, startRouting] = useTransition();
+  const [routingError, setRoutingError] = useState<string | null>(null);
+
+  function toggleRouting(enabled: boolean) {
+    setRouting(enabled);
+    setRoutingError(null);
+    startRouting(async () => {
+      const res = await setClinicBranchRoutingAction(clinicId, enabled);
+      if (!res.ok) {
+        setRouting(!enabled);
+        setRoutingError(res.error);
+        return;
+      }
+      router.refresh();
+    });
+  }
+
+  const nameOf = (list: AgentLinkOption[], id: string) =>
+    list.find((o) => o.id === id)?.label ?? "—";
 
   async function remove(agent: AiAgentView) {
     const deleted = await confirm({
@@ -104,13 +234,34 @@ export default function AgentsManager({
     if (deleted) router.refresh();
   }
 
+  const hasReception = agents.some((a) => a.scope === "RECEPTION" && a.isActive);
+
   return (
     <div className="space-y-4">
+      <div className="space-y-2 rounded-xl border border-border p-3">
+        <label className={checkRowCls}>
+          <Switch checked={routing} onCheckedChange={toggleRouting} disabled={routingPending} />
+          <GitBranch className="h-4 w-4 text-muted-foreground" />
+          توجيه الفروع
+        </label>
+        <p className={hintCls}>
+          الأرقام التي ليس لها موظف خاص يردّ عليها موظف «الاستقبال»: يجيب الأسئلة العامة ثم يحوّل
+          المريض إلى موظف الفرع الذي يختاره، ويبقى المريض مع الفرع حتى يطلب التغيير. يرى موظفو الفرع
+          رسائل المحادثة أثناء وجودها مع فرعهم.
+        </p>
+        {routing && !hasReception && (
+          <Alert variant="warning">
+            التوجيه مفعّل بدون موظف استقبال مفعّل — لن يردّ المساعد على هذه الأرقام حتى تضيفه.
+          </Alert>
+        )}
+        {routingError && <Alert variant="destructive">{routingError}</Alert>}
+      </div>
+
       <div className="flex items-center justify-between gap-3">
         <p className={hintCls}>
           {agents.length === 0
             ? "لا يوجد موظفون آليون — لن يردّ المساعد على عملاء هذه العيادة إلى أن تضيف أول موظف."
-            : "يردّ الموظف الذي يوافق دوامه وقت الرسالة. خارج دوام الجميع لا يردّ المساعد وتُحوَّل الرسالة إلى فريق العيادة."}
+            : "رقم له موظف خاص يردّ عليه موظفه. غير ذلك: الاستقبال وموظفو الفروع عند تفعيل التوجيه، وإلا الموظف العام. خارج الدوام لا يردّ المساعد وتُحوَّل الرسالة إلى فريق العيادة."}
         </p>
         <Button onClick={() => setEditing("new")} className="flex-shrink-0">
           <Plus />
@@ -163,7 +314,29 @@ export default function AgentsManager({
               </div>
             </div>
 
-            <p className="mt-3 flex items-start gap-1.5 font-sans text-xs text-muted-foreground">
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              <Badge variant="outline">{SCOPE_LABEL[agent.scope]}</Badge>
+              {agent.scope === "NUMBERS" &&
+                agent.numberIds.map((id) => (
+                  <Badge key={id} variant="muted" className="gap-1">
+                    <Phone className="h-3 w-3" />
+                    <span dir="ltr">{nameOf(numbers, id)}</span>
+                  </Badge>
+                ))}
+              {agent.scope === "BRANCHES" &&
+                agent.branchIds.map((id) => (
+                  <Badge key={id} variant="muted" className="gap-1">
+                    <Building2 className="h-3 w-3" />
+                    {nameOf(branches, id)}
+                  </Badge>
+                ))}
+              {hasBranch(agent.scope, agent.numberIds, numbers) && (
+                <Badge variant="muted">
+                  {agent.branchAccess === "OWN_BRANCH" ? "لفرعه فقط" : "كل الفروع"}
+                </Badge>
+              )}
+            </div>
+            <p className="mt-2 flex items-start gap-1.5 font-sans text-xs text-muted-foreground">
               <Clock className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
               {hoursSummary(agent)}
             </p>
@@ -198,6 +371,8 @@ export default function AgentsManager({
           // Remount per agent so the form state starts from that agent's values.
           key={editing === "new" ? "new" : editing.id}
           clinicId={clinicId}
+          numbers={numbers}
+          branches={branches}
           agent={editing === "new" ? null : editing}
           onClose={() => setEditing(null)}
           onDone={() => {
@@ -277,17 +452,65 @@ function initialDays(agent: AiAgentView | null): Record<DayOfWeek, DayState> {
   return days;
 }
 
+/** A checkbox list of numbers or branches to link the agent to. */
+function LinkPicker({
+  options,
+  selected,
+  onChange,
+  empty,
+}: {
+  options: AgentLinkOption[];
+  selected: string[];
+  onChange: (ids: string[]) => void;
+  empty: string;
+}) {
+  if (options.length === 0) return <p className={hintCls}>{empty}</p>;
+  return (
+    <div className="grid grid-cols-1 gap-2 rounded-xl border border-border p-3 sm:grid-cols-2">
+      {options.map((o) => (
+        <label key={o.id} className={checkRowCls}>
+          <Checkbox
+            checked={selected.includes(o.id)}
+            onCheckedChange={(v) =>
+              onChange(v === true ? [...selected, o.id] : selected.filter((id) => id !== o.id))
+            }
+          />
+          <span dir="ltr" className="text-start">
+            {o.label}
+          </span>
+          {o.branchName !== undefined && (
+            <span className="text-muted-foreground">· {o.branchName ?? "العيادة"}</span>
+          )}
+        </label>
+      ))}
+    </div>
+  );
+}
+
 function AgentModal({
   clinicId,
+  numbers,
+  branches,
   agent,
   onClose,
   onDone,
 }: {
   clinicId: string;
+  numbers: AgentLinkOption[];
+  branches: AgentLinkOption[];
   agent: AiAgentView | null;
   onClose: () => void;
   onDone: () => void;
 }) {
+  const [scope, setScope] = useState<AgentScope>(agent?.scope ?? "CLINIC");
+  const [numberIds, setNumberIds] = useState<string[]>(agent?.numberIds ?? []);
+  const [branchIds, setBranchIds] = useState<string[]>(agent?.branchIds ?? []);
+  const [ownBranchOnly, setOwnBranchOnly] = useState(
+    (agent?.branchAccess ?? "OWN_BRANCH") === "OWN_BRANCH"
+  );
+  const [instructions, setInstructions] = useState<AgentInstructionsView>(
+    agent?.instructions ?? EMPTY_INSTRUCTIONS
+  );
   const [name, setName] = useState(agent?.name ?? "");
   const [jobTitle, setJobTitle] = useState(agent?.jobTitle ?? "");
   const [persona, setPersona] = useState(agent?.persona ?? "");
@@ -316,6 +539,11 @@ function AgentModal({
       alwaysOn,
       dailyUnitCap,
       dailyUnitCapPerConversation: perConversationCap,
+      scope,
+      branchAccess: ownBranchOnly ? "OWN_BRANCH" : "ALL_BRANCHES",
+      instructions,
+      numberIds,
+      branchIds,
       hours: DAYS.filter((d) => days[d.key].on).map((d) => ({
         dayOfWeek: d.key,
         startTime: days[d.key].allDay ? ALL_DAY : days[d.key].startTime,
@@ -373,6 +601,53 @@ function AgentModal({
           </div>
         </div>
 
+        <div className="space-y-2">
+          <Label className={labelCls}>يردّ على</Label>
+          <Select value={scope} onValueChange={(v) => setScope(v as AgentScope)}>
+            <SelectTrigger aria-label="يردّ على">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {SCOPES.map((s) => (
+                <SelectItem key={s.key} value={s.key}>
+                  {s.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className={hintCls}>{SCOPES.find((s) => s.key === scope)?.hint}</p>
+          {scope === "NUMBERS" && (
+            <LinkPicker
+              options={numbers}
+              selected={numberIds}
+              onChange={setNumberIds}
+              empty="لا توجد أرقام واتساب مربوطة لهذه العيادة."
+            />
+          )}
+          {scope === "BRANCHES" && (
+            <LinkPicker
+              options={branches}
+              selected={branchIds}
+              onChange={setBranchIds}
+              empty="لا توجد فروع مفعّلة لهذه العيادة."
+            />
+          )}
+          {hasBranch(scope, numberIds, numbers) && (
+            <div className="space-y-1">
+              <label className={checkRowCls}>
+                <Switch checked={ownBranchOnly} onCheckedChange={setOwnBranchOnly} />
+                يعمل لفرعه فقط
+              </label>
+              <p className={hintCls}>
+                {ownBranchOnly
+                  ? "يحجز ويعرض الخدمات والأسعار والسجلات لفرعه فقط، ولأي فرع آخر يعطي المريض بيانات التواصل معه (أو يعرض التحويل عند تفعيل التوجيه)."
+                  : "يمكنه خدمة كل الفروع، لكن فرعه هو الافتراضي لأي سؤال ما لم يحدد المريض غيره."}
+                {scope === "NUMBERS" && " الفرع هو فرع الرقم الذي وصلت عليه الرسالة."}
+              </p>
+            </div>
+          )}
+        </div>
+
         <div className="space-y-1.5">
           <Label htmlFor="agent-persona" className={labelCls}>
             الشخصية وأسلوب الحديث <span className="text-muted-foreground">(اختياري)</span>
@@ -386,9 +661,38 @@ function AgentModal({
             className="resize-y leading-relaxed"
           />
           <p className={hintCls}>
-            تحدّد النبرة والأسلوب فقط — قواعد العيادة وطريقة الشغل مكانها قسم «تعليمات المساعد» أسفل
-            الصفحة. {persona.length} حرف
+            تحدّد النبرة والأسلوب فقط — القواعد وطريقة الشغل مكانها التعليمات أدناه.{" "}
+            {persona.length} حرف
           </p>
+        </div>
+
+        <div className="space-y-2">
+          <Label className={labelCls}>
+            تعليمات هذا الموظف <span className="text-muted-foreground">(اختياري)</span>
+          </Label>
+          <p className={hintCls}>
+            تُضاف إلى «تعليمات المساعد» العامة للعيادة ولا تحلّ محلها، وعند التعارض تُقدَّم تعليمات
+            الموظف. اترك الحقل فارغاً ليتبع تعليمات العيادة فقط.
+          </p>
+          <div className="space-y-3 rounded-xl border border-border p-3">
+            {INSTRUCTION_FIELDS.map((f) => (
+              <div key={f.key} className="space-y-1">
+                <Label htmlFor={`agent-${f.key}`} className={labelCls}>
+                  {f.label}
+                </Label>
+                <Textarea
+                  id={`agent-${f.key}`}
+                  value={instructions[f.key]}
+                  onChange={(e) =>
+                    setInstructions((prev) => ({ ...prev, [f.key]: e.target.value }))
+                  }
+                  rows={3}
+                  placeholder={f.placeholder}
+                  className="resize-y leading-relaxed"
+                />
+              </div>
+            ))}
+          </div>
         </div>
 
         <div className="space-y-2">
@@ -450,7 +754,8 @@ function AgentModal({
           )}
           <p className={hintCls}>
             الأوقات بتوقيت العيادة. إذا كان وقت النهاية قبل وقت البداية فالدوام يمتد إلى ما بعد
-            منتصف الليل. لا يمكن أن يتداخل الدوام مع دوام موظف آلي آخر مفعّل في العيادة نفسها.
+            منتصف الليل. لا يمكن أن يتداخل الدوام مع دوام موظف آلي آخر مفعّل يردّ على نفس الرسائل
+            (نفس النوع، ونفس الرقم أو الفرع).
           </p>
         </div>
 

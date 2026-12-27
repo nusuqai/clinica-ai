@@ -106,8 +106,11 @@ function emptyUsage(): CallUsage {
 
 async function buildAgent(ctx: AgentContext) {
   return createReactAgent({
-    // One cache bucket per clinic + prompt variant (patient roles / team).
-    llm: createModel({ cacheKey: `${ctx.clinicId}:${ctx.staff ? "staff" : (ctx.role ?? "guest")}` }),
+    // One cache bucket per clinic + prompt variant (patient roles / team) +
+    // agent: each agent has its own instructions and seat in the prefix.
+    llm: createModel({
+      cacheKey: `${ctx.clinicId}:${ctx.staff ? "staff" : (ctx.role ?? "guest")}:${ctx.agent?.id ?? "-"}:${ctx.seat?.homeBranch?.id ?? "-"}`,
+    }),
     tools: await getToolsForRole(ctx),
     prompt: await buildSystemPrompt(ctx),
   });

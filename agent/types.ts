@@ -31,6 +31,11 @@ export interface AgentContext {
   /** The AI employee on shift for this reply (name + persona), set by
    *  `generateAgentReply` — which never runs the agent without one. */
   agent?: AgentPersona | null;
+  /** Where that agent sits — routing, branch scope. Set with `agent`. */
+  seat?: AgentSeat | null;
+  /** The clinic WhatsApp number this reply goes out from (and the inbound came
+   *  in on) — it picks the agent and scopes its memory. Null on web. */
+  numberId?: string | null;
   /**
    * Set when a clinic MEMBER is talking to the team assistant (#89) — from their
    * own WhatsApp or the dashboard bubble. Switches the agent to the staff prompt
@@ -68,6 +73,38 @@ export interface AgentPersona {
   jobTitle: string | null;
   /** Clinic-written tone/style instructions; may be empty. */
   persona: string;
+  /** The agent's own instructions (same five fields as ClinicAiProfile). They
+   *  extend the clinic's and win where they differ; empty fields add nothing. */
+  instructions: AgentInstructions;
+}
+
+export interface AgentInstructions {
+  about: string;
+  rules: string;
+  restrictions: string;
+  workflow: string;
+  specialCases: string;
+}
+
+/**
+ * Where the agent answering this reply sits (server/services/agentRouting.ts):
+ *   general   — a CLINIC agent (a number with no agent of its own, or web).
+ *   number    — a NUMBERS agent of the number the message came to.
+ *   reception — branch routing's front desk: answers, routes, never books.
+ *   branch    — branch routing: the agent of the branch the chat is with.
+ */
+export interface AgentSeat {
+  kind: "general" | "number" | "reception" | "branch";
+  /** The branch this agent works for (a branch agent's branch, or the branch
+   *  of a number agent's number); null = the whole clinic. */
+  homeBranch: { id: string; name: string } | null;
+  /** true = may act and read records for homeBranch only (OWN_BRANCH). */
+  ownBranchOnly: boolean;
+  /** Branch routing is on for this reply: the agent can hand the patient to
+   *  another branch (or back to reception) with transfer_to_branch. */
+  routing: boolean;
+  /** Set on the turn a patient was just handed over: who handed them, and why. */
+  handoff?: { fromName: string; note: string | null } | null;
 }
 
 /**

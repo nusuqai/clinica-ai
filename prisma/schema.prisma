@@ -274,12 +274,20 @@ model Clinic {
   // Max services (AppointmentItem rows) per appointment. null = unlimited,
   // 1 = single-service bookings. See docs/services-and-packages.md.
   maxServicesPerAppointment Int?
+  // Branch routing (set by the platform team): a message on a number with no
+  // AI agent of its own is answered by the RECEPTION agent, which hands the
+  // patient to a BRANCHES agent of the branch they pick. See
+  // server/services/agentRouting.ts.
+  branchRouting             Boolean                       @default(false)
   messages                  Message[]
   escalations               Escalation[]
   members                   ClinicMember[]
   roles                     ClinicRole[]
   aiAgents                  AiAgent[]
   aiAgentHours              AiAgentHours[]
+  aiAgentNumbers            AiAgentNumber[]
+  aiAgentBranches           AiAgentBranch[]
+  conversationMemories      ConversationMemory[]
   branches                  Branch[]
   phones                    ClinicPhone[]
   socials                   ClinicSocial[]
@@ -412,6 +420,9 @@ model Branch {
   patientPackages   PatientPackage[]
   operations        Operation[]
   homePatients      ClinicMember[]       @relation("MemberHomeBranch")
+  aiAgents          AiAgentBranch[]
+  routedChats       Conversation[]       @relation("ConversationRoutedBranch")
+  routedMessages    Message[]            @relation("MessageRoutedBranch")
 
   @@index([clinicId])
   @@map("branches")
@@ -552,13 +563,16 @@ model WhatsappConfig {
   createdAt             DateTime         @default(now())
   updatedAt             DateTime         @updatedAt
 
-  clinic             Clinic               @relation(fields: [clinicId], references: [id], onDelete: Cascade)
-  branch             Branch?              @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  clinic             Clinic                @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  branch             Branch?               @relation(fields: [branchId], references: [id], onDelete: SetNull)
   messages           Message[]
   historySync        WhatsappHistorySync?
   memberLinks        MemberWhatsappLink[]
   campaigns          CampaignNumber[]
   campaignRecipients CampaignRecipient[]
+  aiAgents           AiAgentNumber[]
+  summaries          ConversationSummary[]
+  memories           ConversationMemory[]
 
   @@index([clinicId])
   @@index([branchId])
@@ -679,16 +693,16 @@ model ClinicMemberBranch {
 // silent and an escalation is raised for the human staff — see
 // server/services/aiAgents.ts.
 model AiAgent {
-  id                          String   @id @default(uuid()) @db.Uuid
-  clinicId                    String   @db.Uuid
+  id                          String              @id @default(uuid()) @db.Uuid
+  clinicId                    String              @db.Uuid
   name                        String
   jobTitle                    String?
   // Free-form tone/style instructions. Injected into the system prompt as style
   // guidance only — it never overrides the agent's rules.
-  persona                     String   @default("") @db.Text
-  isActive                    Boolean  @default(true)
+  persona                     String              @default("") @db.Text
+  isActive                    Boolean             @default(true)
   // true → on shift 24/7 and `hours` is ignored.
-  alwaysOn                    Boolean  @default(false)
+  alwaysOn                    Boolean             @default(false)
   // Usage limits, both counted in units (1 unit = 1 reply) over a ROLLING 24
   // hours and both null = unlimited. Once a cap is reached the agent stays
   // silent and the chat is escalated to the human staff until the window frees.
@@ -697,17 +711,85 @@ model AiAgent {
   //                                 single chatty patient can't drain the cap.
   dailyUnitCap                Int?
   dailyUnitCapPerConversation Int?
-  createdAt                   DateTime @default(now())
-  updatedAt                   DateTime @updatedAt
+  // Which messages this agent answers — see AiAgentScope. NUMBERS agents list
+  // their numbers in `numbers`, BRANCHES agents their branches in `branches`.
+  scope                       AiAgentScope        @default(CLINIC)
+  // For an agent tied to one branch (a BRANCHES agent, or a NUMBERS agent on a
+  // branch's number): OWN_BRANCH = acts and reads records for that branch only,
+  // ALL_BRANCHES = may act anywhere, but that branch is its default.
+  branchAccess                AiAgentBranchAccess @default(OWN_BRANCH)
+  // The agent's own instructions, same five fields as ClinicAiProfile. They
+  // EXTEND the clinic's (rendered after them, and win where they differ).
+  about                       String              @default("") @db.Text
+  rules                       String              @default("") @db.Text
+  restrictions                String              @default("") @db.Text
+  workflow                    String              @default("") @db.Text
+  specialCases                String              @default("") @db.Text
+  createdAt                   DateTime            @default(now())
+  updatedAt                   DateTime            @updatedAt
 
-  clinic   Clinic         @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  clinic   Clinic          @relation(fields: [clinicId], references: [id], onDelete: Cascade)
   hours    AiAgentHours[]
   messages Message[]
   usage    AiUsageLog[]
+  numbers  AiAgentNumber[]
+  branches AiAgentBranch[]
 
   @@unique([clinicId, name])
   @@index([clinicId])
   @@map("ai_agents")
+}
+
+// Who an AI agent answers (AiAgent.scope). The order a reply is resolved in:
+// the number's own NUMBERS agents → (clinic.branchRouting) the routed branch's
+// BRANCHES agents, else RECEPTION → CLINIC agents.
+enum AiAgentScope {
+  // General: numbers with no agent of their own, and the website chat.
+  CLINIC
+  // Only the WhatsApp numbers it is linked to.
+  NUMBERS
+  // Branch routing: the front desk that answers general questions and hands
+  // the patient to a branch. Never books.
+  RECEPTION
+  // Branch routing: works for the branches it is linked to.
+  BRANCHES
+}
+
+enum AiAgentBranchAccess {
+  OWN_BRANCH
+  ALL_BRANCHES
+}
+
+// A NUMBERS agent's WhatsApp numbers.
+model AiAgentNumber {
+  agentId          String @db.Uuid
+  whatsappConfigId String @db.Uuid
+  clinicId         String @db.Uuid
+
+  agent          AiAgent        @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  whatsappConfig WhatsappConfig @relation(fields: [whatsappConfigId], references: [id], onDelete: Cascade)
+  clinic         Clinic         @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  @@id([agentId, whatsappConfigId])
+  @@index([whatsappConfigId])
+  @@index([clinicId])
+  @@map("ai_agent_numbers")
+}
+
+// A BRANCHES agent's branches.
+model AiAgentBranch {
+  agentId  String @db.Uuid
+  branchId String @db.Uuid
+  clinicId String @db.Uuid
+
+  agent  AiAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  branch Branch  @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  clinic Clinic  @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  @@id([agentId, branchId])
+  @@index([branchId])
+  @@index([clinicId])
+  @@map("ai_agent_branches")
 }
 
 // One shift per day for an AI employee, on the clinic's wall clock (same
@@ -1587,42 +1669,45 @@ model AppointmentAttachment {
 }
 
 model Conversation {
-  id                     String           @id @default(uuid()) @db.Uuid
-  clinicId               String           @db.Uuid
-  userId                 String?          @db.Uuid
-  whatsappPhone          String?
+  id                String           @id @default(uuid()) @db.Uuid
+  clinicId          String           @db.Uuid
+  userId            String?          @db.Uuid
+  whatsappPhone     String?
   // Meta Business-Scoped User ID (BSUID). Since the WhatsApp usernames rollout,
   // contacts messaging with a username hidden phone arrive with only this id
   // (format "CC.alphanumeric") and no phone — so it, not the phone, is the
   // stable per-clinic key for those threads. Null for web + legacy WhatsApp rows.
-  whatsappUserId         String?
-  whatsappName           String?
+  whatsappUserId    String?
+  whatsappName      String?
   // True when whatsappName is the name the clinic saved for this contact in its
   // own WhatsApp phone (imported by the history sync). The contact's profile
   // name (pushName) on incoming messages then no longer overwrites it.
-  whatsappNameSaved      Boolean          @default(false)
-  channel                Channel
-  createdAt              DateTime         @default(now())
-  updatedAt              DateTime         @updatedAt
+  whatsappNameSaved Boolean          @default(false)
+  channel           Channel
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
   // The team member this conversation is assigned to (clinic-wide, everyone
   // sees it). Null = unassigned. Assigning does NOT pause the AI.
-  assignedToId           String?          @db.Uuid
-  assignedById           String?          @db.Uuid
-  assignedAt             DateTime?
+  assignedToId      String?          @db.Uuid
+  assignedById      String?          @db.Uuid
+  assignedAt        DateTime?
   // CUSTOMER = a patient/contact thread (the inbox). STAFF_ASSISTANT = a team
   // member's own chat with the team assistant (#89) — never shown in the inbox,
   // never escalated, billed as STAFF_REPLY.
-  kind                   ConversationKind @default(CUSTOMER)
-  // Agent long-term memory (#29): lasting facts about this contact (preferences,
-  // recurring concerns, things to avoid), refreshed from every new summary
-  // segment. Null until the first segment is summarized.
-  memoryProfile          String?          @db.Text
-  memoryProfileUpdatedAt DateTime?
+  kind              ConversationKind @default(CUSTOMER)
+  // Branch routing (Clinic.branchRouting): the branch whose agent holds the
+  // chat now; null = the reception agent. routedAt = when it last changed —
+  // null means never routed, so a returning patient can be sent straight to
+  // their home branch once.
+  routedBranchId    String?          @db.Uuid
+  routedAt          DateTime?
 
   clinic             Clinic                  @relation(fields: [clinicId], references: [id], onDelete: Cascade)
   user               Profile?                @relation(fields: [userId], references: [id], onDelete: Cascade)
   assignedTo         Profile?                @relation("ConversationAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
   assignedBy         Profile?                @relation("ConversationAssigner", fields: [assignedById], references: [id], onDelete: SetNull)
+  routedBranch       Branch?                 @relation("ConversationRoutedBranch", fields: [routedBranchId], references: [id], onDelete: SetNull)
+  memories           ConversationMemory[]
   messages           Message[]
   sessions           ChatSession[]
   summaries          ConversationSummary[]
@@ -1656,26 +1741,51 @@ model Conversation {
 // the conversation runs. Everything after the newest toAt is "unsummarized" and
 // goes to the agent verbatim.
 model ConversationSummary {
-  id             String   @id @default(uuid()) @db.Uuid
-  conversationId String   @db.Uuid
-  clinicId       String   @db.Uuid
-  fromMessageId  String   @db.Uuid
-  toMessageId    String   @db.Uuid
-  fromAt         DateTime
+  id               String   @id @default(uuid()) @db.Uuid
+  conversationId   String   @db.Uuid
+  clinicId         String   @db.Uuid
+  // The number whose messages this segment covers: memory is kept per number,
+  // so one number's agent never reads another's. Null on the website chat.
+  whatsappConfigId String?  @db.Uuid
+  fromMessageId    String   @db.Uuid
+  toMessageId      String   @db.Uuid
+  fromAt           DateTime
   // createdAt of the last message covered — the boundary for "unsummarized".
-  toAt           DateTime
-  messageCount   Int
-  content        String   @db.Text
-  model          String
-  createdAt      DateTime @default(now())
+  toAt             DateTime
+  messageCount     Int
+  content          String   @db.Text
+  model            String
+  createdAt        DateTime @default(now())
 
-  clinic       Clinic       @relation(fields: [clinicId], references: [id], onDelete: Cascade)
-  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  clinic         Clinic          @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  conversation   Conversation    @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  whatsappConfig WhatsappConfig? @relation(fields: [whatsappConfigId], references: [id], onDelete: Cascade)
 
   @@unique([conversationId, toMessageId])
-  @@index([conversationId, toAt])
+  @@index([conversationId, whatsappConfigId, toAt])
   @@index([clinicId])
   @@map("conversation_summaries")
+}
+
+// Agent long-term memory (#29) of one conversation on one number: lasting facts
+// about the contact (preferences, recurring concerns, things to avoid),
+// refreshed from every new summary segment of that number. whatsappConfigId
+// null = the website chat.
+model ConversationMemory {
+  id               String   @id @default(uuid()) @db.Uuid
+  conversationId   String   @db.Uuid
+  clinicId         String   @db.Uuid
+  whatsappConfigId String?  @db.Uuid
+  profile          String   @db.Text
+  updatedAt        DateTime @updatedAt
+
+  conversation   Conversation    @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  clinic         Clinic          @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  whatsappConfig WhatsappConfig? @relation(fields: [whatsappConfigId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, whatsappConfigId])
+  @@index([clinicId])
+  @@map("conversation_memories")
 }
 
 model ChatSession {
@@ -1783,8 +1893,12 @@ model Message {
   // message isn't one we stored — the reply is still kept, just without a link.
   // Distinct from reactions, which attach to their target via metadata.
   replyToId         String?         @db.Uuid
+  // Branch routing: the branch the chat was with when this message came in /
+  // went out. Staff of that branch see it, as if it came through their number.
+  branchId          String?         @db.Uuid
 
   aiAgent           AiAgent?           @relation(fields: [aiAgentId], references: [id], onDelete: SetNull)
+  branch            Branch?            @relation("MessageRoutedBranch", fields: [branchId], references: [id], onDelete: SetNull)
   whatsappConfig    WhatsappConfig?    @relation(fields: [whatsappConfigId], references: [id], onDelete: SetNull)
   replyTo           Message?           @relation("MessageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
   replies           Message[]          @relation("MessageReplies")
@@ -1806,6 +1920,7 @@ model Message {
   // The history import's "already stored?" check, across the whole clinic.
   @@index([clinicId, whatsappMessageId])
   @@index([conversationId, whatsappConfigId, createdAt])
+  @@index([conversationId, branchId])
   @@index([replyToId])
   // Serves the processor's "unprocessed user messages in this session" read and
   // the "is there an undelivered reply to resume" resume-check.

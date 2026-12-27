@@ -3,6 +3,7 @@ import { lastUsedWhatsappConfigId } from "@/lib/whatsapp/transport";
 import {
   conversationScopeWhere,
   messageScopeWhere,
+  sendableNumberIds,
   type InboxNumberScope,
 } from "@/lib/inbox-scope";
 import { prisma } from "@/lib/prisma";
@@ -616,7 +617,7 @@ export async function getConversationDetail(
       listConversationReminders(c.id, me),
       listOpenConversationAlerts(c.id),
       c.channel === Channel.WHATSAPP
-        ? lastUsedWhatsappConfigId(c.id, undefined, scope)
+        ? lastUsedWhatsappConfigId(c.id, undefined, await sendableNumberIds(scope, c.id))
         : Promise.resolve(null),
       c.channel === Channel.WHATSAPP
         ? prisma.message.groupBy({
@@ -624,7 +625,8 @@ export async function getConversationDetail(
             where: {
               conversationId: c.id,
               senderType: SenderType.USER,
-              whatsappConfigId: scope === null ? { not: null } : { in: [...scope] },
+              whatsappConfigId: { not: null },
+              ...messageScopeWhere(scope),
             },
             _max: { createdAt: true },
           })
@@ -634,7 +636,8 @@ export async function getConversationDetail(
             by: ["whatsappConfigId"],
             where: {
               conversationId: c.id,
-              whatsappConfigId: scope === null ? { not: null } : { in: [...scope] },
+              whatsappConfigId: { not: null },
+              ...messageScopeWhere(scope),
             },
             _count: { _all: true },
           })

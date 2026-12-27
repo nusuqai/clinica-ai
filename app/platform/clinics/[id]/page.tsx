@@ -186,10 +186,16 @@ async function AgentsTab({ clinicId }: { clinicId: string }) {
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
       <FigureGroup
         title="الموظفون الآليون"
-        hint="لكل موظف اسم وشخصية ودوام. خارج الدوام — أو بلا موظفين — لا يردّ المساعد وتُحوَّل الرسالة لفريق العيادة."
+        hint="لكل موظف اسم وشخصية ودوام وتعليماته الخاصة، ويمكن ربطه بأرقام واتساب أو بفروع. خارج الدوام — أو بلا موظفين — لا يردّ المساعد وتُحوَّل الرسالة لفريق العيادة."
         className="xl:col-span-3"
       >
-        <AgentsManager clinicId={clinicId} agents={clinics[0]?.agents ?? []} />
+        <AgentsManager
+          clinicId={clinicId}
+          agents={clinics[0]?.agents ?? []}
+          numbers={clinics[0]?.numbers ?? []}
+          branches={clinics[0]?.branches ?? []}
+          branchRouting={clinics[0]?.branchRouting ?? false}
+        />
       </FigureGroup>
       <div className="xl:col-span-2">
         <AiSettingsForm
@@ -206,7 +212,7 @@ async function AgentsTab({ clinicId }: { clinicId: string }) {
       </div>
       <FigureGroup
         title="تعليمات المساعد"
-        hint="تعليمات خاصة بهذه العيادة يتبعها كل الموظفين الآليين فيها، وتُضاف بعد القواعد العامة للمنصة. الشخصية (الأسلوب) تبقى لكل موظف. لا تتجاوز قواعد الأمان والبيانات، ولا يراها مدير العيادة."
+        hint="تعليمات خاصة بهذه العيادة يتبعها كل الموظفين الآليين فيها، وتُضاف بعد القواعد العامة للمنصة. لكل موظف شخصيته وتعليماته الخاصة التي تُضاف بعدها. لا تتجاوز قواعد الأمان والبيانات، ولا يراها مدير العيادة."
         className="xl:col-span-5"
       >
         <div className="max-w-3xl">

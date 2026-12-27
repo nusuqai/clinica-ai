@@ -13,6 +13,8 @@ import { registerInClinicTool } from "./registration";
 import { claimWebLoginTool } from "./claim";
 import { isSoloClinic } from "@/server/services/clinic-kind";
 import { getStaffTools } from "./staff";
+import { transferTool } from "./transfer";
+import { applyBranchGuard } from "./branchGuard";
 
 // A solo-doctor clinic has one doctor, so there is nothing to list or search
 // by specialty — withheld so the model never starts a "which doctor / which
@@ -23,13 +25,40 @@ const SOLO_HIDDEN_TOOLS = new Set([
   "list_specialties",
 ]);
 
+// Branch routing's reception agent answers and routes, but never books or
+// changes anything: booking is the branch agent's job (it knows the branch's
+// doctors, slots and prices). Reading records and replying to a reminder stay.
+const RECEPTION_HIDDEN_TOOLS = new Set([
+  "book_appointment",
+  "book_order_appointment",
+  "cancel_appointment",
+  "reschedule_appointment",
+  "request_package",
+  "request_operation",
+]);
+
 /**
  * Returns EXACTLY the tools the actor's role may use. Out-of-role tools are
- * never constructed, so the model cannot see or call them.
+ * never constructed, so the model cannot see or call them. Then the agent's
+ * seat (agentRouting) narrows them: reception can't book, a "this branch only"
+ * agent is held to its branch, and with branch routing on the agent can hand
+ * the patient over (transfer_to_branch).
  */
 export async function getToolsForRole(ctx: AgentContext): Promise<DynamicStructuredTool[]> {
   // A clinic member talking to the team assistant (#89): their own tool set.
   if (ctx.staff) return getStaffTools(ctx);
+  const tools = await roleTools(ctx);
+  const seat = ctx.seat;
+  const seated = seat?.kind === "reception"
+    ? tools.filter((t) => !RECEPTION_HIDDEN_TOOLS.has(t.name))
+    : tools;
+  return [
+    ...applyBranchGuard(seated, ctx),
+    ...(seat?.routing ? [transferTool(ctx)] : []),
+  ];
+}
+
+async function roleTools(ctx: AgentContext): Promise<DynamicStructuredTool[]> {
   const solo = await isSoloClinic(ctx.clinicId).catch(() => false);
   const common = commonTools(ctx.clinicId).filter((t) => !solo || !SOLO_HIDDEN_TOOLS.has(t.name));
   const base = [
