@@ -114,8 +114,13 @@ export interface VoiceMessageMetadata {
  */
 export interface MediaAttachmentMetadata {
   kind: "image" | "video" | "audio" | "document" | "sticker";
-  /** Object path in the patient-media bucket (not a URL — signed on demand). */
-  storagePath: string;
+  /** Object path in the patient-media bucket (not a URL — signed on demand).
+   *  Absent while `remote`: the file is still only on WhatsApp. */
+  storagePath?: string;
+  /** Not stored by us yet (imported history, media sent from the clinic's
+   *  phone): staff download it on demand — through Evolution, from WhatsApp —
+   *  and it's stored then. */
+  remote?: true;
   mimeType: string;
   /** Original filename, for documents. */
   filename?: string;

@@ -147,7 +147,7 @@ export async function getClinicEvolutionStatusAction(input: {
   return evolutionStatusFor(platformManager(input.clinicId), input.configId);
 }
 
-/** Starts a number's chat-history import: a fresh 90 days, or resume a stopped one. */
+/** Starts a number's chat-history import: all of it afresh, or resume a stopped one. */
 export async function syncClinicEvolutionHistoryAction(input: {
   clinicId: string;
   configId: string;

@@ -11,6 +11,7 @@ import { MARKETING_LIMIT_RETRY_HOURS, formatAddress } from "@/lib/campaigns/shar
 import { DELIVERY_RANK, type DeliveryUpdate } from "@/lib/whatsapp/status";
 import { addOptOut, removeOptOut } from "@/server/services/campaigns/optOut";
 import { refundCampaignUnits } from "@/server/services/aiCredit";
+import { attachHiddenId } from "@/server/services/conversationMerge";
 
 /**
  * Delivery receipts from either provider (Meta `statuses`, Evolution
@@ -44,6 +45,8 @@ async function applyOne(clinicId: string, u: DeliveryUpdate): Promise<void> {
     select: {
       id: true,
       deliveryStatus: true,
+      conversationId: true,
+      conversation: { select: { whatsappUserId: true } },
       campaignRecipient: {
         select: {
           id: true,
@@ -57,6 +60,14 @@ async function applyOne(clinicId: string, u: DeliveryUpdate): Promise<void> {
     },
   });
   if (!message) return;
+  // The receipt names the contact's hidden id: tie it to this (phone) thread
+  // now, so their reply — which WhatsApp may send by hidden id only — lands
+  // here instead of opening a second conversation.
+  if (u.contactLid && !message.conversation.whatsappUserId) {
+    await attachHiddenId(clinicId, message.conversationId, u.contactLid).catch((e) =>
+      console.error("[status] failed to attach hidden id:", e)
+    );
+  }
 
   if (u.state === "FAILED") {
     // A failure after acceptance only counts while the message wasn't seen yet.

@@ -529,6 +529,18 @@ model WhatsappConfig {
   accessTokenCipher     String?
   // EVOLUTION: the instance name on the Evolution server (one per clinic).
   evolutionInstanceName String?          @unique
+  // EVOLUTION: the phone's chat-history upload after linking (the phone sends
+  // its history to the new linked device in chunks; lib/evolution/config.ts
+  // trackHistoryUpload). historyLinkedAt = when the current link started —
+  // messages dated before it are history. historyReceived = how many of those
+  // Evolution held at the last check, historyGrewAt = when that last grew.
+  // historyUploadedAt = the count held still long enough: done (the history
+  // import may start); null while the phone is still sending. All null for a
+  // number that isn't EVOLUTION.
+  historyLinkedAt       DateTime?
+  historyReceived       Int              @default(0)
+  historyGrewAt         DateTime?
+  historyUploadedAt     DateTime?
   // Unguessable token embedded in this clinic's unique callback URL
   // (…/api/meta/whatsapp/webhook/{token} or …/api/evolution/webhook/{token}).
   // Routes inbound events to the clinic and, in lieu of signature
@@ -565,7 +577,8 @@ model WhatsappHistorySync {
   // fresh start gets a new one, so a stale run that's still winding down
   // can't overwrite the new state.
   runId            String            @db.Uuid
-  // Import messages sent after this moment (start time − 90 days).
+  // Import messages sent after this moment (the epoch: all the history the
+  // phone sent).
   since            DateTime
   // The chats (remote JIDs) to import, fixed when the sync first lists them;
   // null until listed.

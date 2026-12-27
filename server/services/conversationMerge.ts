@@ -103,3 +103,27 @@ export async function mergeConversations(aId: string, bId: string): Promise<stri
     { timeout: 30_000 }
   );
 }
+
+/**
+ * Records a contact's hidden-number id (`…@lid`) on a conversation that has
+ * none yet. If another conversation already holds that id, it's the same
+ * person: the two are merged.
+ */
+export async function attachHiddenId(
+  clinicId: string,
+  conversationId: string,
+  lidJid: string
+): Promise<void> {
+  const other = await prisma.conversation.findUnique({
+    where: { clinicId_whatsappUserId: { clinicId, whatsappUserId: lidJid } },
+    select: { id: true },
+  });
+  if (other) {
+    if (other.id !== conversationId) await mergeConversations(conversationId, other.id);
+    return;
+  }
+  await prisma.conversation.updateMany({
+    where: { id: conversationId, clinicId, whatsappUserId: null },
+    data: { whatsappUserId: lidJid },
+  });
+}

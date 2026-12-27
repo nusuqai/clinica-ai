@@ -149,6 +149,28 @@ export interface InboundEnvelope {
   /** The clinic's WhatsApp sender id this arrived on — routes to a clinic. */
   phoneNumberId: string;
   message: InboundWhatsAppMessage;
+  /**
+   * When WhatsApp says it was sent (null if the payload has no time). Stored as
+   * the message's time, so one delivered late — a webhook retried after the app
+   * was down, a phone reconnecting — still sits where it was sent in the thread.
+   */
+  sentAt: Date | null;
+}
+
+/** A unix time in seconds (number or numeric string) → Date; null if absent. */
+export function unixTime(value: unknown): Date | null {
+  const ts = Number(value);
+  return Number.isFinite(ts) && ts > 0 ? new Date(ts * 1000) : null;
+}
+
+/**
+ * The time to store an inbound message at: WhatsApp's send time, but never in
+ * the future (a skewed clock must not pin it below newer messages). Null when
+ * unknown — the database's "now" then applies.
+ */
+export function storedAt(sentAt: Date | null, now = new Date()): Date | null {
+  if (!sentAt) return null;
+  return sentAt.getTime() > now.getTime() ? now : sentAt;
 }
 
 function classify(msg: Record<string, unknown>): InboundWhatsAppMessage {
@@ -337,6 +359,7 @@ export function parseWebhookPayload(payload: Record<string, unknown>): InboundEn
           quotedWamid,
           phoneNumberId,
           message,
+          sentAt: unixTime(msg.timestamp),
         });
       }
     }

@@ -8,7 +8,7 @@ import { importChatHistory } from "@/server/services/evolutionSync";
 import { isHistorySyncActive } from "@/server/services/evolutionHistorySync";
 
 /**
- * Imports one WhatsApp Web number's 1:1 chats (last 90 days) into the inbox,
+ * Imports one WhatsApp Web number's 1:1 chats into the inbox,
  * driven by that number's WhatsappHistorySync row
  * (server/services/evolutionHistorySync.ts). A patient who already has a
  * conversation with the clinic — through another of its numbers — gets these

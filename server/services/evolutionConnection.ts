@@ -153,8 +153,8 @@ export async function evolutionStatusFor(
 }
 
 /**
- * Starts a number's chat-history import in the background: "fresh" = the last
- * 90 days from now, "resume" = continue a stopped sync where it stopped.
+ * Starts a number's chat-history import in the background: "fresh" = all the
+ * history the phone sent, "resume" = continue a stopped sync where it stopped.
  */
 export async function syncHistoryFor(
   manager: NumberManager,

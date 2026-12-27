@@ -98,7 +98,12 @@ export async function createInstance(
     groupsIgnore: true,
     alwaysOnline: false,
     readMessages: false,
-    syncFullHistory: false,
+    // Ask WhatsApp for the full chat history on linking (not only recent chats),
+    // so the history import has all of it to read. Works with
+    // CONFIG_SESSION_PHONE_CLIENT=Windows + _NAME=Desktop on the Evolution
+    // server (docker/evolution). Switched off again once the phone has sent it
+    // (lib/evolution/config.ts trackHistoryUpload).
+    syncFullHistory: true,
     webhook: webhookBlock(webhookUrl),
   });
   return toQrState(res.qrcode);
@@ -550,4 +555,45 @@ export async function findLidChatPhone(
     if (jid) return jid.split("@")[0].replace(/\D/g, "") || null;
   }
   return null;
+}
+
+/**
+ * How many messages Evolution holds for this number dated before `before`
+ * (every chat type). Right after linking, the phone uploads its history in
+ * chunks; while this keeps growing, it's still sending. Messages dated after
+ * the link (live traffic) don't count, so they can't keep it "growing".
+ */
+export async function countMessagesBefore(instanceName: string, before: Date): Promise<number> {
+  const res = await evo<{ messages?: { total?: number } }>(
+    "POST",
+    `/chat/findMessages/${enc(instanceName)}`,
+    {
+      where: {
+        messageTimestamp: { gte: new Date(0).toISOString(), lte: before.toISOString() },
+      },
+      page: 1,
+      offset: 1,
+    }
+  );
+  return res.messages?.total ?? 0;
+}
+
+/**
+ * Turns full-history sync off for a linked number. It only matters while the
+ * phone uploads its history; left on, Evolution also stops ignoring groups,
+ * so every live group message is stored and sent to our webhook. The other
+ * settings are kept as they are (Evolution's settings call replaces them all).
+ */
+export async function disableFullHistory(instanceName: string): Promise<void> {
+  const current = await evo<Record<string, unknown>>("GET", `/settings/find/${enc(instanceName)}`);
+  if (current.syncFullHistory === false) return;
+  await evo("POST", `/settings/set/${enc(instanceName)}`, {
+    rejectCall: current.rejectCall === true,
+    msgCall: typeof current.msgCall === "string" ? current.msgCall : "",
+    groupsIgnore: current.groupsIgnore !== false,
+    alwaysOnline: current.alwaysOnline === true,
+    readMessages: current.readMessages === true,
+    readStatus: current.readStatus === true,
+    syncFullHistory: false,
+  });
 }

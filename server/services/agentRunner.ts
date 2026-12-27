@@ -207,7 +207,9 @@ export async function handleUnsupportedWhatsAppMessage(
   conversationId: string,
   contact: WhatsAppContact,
   media: UnsupportedMediaType,
-  creds: WhatsAppTransport
+  creds: WhatsAppTransport,
+  /** When it was sent (storedAt of WhatsApp's time); null = now. */
+  sentAt: Date | null
 ): Promise<void> {
   const conv = await loadConversation(conversationId);
   if (!conv) return;
@@ -223,7 +225,8 @@ export async function handleUnsupportedWhatsAppMessage(
     null,
     null,
     null,
-    creds.configId
+    creds.configId,
+    sentAt
   );
 
   await escalateMessage(clinicId, conversationId, sessionId, userMsg.id, "media_needs_review");
@@ -902,7 +905,9 @@ export async function handleWhatsAppMessage(
   messageId: string,
   creds: WhatsAppTransport,
   /** The wamid the patient quoted (swipe-to-reply), if any. */
-  quotedWamid: string | null = null
+  quotedWamid: string | null,
+  /** When it was sent (storedAt of WhatsApp's time); null = now. */
+  sentAt: Date | null
 ): Promise<void> {
   const conv = await loadConversation(conversationId);
   // The conversation was just created/updated by the webhook, so this is defensive.
@@ -927,7 +932,8 @@ export async function handleWhatsAppMessage(
     null,
     messageId,
     quotedWamid,
-    creds.configId
+    creds.configId,
+    sentAt
   );
   console.log(
     `[wa-debug] user message STORED convId=${conversationId} sessionId=${sessionId} profileId=${profile?.id ?? "none"}`
@@ -959,7 +965,9 @@ export async function handleWhatsAppVoiceMessage(
   messageId: string,
   creds: WhatsAppTransport,
   /** The wamid the patient quoted (swipe-to-reply), if any. */
-  quotedWamid: string | null = null
+  quotedWamid: string | null,
+  /** When it was sent (storedAt of WhatsApp's time); null = now. */
+  sentAt: Date | null
 ): Promise<void> {
   const conv = await loadConversation(conversationId);
   if (!conv) {
@@ -1014,7 +1022,8 @@ export async function handleWhatsAppVoiceMessage(
     voiceMeta ? { voice: voiceMeta } : null,
     messageId,
     quotedWamid,
-    creds.configId
+    creds.configId,
+    sentAt
   );
 
   // Charge transcription (its own ledger line) whenever a model actually ran.
@@ -1070,7 +1079,9 @@ export async function handleWhatsAppImageMessage(
   messageId: string,
   creds: WhatsAppTransport,
   /** The wamid the patient quoted (swipe-to-reply), if any. */
-  quotedWamid: string | null = null
+  quotedWamid: string | null,
+  /** When it was sent (storedAt of WhatsApp's time); null = now. */
+  sentAt: Date | null
 ): Promise<void> {
   const conv = await loadConversation(conversationId);
   if (!conv) {
@@ -1156,7 +1167,8 @@ export async function handleWhatsAppImageMessage(
     mediaMeta ? { media: mediaMeta } : null,
     messageId,
     quotedWamid,
-    creds.configId
+    creds.configId,
+    sentAt
   );
 
   // The one-time vision call is its own USD-only ledger line (either mode).
@@ -1220,7 +1232,9 @@ export async function handleWhatsAppMediaMessage(
   messageId: string,
   creds: WhatsAppTransport,
   /** The wamid the patient quoted (swipe-to-reply), if any. */
-  quotedWamid: string | null = null
+  quotedWamid: string | null,
+  /** When it was sent (storedAt of WhatsApp's time); null = now. */
+  sentAt: Date | null
 ): Promise<void> {
   const conv = await loadConversation(conversationId);
   if (!conv) return;
@@ -1267,7 +1281,8 @@ export async function handleWhatsAppMediaMessage(
     mediaMeta ? { media: mediaMeta } : null,
     messageId,
     quotedWamid,
-    creds.configId
+    creds.configId,
+    sentAt
   );
 
   await escalateMessage(clinicId, conversationId, sessionId, userMsg.id, "media_needs_review");
@@ -1285,7 +1300,9 @@ export async function handleWhatsAppStructuredMessage(
   messageId: string,
   creds: WhatsAppTransport,
   /** The wamid the patient quoted (swipe-to-reply), if any. */
-  quotedWamid: string | null = null
+  quotedWamid: string | null,
+  /** When it was sent (storedAt of WhatsApp's time); null = now. */
+  sentAt: Date | null
 ): Promise<void> {
   const conv = await loadConversation(conversationId);
   if (!conv) return;
@@ -1306,7 +1323,8 @@ export async function handleWhatsAppStructuredMessage(
     { structured: structuredMeta },
     messageId,
     quotedWamid,
-    creds.configId
+    creds.configId,
+    sentAt
   );
 
   await escalateMessage(clinicId, conversationId, sessionId, userMsg.id, "media_needs_review");
