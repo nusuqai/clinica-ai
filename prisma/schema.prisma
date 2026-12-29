@@ -1701,6 +1701,9 @@ model Conversation {
   // their home branch once.
   routedBranchId    String?          @db.Uuid
   routedAt          DateTime?
+  // Development only ("clear AI context" in the inbox): the AI ignores every
+  // message before this moment. Staff still see them. Null = never cleared.
+  contextClearedAt  DateTime?
 
   clinic             Clinic                  @relation(fields: [clinicId], references: [id], onDelete: Cascade)
   user               Profile?                @relation(fields: [userId], references: [id], onDelete: Cascade)

@@ -9,10 +9,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { findAuthUserIdByEmail } from "@/lib/supabase/auth-users";
 import { paginate, pageRequest } from "@/lib/pagination";
 import { ensureClinicAiCredit } from "@/server/services/aiCredit";
-import { createAdminWithPassword, seedDefaultClinicRoles } from "@/server/services/team";
+import { createMemberWithPassword, seedDefaultClinicRoles } from "@/server/services/team";
 import { setClinicKind } from "@/server/services/clinic-kind";
 import { saveClinicAiProfile } from "@/server/services/clinicAiProfile";
-import { clinicAiProfileSchema, createClinicAdminSchema } from "@/lib/validations/platform";
+import { clinicAiProfileSchema, createClinicMemberSchema } from "@/lib/validations/platform";
 import { registerClinicDomain } from "@/lib/vercel/domains";
 import { createClinicLogoUploadUrl, CLINIC_LOGO_MAX_BYTES } from "@/lib/supabase/storage";
 import { sendClinicApprovedInvite, sendClinicCreatedInvite } from "@/lib/email/send-auth-email";
@@ -458,11 +458,20 @@ export async function updateClinic(clinicId: string, formData: FormData) {
  * types the email and password, and no confirmation or invite email is sent.
  * The email does not have to be a real inbox.
  */
-export async function createClinicAdminAction(clinicId: string, values: unknown) {
+/** Adds a manager or a staff member to the clinic with a typed password. */
+export async function createClinicMemberAction(clinicId: string, values: unknown) {
   await requirePlatform();
-  const parsed = createClinicAdminSchema.safeParse(values);
+  const parsed = createClinicMemberSchema.safeParse(values);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "بيانات غير صالحة" };
-  const res = await createAdminWithPassword({ clinicId, ...parsed.data });
+  const v = parsed.data;
+  const res = await createMemberWithPassword({
+    clinicId,
+    fullName: v.fullName,
+    email: v.email,
+    password: v.password,
+    assignment: v.kind === "admin" ? { kind: "admin" } : { kind: "role", roleId: v.roleId },
+    branches: v.allBranches ? { all: true } : { all: false, branchIds: v.branchIds },
+  });
   if (!res.ok) return { error: res.error };
   revalidatePlatform();
   return { success: true as const };

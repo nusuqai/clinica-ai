@@ -67,6 +67,14 @@ export interface AgentMemory {
   block: string;
 }
 
+async function contextClearedAt(conversationId: string): Promise<Date | null> {
+  const row = await prisma.conversation.findUnique({
+    where: { id: conversationId },
+    select: { contextClearedAt: true },
+  });
+  return row?.contextClearedAt ?? null;
+}
+
 const dt = (d: Date) => d.toISOString().slice(0, 16).replace("T", " ");
 
 /**
@@ -76,10 +84,17 @@ const dt = (d: Date) => d.toISOString().slice(0, 16).replace("T", " ");
 export async function loadAgentMemory(ctx: AgentContext): Promise<AgentMemory> {
   const { conversationId } = ctx;
   const lane = ctx.numberId ?? null;
-  const last = await latestSummary(conversationId, lane);
+  const [last, cleared] = await Promise.all([
+    latestSummary(conversationId, lane),
+    contextClearedAt(conversationId),
+  ]);
   let boundary = last?.toAt ?? null;
+  // A "clear AI context" (development) hides everything before it; its
+  // summaries and profile were deleted with it.
+  const since =
+    boundary && cleared ? (boundary > cleared ? boundary : cleared) : (boundary ?? cleared);
   let messages = await getConversationMessages(conversationId, {
-    after: boundary,
+    after: since,
     take: LOAD_LIMIT,
     numberId: lane,
   });
@@ -108,6 +123,7 @@ export async function loadAgentMemory(ctx: AgentContext): Promise<AgentMemory> {
     memoryProfile(conversationId, lane),
     boundary
       ? getConversationMessages(conversationId, {
+          after: cleared,
           upTo: boundary,
           take: TAIL_MESSAGES,
           numberId: lane,
@@ -443,4 +459,27 @@ function renderBlock(args: {
   }
   parts.push("<live>", "بيانات حية من النظام الآن:", ...args.live, "</live>");
   return parts.filter(Boolean).join("\n");
+}
+
+/**
+ * Development tool ("clear AI context" in the inbox): the AI starts this chat
+ * over — it ignores every earlier message (they stay for the staff), its
+ * summaries and memory profiles are deleted, branch routing goes back to the
+ * start, and the open session ends so the next message opens a new one.
+ * Appointments and other records are untouched.
+ */
+export async function clearAiContext(clinicId: string, conversationId: string): Promise<void> {
+  const now = new Date();
+  await prisma.$transaction([
+    prisma.conversationSummary.deleteMany({ where: { conversationId } }),
+    prisma.conversationMemory.deleteMany({ where: { conversationId } }),
+    prisma.chatSession.updateMany({
+      where: { conversationId, expiresAt: { gt: now } },
+      data: { expiresAt: now },
+    }),
+    prisma.conversation.update({
+      where: { id: conversationId, clinicId },
+      data: { contextClearedAt: now, routedBranchId: null, routedAt: null },
+    }),
+  ]);
 }

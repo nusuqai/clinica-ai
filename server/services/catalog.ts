@@ -249,10 +249,22 @@ function toView(s: ServiceRow, scope: BranchScope): ServiceView {
   };
 }
 
-/** Every service the scope can see (admin catalog — includes inactive ones). */
-export async function listServices(clinicId: string, scope: BranchScope): Promise<ServiceView[]> {
+/**
+ * Every service the scope can see (admin catalog — includes inactive ones).
+ * `branchId` (a page filter) narrows it to the services offered at that branch;
+ * it is intersected with the scope, so it never widens access.
+ */
+export async function listServices(
+  clinicId: string,
+  scope: BranchScope,
+  options?: { branchId?: string }
+): Promise<ServiceView[]> {
+  const branchId = options?.branchId;
   const rows = await prisma.service.findMany({
-    where: { clinicId, ...serviceScopeFilter(scope) },
+    where: {
+      clinicId,
+      AND: [serviceScopeFilter(scope), ...(branchId ? [serviceScopeFilter([branchId])] : [])],
+    },
     include: serviceInclude,
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
   });

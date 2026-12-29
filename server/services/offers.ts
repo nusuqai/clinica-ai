@@ -131,10 +131,20 @@ function toView(o: OfferRow, scope: BranchScope, today: string): OfferView {
 
 // ─── Queries ──────────────────────────────────────────────────────────────────
 
-export async function listOffers(clinicId: string, scope: BranchScope): Promise<OfferView[]> {
+export async function listOffers(
+  clinicId: string,
+  scope: BranchScope,
+  options?: { branchId?: string }
+): Promise<OfferView[]> {
+  // `branchId` (a page filter) narrows to offers running at that branch,
+  // intersected with the scope so it never widens access.
+  const branchId = options?.branchId;
   const [rows, today] = await Promise.all([
     prisma.offer.findMany({
-      where: { clinicId, ...offerScopeFilter(scope) },
+      where: {
+        clinicId,
+        AND: [offerScopeFilter(scope), ...(branchId ? [offerScopeFilter([branchId])] : [])],
+      },
       include: offerInclude,
       orderBy: [{ isActive: "desc" }, { createdAt: "desc" }],
     }),

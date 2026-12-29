@@ -113,6 +113,7 @@ export function ConversationList({
   currentUserId,
   onSelect,
   teammates,
+  branches,
   canOpenPatientProfile,
   onTogglePin,
   onAssign,
@@ -127,6 +128,8 @@ export function ConversationList({
   currentUserId: string;
   onSelect: (id: string) => void;
   teammates: InboxTeammate[];
+  /** The branches the list can be narrowed to (`?branch=`). */
+  branches: { id: string; name: string }[];
   canOpenPatientProfile: boolean;
   /** Row ⋮ menu — act on a conversation without opening it. */
   onTogglePin: (conversation: ConversationSummary) => void;
@@ -143,6 +146,7 @@ export function ConversationList({
     searchParams.get("q") ||
     searchParams.get("channel") ||
     searchParams.get("label") ||
+    searchParams.get("branch") ||
     show
   );
 
@@ -216,6 +220,17 @@ export function ConversationList({
                     param: "label",
                     allLabel: "كل التصنيفات",
                     options: labels.map((l) => ({ value: l.id, label: l.name })),
+                  },
+                ]
+              : []),
+            // Only worth a control when the clinic actually has several branches.
+            ...(branches.length > 1
+              ? [
+                  {
+                    type: "select" as const,
+                    param: "branch",
+                    allLabel: "كل الفروع",
+                    options: branches.map((b) => ({ value: b.id, label: b.name })),
                   },
                 ]
               : []),

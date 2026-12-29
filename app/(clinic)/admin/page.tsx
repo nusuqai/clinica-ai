@@ -12,6 +12,9 @@ import { getDashboardStats, getRecentActivity } from "@/server/services/reports"
 import { getClinicUnitSummary } from "@/server/services/aiCredit";
 import { redirect } from "next/navigation";
 import { can, firstPermittedHref, requireClinicMember } from "@/lib/auth";
+import { narrowBranchScope } from "@/lib/branch-scope";
+import { branchesInScope, listBranches } from "@/server/services/branches";
+import BranchSelect from "@/components/admin/branch-select";
 import StatCard from "@/components/admin/stat-card";
 import PageHeader from "@/components/admin/page-header";
 import { AppointmentStatusBadge } from "@/components/admin/status-badge";
@@ -33,7 +36,11 @@ function NoSectionsNotice({ roleName }: { roleName: string | null }) {
   );
 }
 
-export default async function AdminHomePage() {
+interface PageProps {
+  searchParams: Promise<{ branch?: string }>;
+}
+
+export default async function AdminHomePage({ searchParams }: PageProps) {
   // The layout already admitted this member (ADMIN or STAFF). The stats are
   // the "reports" section; staff without it are forwarded to the first section
   // their role opens, or shown a plain notice when it opens none.
@@ -44,23 +51,38 @@ export default async function AdminHomePage() {
     return <NoSectionsNotice roleName={ctx.roleName} />;
   }
 
-  const { clinic, branchIds: scope } = ctx;
-  // Branch-limited members see only the branch-carrying numbers — see the
-  // reports page. Recent messages are clinic-wide, so they need "messages".
+  const { clinic, branchIds: memberScope } = ctx;
+  // `?branch=` narrows the numbers to one branch (never past the member's own
+  // scope). A narrowed view, like a branch-limited member, shows only the
+  // branch-carrying numbers — see the reports page.
+  const { branch } = await searchParams;
+  const scope = narrowBranchScope(memberScope, branch);
   const limited = scope !== null;
   const showUnits = can(ctx, "agent");
-  const [stats, activity, units] = await Promise.all([
+  const [stats, activity, units, branches] = await Promise.all([
     getDashboardStats(clinic.id, scope),
     getRecentActivity(clinic.id, 8, {
       branchScope: scope,
-      includeMessages: !limited || can(ctx, "messages"),
+      // Messages have no branch: shown clinic-wide only, so not under a branch
+      // filter, and to a limited member only with the "messages" section.
+      // (`narrowBranchScope` hands back the same scope when nothing was picked.)
+      includeMessages: scope === memberScope && (memberScope === null || can(ctx, "messages")),
     }),
     showUnits ? getClinicUnitSummary(clinic.id) : null,
+    listBranches(clinic.id).then((rows) => branchesInScope(rows, memberScope)),
   ]);
 
   return (
     <div>
-      <PageHeader title="لوحة التحكم" subtitle="نظرة عامة على النظام" />
+      <PageHeader
+        title="لوحة التحكم"
+        subtitle="نظرة عامة على النظام"
+        action={
+          branches.length > 1 ? (
+            <BranchSelect branches={branches.map((b) => ({ id: b.id, name: b.name }))} />
+          ) : null
+        }
+      />
 
       {/* AI units — first, and its own row: when this hits zero the assistant
           stops answering customers, so it should not be one tile among eight. */}

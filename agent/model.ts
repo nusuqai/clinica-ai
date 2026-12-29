@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { ChatOpenAI } from "@langchain/openai";
 
 /**
@@ -55,13 +56,23 @@ export interface ModelOptions {
   effort?: ReasoningEffort;
 }
 
+/** OpenAI rejects a `prompt_cache_key` longer than this. */
+const CACHE_KEY_MAX = 64;
+
+/** The key as is when it fits, else a stable hash of it (same key → same hash,
+ *  so requests still share a cache). */
+function cacheKeyFor(key: string): string {
+  if (key.length <= CACHE_KEY_MAX) return key;
+  return createHash("sha256").update(key).digest("base64url"); // 43 chars
+}
+
 export function createModel(opts: ModelOptions = {}) {
   const model = process.env.OPENAI_MODEL ?? DEFAULT_MODEL;
 
   const base = {
     model,
     apiKey: process.env.OPENAI_API_KEY,
-    ...(opts.cacheKey && { promptCacheKey: opts.cacheKey }),
+    ...(opts.cacheKey && { promptCacheKey: cacheKeyFor(opts.cacheKey) }),
     // Surface token usage on streamed runs so `on_chat_model_end` carries
     // `usage_metadata` (needed to meter cost per reply). For reasoning models
     // output_tokens already includes the (hidden) reasoning tokens.

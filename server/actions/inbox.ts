@@ -22,6 +22,8 @@ import {
   routeConversation,
   type ConversationRouting,
 } from "@/server/services/agentRouting";
+import { clearAiContext } from "@/server/services/agentMemory";
+import { DEV_TOOLS_ENABLED } from "@/lib/dev-tools";
 
 // Inbox utilities — write side. Every action resolves the clinic from the
 // request host (never the caller), requires `messages`, and checks that the
@@ -83,6 +85,18 @@ export async function moveConversationToBranch(
   if (!(await ownConversation(ctx, conversationId))) return fail("المحادثة غير موجودة");
   const res = await routeConversation(ctx.clinic.id, conversationId, branchId);
   return res.ok ? { ok: true } : fail(res.error);
+}
+
+/** Testing tool (NEXT_PUBLIC_DEV_TOOLS): the AI forgets this chat and starts over (messages stay). */
+export async function clearConversationAiContext(
+  conversationId: string
+): Promise<InboxActionResult> {
+  if (!DEV_TOOLS_ENABLED) return fail("غير متاح");
+  const ctx = await inboxContext();
+  if (!ctx) return fail("غير مصرح");
+  if (!(await ownConversation(ctx, conversationId))) return fail("المحادثة غير موجودة");
+  await clearAiContext(ctx.clinic.id, conversationId);
+  return { ok: true };
 }
 
 // ─── Pins (per user) ─────────────────────────────────────────────────────────

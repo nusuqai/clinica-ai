@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { Eye } from "lucide-react";
 import { requirePermission } from "@/lib/auth";
+import { inBranchScope } from "@/lib/branch-scope";
+import { branchesInScope, listBranches } from "@/server/services/branches";
 import { listPatients } from "@/server/services/team";
 import PageHeader from "@/components/admin/page-header";
+import { FilterBar } from "@/components/ui/filter-bar";
 import {
   Table,
   TableBody,
@@ -17,9 +20,20 @@ import AddPatientModal from "./_components/add-patient-modal";
 
 // The clinic's patients only. Team members (admins + staff) live on /admin/team
 // and doctors on /admin/doctors.
-export default async function AdminPatientsPage() {
-  const { clinic } = await requirePermission("patients");
-  const patients = await listPatients(clinic.id);
+interface PageProps {
+  searchParams: Promise<{ branch?: string }>;
+}
+
+export default async function AdminPatientsPage({ searchParams }: PageProps) {
+  const { clinic, branchIds: scope } = await requirePermission("patients");
+  const { branch } = await searchParams;
+  // `?branch=` keeps the patients of that branch (home branch or a visit
+  // there). Only a branch inside the member's scope is honoured.
+  const branchId = branch && inBranchScope(scope, branch) ? branch : undefined;
+  const [patients, branches] = await Promise.all([
+    listPatients(clinic.id, { branchId }),
+    listBranches(clinic.id).then((rows) => branchesInScope(rows, scope)),
+  ]);
 
   return (
     <div>
@@ -28,6 +42,20 @@ export default async function AdminPatientsPage() {
         subtitle={`${patients.length} مريض مسجّل`}
         action={<AddPatientModal />}
       />
+
+      {/* Only worth a control when the clinic actually has several branches. */}
+      {branches.length > 1 && (
+        <FilterBar
+          fields={[
+            {
+              type: "select",
+              param: "branch",
+              allLabel: "كل الفروع",
+              options: branches.map((b) => ({ value: b.id, label: b.name })),
+            },
+          ]}
+        />
+      )}
 
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">
@@ -58,7 +86,7 @@ export default async function AdminPatientsPage() {
               {patients.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={6} className="py-12 text-center text-muted-foreground">
-                    لا يوجد مرضى مسجّلون بعد
+                    {branchId ? "لا يوجد مرضى في هذا الفرع" : "لا يوجد مرضى مسجّلون بعد"}
                   </TableCell>
                 </TableRow>
               )}

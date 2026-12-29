@@ -142,6 +142,51 @@ const EMPTY_INSTRUCTIONS: AgentInstructionsView = {
 };
 
 /** Whether the agent works for one branch (and so the branch switch applies). */
+const names = (list: { name: string }[]) => list.map((a) => `«${a.name}»`).join("، ");
+
+/**
+ * What in the current setup will not answer patients the way it may look like
+ * it would (agentRouting.ts decides who answers): agents that are ignored in
+ * this mode, and branches reception can't hand patients to. The
+ * missing-reception case has its own alert above.
+ */
+function setupWarnings(
+  agents: AiAgentView[],
+  branches: AgentLinkOption[],
+  routing: boolean
+): string[] {
+  const active = agents.filter((a) => a.isActive);
+  const out: string[] = [];
+  if (routing) {
+    const covered = new Set(
+      active.filter((a) => a.scope === "BRANCHES").flatMap((a) => a.branchIds)
+    );
+    const uncovered = branches.filter((b) => !covered.has(b.id));
+    if (uncovered.length > 0) {
+      out.push(
+        `فروع بدون موظف فرع: ${uncovered.map((b) => `«${b.label}»`).join("، ")}. لا يستطيع الاستقبال تحويل المرضى إليها، فيعطيهم رقم الفرع بدلاً من ذلك. أضف موظفاً مربوطاً بكل فرع (يمكن لموظف واحد أن يغطي أكثر من فرع).`
+      );
+    }
+    const general = active.filter((a) => a.scope === "CLINIC");
+    if (general.length > 0) {
+      out.push(
+        `الموظف العام ${names(general)} لا يردّ أثناء تفعيل التوجيه، ولا يغطي الفروع التي ليس لها موظف ولا يحلّ محل موظف خارج دوامه. يعود للعمل عند إيقاف التوجيه.`
+      );
+    }
+  } else {
+    const routed = active.filter((a) => a.scope === "RECEPTION" || a.scope === "BRANCHES");
+    if (routed.length > 0) {
+      out.push(`موظفو الاستقبال والفروع ${names(routed)} لا يردّون إلا عند تفعيل «توجيه الفروع».`);
+    }
+    if (active.length > 0 && !active.some((a) => a.scope === "CLINIC")) {
+      out.push(
+        "لا يوجد موظف عام مفعّل: لن يردّ المساعد على الموقع ولا على الأرقام التي ليس لها موظف خاص."
+      );
+    }
+  }
+  return out;
+}
+
 function hasBranch(scope: AgentScope, numberIds: string[], numbers: AgentLinkOption[]): boolean {
   if (scope === "BRANCHES") return true;
   if (scope !== "NUMBERS") return false;
@@ -235,6 +280,7 @@ export default function AgentsManager({
   }
 
   const hasReception = agents.some((a) => a.scope === "RECEPTION" && a.isActive);
+  const warnings = setupWarnings(agents, branches, routing);
 
   return (
     <div className="space-y-4">
@@ -254,6 +300,11 @@ export default function AgentsManager({
             التوجيه مفعّل بدون موظف استقبال مفعّل — لن يردّ المساعد على هذه الأرقام حتى تضيفه.
           </Alert>
         )}
+        {warnings.map((w) => (
+          <Alert key={w} variant="warning">
+            {w}
+          </Alert>
+        ))}
         {routingError && <Alert variant="destructive">{routingError}</Alert>}
       </div>
 

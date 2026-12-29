@@ -649,6 +649,33 @@ export async function resolveMessageEscalation(escalationId: string): Promise<{ 
   return { ok: true };
 }
 
+/**
+ * Resolves every open escalation of a conversation (the "resolve" button beside
+ * the header's escalation badge), stamped with who did it. Does NOT touch the
+ * AI switch: an AI the escalation paused stays paused until staff turn it on.
+ */
+export async function resolveConversationEscalations(
+  conversationId: string
+): Promise<{ ok: boolean }> {
+  const ctx = await getClinicContext();
+  if (!can(ctx, "messages")) return { ok: false };
+
+  const result = await prisma.escalation.updateMany({
+    where: {
+      conversationId,
+      clinicId: ctx.clinic.id,
+      resolvedAt: null,
+      conversation: conversationScopeWhere(await inboxNumberScope(ctx)),
+    },
+    data: { resolvedAt: new Date(), resolvedById: ctx.user.id },
+  });
+  if (result.count === 0) return { ok: false };
+  await resolveMyEscalationAlerts(conversationId, ctx.user.id);
+
+  revalidatePath("/admin/messages", "page");
+  return { ok: true };
+}
+
 export async function setSessionAiEnabled(sessionId: string, enabled: boolean): Promise<void> {
   const ctx = await getClinicContext();
   if (!ctx) throw new Error("Unauthorized");
