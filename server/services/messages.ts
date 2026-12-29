@@ -1,8 +1,10 @@
 import "server-only";
 import { lastUsedWhatsappConfigId } from "@/lib/whatsapp/transport";
 import {
+  branchInboxScope,
   conversationScopeWhere,
   messageScopeWhere,
+  sendableNumberIds,
   type InboxNumberScope,
 } from "@/lib/inbox-scope";
 import { prisma } from "@/lib/prisma";
@@ -162,6 +164,8 @@ export interface ConversationDetail {
   /** Who last paused / resumed the AI by hand for this session, if anyone. */
   aiToggledByName: string | null;
   aiToggledAt: Date | null;
+  /** Development "clear AI context": the AI ignores messages before this. */
+  contextClearedAt: Date | null;
   escalations: EscalationItem[];
   /** Timestamp of the contact's last inbound message. On WhatsApp this anchors
    *  the 24-hour customer-service window: free-form replies are only allowed
@@ -214,6 +218,24 @@ export interface ConversationFilters {
   show?: string;
   /** One of the viewer's label ids. */
   label?: string;
+  /** A branch id: conversations with at least one message visible to that
+   *  branch (its numbers, or routed to it). Only narrows the viewer's scope. */
+  branch?: string;
+}
+
+/**
+ * The branch filter as a conversation condition (null = no filter). A branch
+ * outside a limited viewer's scope is ignored, so it can never widen access;
+ * the viewer's own scope still applies on top of it.
+ */
+async function branchFilterWhere(
+  clinicId: string,
+  branchId: string | undefined,
+  scope: InboxNumberScope
+): Promise<Prisma.ConversationWhereInput | null> {
+  if (!branchId || !/^[0-9a-f-]{36}$/i.test(branchId)) return null;
+  if (scope !== null && !scope.branchIds.includes(branchId)) return null;
+  return conversationScopeWhere(await branchInboxScope(clinicId, [branchId]));
 }
 
 // The inbox filters as conditions on the conversation, run in the database.
@@ -268,7 +290,10 @@ export async function getConversations(
   /** Branch-limited staff: only their branches' numbers (see lib/inbox-scope). */
   scope: InboxNumberScope = null
 ): Promise<ConversationSummary[]> {
-  const baseWhere = await customerConversationWhere(clinicId);
+  const [baseWhere, branchWhere] = await Promise.all([
+    customerConversationWhere(clinicId),
+    branchFilterWhere(clinicId, filters.branch, scope),
+  ]);
   const now = new Date();
   // Viewer-scoped relations; a null viewer (shouldn't happen in the inbox)
   // matches nothing.
@@ -278,6 +303,7 @@ export async function getConversations(
       AND: [
         baseWhere,
         { messages: { some: messageScopeWhere(scope) } },
+        ...(branchWhere ? [branchWhere] : []),
         ...conversationFilterWhere(filters, viewerId, scope),
       ],
     },
@@ -616,7 +642,7 @@ export async function getConversationDetail(
       listConversationReminders(c.id, me),
       listOpenConversationAlerts(c.id),
       c.channel === Channel.WHATSAPP
-        ? lastUsedWhatsappConfigId(c.id, undefined, scope)
+        ? lastUsedWhatsappConfigId(c.id, undefined, await sendableNumberIds(scope, c.id))
         : Promise.resolve(null),
       c.channel === Channel.WHATSAPP
         ? prisma.message.groupBy({
@@ -624,7 +650,8 @@ export async function getConversationDetail(
             where: {
               conversationId: c.id,
               senderType: SenderType.USER,
-              whatsappConfigId: scope === null ? { not: null } : { in: [...scope] },
+              whatsappConfigId: { not: null },
+              ...messageScopeWhere(scope),
             },
             _max: { createdAt: true },
           })
@@ -634,7 +661,8 @@ export async function getConversationDetail(
             by: ["whatsappConfigId"],
             where: {
               conversationId: c.id,
-              whatsappConfigId: scope === null ? { not: null } : { in: [...scope] },
+              whatsappConfigId: { not: null },
+              ...messageScopeWhere(scope),
             },
             _count: { _all: true },
           })
@@ -655,6 +683,7 @@ export async function getConversationDetail(
     aiEnabled: latestSession?.aiEnabled ?? true,
     aiToggledByName: latestSession?.aiToggledBy?.fullName ?? null,
     aiToggledAt: latestSession?.aiToggledAt ?? null,
+    contextClearedAt: c.contextClearedAt,
     escalations: (latestSession?.escalations ?? []).map((e) => ({
       reason: e.reason,
       createdAt: e.createdAt,

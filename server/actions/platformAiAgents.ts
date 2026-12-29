@@ -51,3 +51,16 @@ export async function deleteClinicAiAgentAction(
   revalidatePlatform();
   return { ok: true };
 }
+
+/** Branch routing on/off for the clinic: unlinked numbers go to the reception
+ *  agent, which hands patients to the branch agents. */
+export async function setClinicBranchRoutingAction(
+  clinicId: string,
+  enabled: boolean
+): Promise<ActionResult> {
+  await requirePlatformAdmin();
+  const res = await AiAgentService.setBranchRouting(clinicId, enabled);
+  if (!res.ok) return res;
+  revalidatePlatform();
+  return { ok: true };
+}

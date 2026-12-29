@@ -34,6 +34,7 @@ import {
   resolveStaffAlert,
   setConversationPinned,
 } from "@/server/actions/inbox";
+import { resolveConversationEscalations } from "@/server/actions/messages";
 import type { ConversationDetail } from "@/server/services/messages";
 import type { InboxLabelItem, InboxTeammate } from "@/server/services/inbox";
 import { LabelChip } from "./labels-dialog";
@@ -75,6 +76,28 @@ export function ThreadHeader({
 
   const myLabels = labels.filter((l) => detail.labelIds.includes(l.id));
   const unresolved = detail.escalations.filter((e) => !e.resolvedAt);
+
+  const resolveEscalations = () => {
+    const previous = detail.escalations;
+    const now = new Date();
+    onDetailPatch({
+      escalations: previous.map((e) => (e.resolvedAt ? e : { ...e, resolvedAt: now })),
+    });
+    startTransition(async () => {
+      const res = await resolveConversationEscalations(detail.id);
+      if (!res.ok) {
+        onDetailPatch({ escalations: previous });
+        toast.error("تعذّر إغلاق طلب التصعيد");
+      } else {
+        toast.success(
+          detail.aiEnabled
+            ? "تم حل طلب التصعيد"
+            : "تم حل طلب التصعيد — المساعد ما زال متوقفاً، فعّله إن أردت أن يعود للرد"
+        );
+      }
+      onChanged();
+    });
+  };
 
   const togglePin = () => {
     const next = !detail.pinned;
@@ -219,6 +242,21 @@ export function ThreadHeader({
                     : `${detail.escalations.length} طلب تصعيد (تم الرد)`}
                 </span>
               </span>
+            </Hint>
+          )}
+          {unresolved.length > 0 && (
+            <Hint label="تعليم طلب التصعيد كمحلول">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-6 gap-1 rounded-full px-2 font-sans text-[10px]"
+                disabled={pending}
+                onClick={resolveEscalations}
+              >
+                <Check className="h-3 w-3" />
+                تم الحل
+              </Button>
             </Hint>
           )}
           {detail.activeSessionId && (

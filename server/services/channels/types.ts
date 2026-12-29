@@ -57,9 +57,14 @@ export interface ChannelAdapter<T = unknown> {
   readonly capabilities: { readonly voiceReply: boolean };
 
   /** Resolve the send credentials for a reply in this conversation (e.g. the
-   *  WhatsApp number the patient last used), or null if the channel isn't
-   *  configured for this clinic (→ the processor idles the conversation). */
-  getTransport(clinicId: string, conversationId: string): Promise<T | null>;
+   *  WhatsApp number the patient last used, or `preferredNumberId` when given
+   *  and usable), or null if the channel isn't configured for this clinic (→
+   *  the processor idles the conversation). */
+  getTransport(
+    clinicId: string,
+    conversationId: string,
+    preferredNumberId?: string | null
+  ): Promise<T | null>;
 
   /** Build the recipient descriptor from the conversation row. */
   recipientOf(conversation: ConversationIdentity): ChannelRecipient;

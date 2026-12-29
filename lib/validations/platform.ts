@@ -67,15 +67,34 @@ export type UpdateClinicValues = z.infer<typeof updateClinicSchema>;
  * A clinic admin created straight from the platform console: the login works
  * with this email and password at once, and nothing is emailed.
  */
-export const createClinicAdminSchema = z.object({
-  fullName: z.string().trim().min(2, "أدخل اسم المدير."),
-  email,
-  password: z
-    .string()
-    .min(8, "كلمة المرور يجب أن تكون 8 أحرف على الأقل.")
-    .max(72, "كلمة المرور طويلة جداً (72 حرفاً كحد أقصى)."),
-});
-export type CreateClinicAdminValues = z.infer<typeof createClinicAdminSchema>;
+/** A team member added from the platform console with a typed password. */
+export const createClinicMemberSchema = z
+  .object({
+    fullName: z.string().trim().min(2, "أدخل الاسم."),
+    email,
+    password: z
+      .string()
+      .min(8, "كلمة المرور يجب أن تكون 8 أحرف على الأقل.")
+      .max(72, "كلمة المرور طويلة جداً (72 حرفاً كحد أقصى)."),
+    kind: z.enum(["admin", "staff"]),
+    /** Staff: the clinic role they hold. */
+    roleId: z.string(),
+    /** Staff: every branch, or only `branchIds`. */
+    allBranches: z.boolean(),
+    branchIds: z.array(z.string()),
+  })
+  .superRefine((v, ctx) => {
+    if (v.kind !== "staff") return;
+    if (!v.roleId) ctx.addIssue({ code: "custom", path: ["roleId"], message: "اختر الدور." });
+    if (!v.allBranches && v.branchIds.length === 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["branchIds"],
+        message: "اختر فرعاً واحداً على الأقل.",
+      });
+    }
+  });
+export type CreateClinicMemberValues = z.infer<typeof createClinicMemberSchema>;
 
 /** The clinic's AI instructions (ClinicAiProfile): five optional free-text fields. */
 export const clinicAiProfileSchema = z.object({

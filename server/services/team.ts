@@ -386,20 +386,24 @@ export async function inviteTeamMember(args: {
 }
 
 /**
- * Creates a clinic ADMIN whose login works at once: the caller picks the email
- * and the password, the account is pre-confirmed, and no email of any kind is
- * sent. Platform console only — it is how a demo or hand-delivered account is
- * made, so the email need not be a real inbox.
+ * Adds someone to the clinic's team with a login that works at once: the caller
+ * picks the email and the password, the account is pre-confirmed, and no email
+ * of any kind is sent. Manager (ADMIN) or staff under one of the clinic's roles,
+ * limited to some branches or not. Platform console only — it is how a demo or
+ * hand-delivered account is made, so the email need not be a real inbox.
  *
  * Always a brand-new account. An email that already has one is refused rather
  * than attached: setting a password on someone's existing account would be a
  * takeover, and attaching it would silently ignore the password just typed.
  */
-export async function createAdminWithPassword(args: {
+export async function createMemberWithPassword(args: {
   clinicId: string;
   email: string;
   fullName: string;
   password: string;
+  assignment: TeamAssignment;
+  /** Branch scope for staff; ignored for a manager. Default: all. */
+  branches?: BranchSelection;
 }): Promise<Result<{ userId: string }>> {
   const email = args.email.trim().toLowerCase();
   const fullName = args.fullName.trim();
@@ -411,6 +415,15 @@ export async function createAdminWithPassword(args: {
     select: { id: true },
   });
   if (!clinic) return err("العيادة غير موجودة");
+
+  // Checked before any account is created, so a bad pick leaves nothing behind.
+  const target = await resolveAssignment(clinic.id, args.assignment);
+  if (!target.ok) return target;
+  const branches = await cleanBranchSelection(
+    clinic.id,
+    target.data.role === Role.STAFF ? (args.branches ?? { all: true }) : { all: true }
+  );
+  if (!branches.ok) return branches;
 
   const taken = "هذا البريد الإلكتروني مسجّل بحساب آخر، استخدم بريداً مختلفاً";
   if (await findAuthUserIdByEmail(email)) return err(taken);
@@ -438,15 +451,24 @@ export async function createAdminWithPassword(args: {
       update: {},
       create: { id: userId, fullName },
     });
-    await prisma.clinicMember.create({
-      data: { userId, clinicId: clinic.id, role: Role.ADMIN },
+    await prisma.$transaction(async (tx) => {
+      const member = await tx.clinicMember.create({
+        data: {
+          userId,
+          clinicId: clinic.id,
+          role: target.data.role,
+          clinicRoleId: target.data.clinicRoleId,
+        },
+        select: { id: true },
+      });
+      await writeBranchSelection(tx, member.id, branches.data);
     });
     return ok({ userId });
   } catch (e) {
     // Don't leave a login behind that belongs to no clinic.
-    console.error("Failed to create clinic admin:", e);
+    console.error("Failed to create clinic member:", e);
     await admin.auth.admin.deleteUser(userId).catch(() => {});
-    return err("تعذّرت إضافة المدير");
+    return err("تعذّرت إضافة العضو");
   }
 }
 
@@ -599,10 +621,33 @@ export interface PatientListItem {
   joinedAt: Date;
 }
 
-/** The clinic's patients only — team members and doctors have their own pages. */
-export async function listPatients(clinicId: string): Promise<PatientListItem[]> {
+/**
+ * The clinic's patients only — team members and doctors have their own pages.
+ * `branchId` (a page filter) keeps the patients whose home branch it is, or who
+ * have at least one appointment there.
+ */
+export async function listPatients(
+  clinicId: string,
+  options?: { branchId?: string }
+): Promise<PatientListItem[]> {
+  const branchId = options?.branchId;
+  const visitedIds = branchId
+    ? (
+        await prisma.appointment.findMany({
+          where: { clinicId, branchId },
+          distinct: ["patientId"],
+          select: { patientId: true },
+        })
+      ).map((a) => a.patientId)
+    : [];
   const members = await prisma.clinicMember.findMany({
-    where: { clinicId, role: Role.PATIENT },
+    where: {
+      clinicId,
+      role: Role.PATIENT,
+      ...(branchId && {
+        OR: [{ homeBranchId: branchId }, { userId: { in: visitedIds } }],
+      }),
+    },
     orderBy: { createdAt: "desc" },
     select: {
       createdAt: true,

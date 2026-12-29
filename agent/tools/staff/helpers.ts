@@ -4,7 +4,7 @@ import type { AppointmentStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { APPOINTMENT_STATUS_LABELS } from "@/lib/labels";
 import { formatSlotDate, formatSlotTime } from "@/lib/slot-time";
-import type { InboxNumberScope } from "@/lib/inbox-scope";
+import { branchInboxScope, type InboxNumberScope } from "@/lib/inbox-scope";
 import type { StaffActor } from "@/agent/types";
 
 export const dateField = z
@@ -16,18 +16,12 @@ export const statusLabel = (s: AppointmentStatus) => APPOINTMENT_STATUS_LABELS[s
 export const can = (actor: StaffActor, ...permissions: string[]) =>
   permissions.some((p) => actor.permissions.includes(p));
 
-/** The WhatsApp numbers a branch-limited member may see (inbox rule), or null. */
+/** What a branch-limited member may see of the inbox (inbox rule), or null. */
 export async function actorInboxScope(
   clinicId: string,
   actor: StaffActor
 ): Promise<InboxNumberScope> {
-  if (actor.branchIds === null) return null;
-  if (actor.branchIds.length === 0) return [];
-  const rows = await prisma.whatsappConfig.findMany({
-    where: { clinicId, branchId: { in: actor.branchIds } },
-    select: { id: true },
-  });
-  return rows.map((r) => r.id);
+  return branchInboxScope(clinicId, actor.branchIds);
 }
 
 /** A compact, human view of one appointment, for lists and summaries. */

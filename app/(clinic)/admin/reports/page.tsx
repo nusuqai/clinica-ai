@@ -16,6 +16,9 @@ import { getCatalogReport, getDashboardStats, getDoctorLoad } from "@/server/ser
 import { formatFee } from "@/lib/currency";
 import { getClinicAiUsage } from "@/server/services/aiReports";
 import { requirePermission } from "@/lib/auth";
+import { narrowBranchScope } from "@/lib/branch-scope";
+import { branchesInScope, listBranches } from "@/server/services/branches";
+import BranchSelect from "@/components/admin/branch-select";
 import StatCard from "@/components/admin/stat-card";
 import BarList from "@/components/admin/bar-list";
 import PageHeader from "@/components/admin/page-header";
@@ -26,17 +29,26 @@ const units = (n: number) => n.toLocaleString("ar-EG");
 const decimal = (n: number) =>
   n.toLocaleString("ar-EG", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
-export default async function AdminReportsPage() {
-  const { clinic, branchIds: scope } = await requirePermission("reports");
-  // A branch-limited member gets the branch-carrying numbers only (appointments
-  // and doctors, cut to their branches). Members, conversations and AI usage
-  // have no branch — showing clinic-wide totals there would leak other branches.
+interface PageProps {
+  searchParams: Promise<{ branch?: string }>;
+}
+
+export default async function AdminReportsPage({ searchParams }: PageProps) {
+  const { clinic, branchIds: memberScope } = await requirePermission("reports");
+  // `?branch=` narrows the report to one branch, never past the member's own
+  // scope. A branch-limited member (or a narrowed view) gets the
+  // branch-carrying numbers only (appointments and doctors, cut to the
+  // branches). Members, conversations and AI usage have no branch — showing
+  // clinic-wide totals there would leak other branches or mislabel them.
+  const { branch } = await searchParams;
+  const scope = narrowBranchScope(memberScope, branch);
   const limited = scope !== null;
-  const [stats, doctorLoad, ai, catalog] = await Promise.all([
+  const [stats, doctorLoad, ai, catalog, branches] = await Promise.all([
     getDashboardStats(clinic.id, scope),
     getDoctorLoad(clinic.id, scope),
     limited ? null : getClinicAiUsage(clinic.id),
     getCatalogReport(clinic.id, scope),
+    listBranches(clinic.id).then((rows) => branchesInScope(rows, memberScope)),
   ]);
 
   const totalAppts = stats.totalAppointments || 1;
@@ -60,11 +72,16 @@ export default async function AdminReportsPage() {
         title="التقارير"
         subtitle="ملخص إحصائيات النظام"
         action={
-          <Button asChild>
-            <Link href="/admin/reports/export">
-              <FileSpreadsheet className="h-4 w-4" /> تصدير بيانات المرضى
-            </Link>
-          </Button>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {branches.length > 1 && (
+              <BranchSelect branches={branches.map((b) => ({ id: b.id, name: b.name }))} />
+            )}
+            <Button asChild>
+              <Link href="/admin/reports/export">
+                <FileSpreadsheet className="h-4 w-4" /> تصدير بيانات المرضى
+              </Link>
+            </Button>
+          </div>
         }
       />
 

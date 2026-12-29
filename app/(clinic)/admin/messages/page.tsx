@@ -17,7 +17,8 @@ import {
 import { listTeamMembers } from "@/server/services/team";
 import { aiAgentNames } from "@/server/services/aiAgents";
 import { getWhatsappNumbers } from "@/lib/meta/whatsapp-config";
-import { inboxNumberScope } from "@/lib/inbox-scope";
+import { inboxNumberScope, sendableNumberIds } from "@/lib/inbox-scope";
+import { branchesInScope, listBranches } from "@/server/services/branches";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -28,11 +29,12 @@ interface PageProps {
     channel?: string;
     show?: string;
     label?: string;
+    branch?: string;
   }>;
 }
 
 export default async function AdminMessagesPage({ searchParams }: PageProps) {
-  const { id: rawId, q, channel, show, label } = await searchParams;
+  const { id: rawId, q, channel, show, label, branch } = await searchParams;
   // The `id` query param is user-controlled (URL bar, bookmarks, stale
   // links) — never pass it to Prisma unvalidated.
   const id = rawId && UUID_RE.test(rawId) ? rawId : undefined;
@@ -47,24 +49,36 @@ export default async function AdminMessagesPage({ searchParams }: PageProps) {
   // Branch-limited staff see (and send from) only their branches' numbers.
   const scope = await inboxNumberScope(ctx);
 
-  const [conversations, selectedConversation, team, agentNames, labels, teammates, waNumbers] =
-    await Promise.all([
-      getConversations(clinic.id, { query: q, channel, show, label }, user.id, scope),
-      id ? getConversationDetail(id, clinic.id, user.id, scope) : Promise.resolve(null),
-      listTeamMembers(clinic.id),
-      aiAgentNames(clinic.id),
-      listMyLabels(clinic.id, user.id),
-      listInboxTeammates(clinic.id),
-      getWhatsappNumbers(clinic.id),
-    ]);
+  const [
+    conversations,
+    selectedConversation,
+    team,
+    agentNames,
+    labels,
+    teammates,
+    waNumbers,
+    branches,
+  ] = await Promise.all([
+    // `branch` narrows the list to that branch's chats (within the scope).
+    getConversations(clinic.id, { query: q, channel, show, label, branch }, user.id, scope),
+    id ? getConversationDetail(id, clinic.id, user.id, scope) : Promise.resolve(null),
+    listTeamMembers(clinic.id),
+    aiAgentNames(clinic.id),
+    listMyLabels(clinic.id, user.id),
+    listInboxTeammates(clinic.id),
+    getWhatsappNumbers(clinic.id),
+    listBranches(clinic.id).then((rows) => branchesInScope(rows, ctx.branchIds)),
+  ]);
   // Only read the thread once the conversation is confirmed to be this clinic's.
   // The newest page; older pages load as the thread is scrolled up.
-  const [messagePage, internalNotes] = selectedConversation
-    ? await Promise.all([
-        getMessagePage(selectedConversation.id, user.id, scope),
-        listInternalNotes(selectedConversation.id),
-      ])
-    : [{ messages: [], hasOlder: false }, []];
+  const [messagePage, internalNotes, sendable] = await Promise.all([
+    selectedConversation
+      ? getMessagePage(selectedConversation.id, user.id, scope)
+      : { messages: [], hasOlder: false },
+    selectedConversation ? listInternalNotes(selectedConversation.id) : [],
+    // The picker serves whichever chat is open — the server checks each send.
+    sendableNumberIds(scope, null),
+  ]);
 
   // id → name for the team, so a colleague's reply arriving over realtime (a
   // bare row with only senderId) can still be labelled with who sent it.
@@ -96,9 +110,10 @@ export default async function AdminMessagesPage({ searchParams }: PageProps) {
           canOpenPatientProfile={can(ctx, "patients")}
           labels={labels}
           teammates={teammates}
+          branches={branches.map((b) => ({ id: b.id, name: b.name }))}
           requestedId={id ?? null}
           whatsappNumbers={waNumbers
-            .filter((n) => scope === null || scope.includes(n.id))
+            .filter((n) => sendable === undefined || sendable.includes(n.id))
             .map((n) => ({
               id: n.id,
               provider: n.provider,

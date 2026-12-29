@@ -4,6 +4,7 @@ import { OperationStatus } from "@prisma/client";
 import type { DynamicStructuredTool } from "@langchain/core/tools";
 import { prisma } from "@/lib/prisma";
 import type { AgentContext } from "@/agent/types";
+import { ownBranchOf } from "./branchGuard";
 import { formatFee } from "@/lib/currency";
 import { OPERATION_STATUS_LABEL, formatHHMMAr } from "@/lib/operations";
 import { formatSlotDate } from "@/lib/slot-time";
@@ -73,7 +74,11 @@ export function patientOperationTools(ctx: AgentContext): DynamicStructuredTool[
         schema: z.object({}),
       },
       async () => {
-        const ops = await Operations.listPatientOperations(ctx.clinicId, patientId);
+        // A "this branch only" agent reads its branch's operations only.
+        const own = ownBranchOf(ctx);
+        const ops = (await Operations.listPatientOperations(ctx.clinicId, patientId)).filter(
+          (o) => !own || o.branchId === own.id
+        );
         if (ops.length === 0) return { operations: [], note: "لا توجد عمليات أو طلبات عمليات لهذا المريض." };
         return {
           operations: ops.map((o) => {

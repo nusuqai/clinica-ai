@@ -1,6 +1,7 @@
 import "server-only";
 import { MessageDelivery, SenderType, type Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { routedBranchTag } from "./agentRouting";
 import { MEDIA_NOTICES } from "@/lib/meta/inbound";
 import { markdownToWhatsApp } from "@/lib/meta/whatsapp";
 import { storedAt, type InboundWhatsAppMessage } from "@/lib/meta/whatsapp-inbound";
@@ -326,6 +327,7 @@ export async function recordPhoneMessage(
       content: media ? caption : content,
       whatsappMessageId: envelope.messageId,
       whatsappConfigId: configId,
+      branchId: await routedBranchTag(conversation.id, configId),
       metadata: {
         source: "phone",
         ...(media ? { media } : {}),

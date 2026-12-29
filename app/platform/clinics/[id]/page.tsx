@@ -13,7 +13,8 @@ import { getPlatformWhatsappOverview } from "@/server/services/whatsappOverview"
 import { countAnswersByQuestion, getClinicForm } from "@/server/services/health-profile";
 import { getClinicAiStatus } from "@/server/services/aiCredit";
 import { getClinicAiProfile } from "@/server/services/clinicAiProfile";
-import { listTeamMembers } from "@/server/services/team";
+import { listRoles, listTeamMembers } from "@/server/services/team";
+import { listBranches } from "@/server/services/branches";
 import AiSettingsForm from "@/components/admin/ai/ai-settings-form";
 import { FigureGroup } from "@/app/platform/_components/ai/figures";
 import RangePicker from "@/app/platform/_components/ai/range-picker";
@@ -28,7 +29,7 @@ import { AiAnalyticsSkeleton } from "@/app/platform/_components/ai/skeleton";
 import { TabSkeleton } from "./_components/clinic-tabs";
 import { clinicTab, type ClinicTab } from "./tabs";
 import InfoForm from "./_components/info-form";
-import ClinicAdmins from "./_components/clinic-admins";
+import ClinicTeam from "./_components/clinic-team";
 import UnitsPanel from "./_components/units-panel";
 import KnowledgeManager from "./_components/knowledge-manager";
 import AgentsManager from "./_components/agents-manager";
@@ -89,7 +90,7 @@ async function TabPanel({
 }
 
 async function InfoTab({ clinicId }: { clinicId: string }) {
-  const [clinic, team] = await Promise.all([
+  const [clinic, team, roles, branches] = await Promise.all([
     prisma.clinic.findUnique({
       where: { id: clinicId },
       select: {
@@ -103,22 +104,39 @@ async function InfoTab({ clinicId }: { clinicId: string }) {
       },
     }),
     listTeamMembers(clinicId),
+    listRoles(clinicId),
+    listBranches(clinicId, { activeOnly: true }),
   ]);
   if (!clinic) notFound();
-  const admins = team
-    .filter((m) => m.role === Role.ADMIN)
-    .map((m) => ({ id: m.id, fullName: m.fullName, email: m.email, hasSignedIn: m.hasSignedIn }));
+  const branchName = new Map(branches.map((b) => [b.id, b.name]));
+  const members = team.map((m) => ({
+    id: m.id,
+    fullName: m.fullName,
+    email: m.email,
+    hasSignedIn: m.hasSignedIn,
+    isAdmin: m.role === Role.ADMIN,
+    roleName: m.clinicRoleName,
+    branchNames:
+      m.role === Role.ADMIN || m.allBranches
+        ? null
+        : m.branchIds.map((id) => branchName.get(id) ?? "فرع غير نشط"),
+  }));
   return (
     <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-5">
       <FigureGroup title="البيانات الأساسية" className="xl:col-span-3">
         <InfoForm clinic={clinic} />
       </FigureGroup>
       <FigureGroup
-        title="مدراء العيادة"
-        hint="أصحاب الصلاحية الكاملة على لوحة تحكم العيادة."
+        title="فريق العيادة"
+        hint="المدراء لهم الصلاحية الكاملة، والموظفون يعملون بأدوار العيادة في فروعهم."
         className="xl:col-span-2"
       >
-        <ClinicAdmins clinicId={clinicId} admins={admins} />
+        <ClinicTeam
+          clinicId={clinicId}
+          members={members}
+          roles={roles.map((r) => ({ id: r.id, name: r.name }))}
+          branches={branches.map((b) => ({ id: b.id, name: b.name }))}
+        />
       </FigureGroup>
     </div>
   );
@@ -186,10 +204,16 @@ async function AgentsTab({ clinicId }: { clinicId: string }) {
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
       <FigureGroup
         title="الموظفون الآليون"
-        hint="لكل موظف اسم وشخصية ودوام. خارج الدوام — أو بلا موظفين — لا يردّ المساعد وتُحوَّل الرسالة لفريق العيادة."
+        hint="لكل موظف اسم وشخصية ودوام وتعليماته الخاصة، ويمكن ربطه بأرقام واتساب أو بفروع. خارج الدوام — أو بلا موظفين — لا يردّ المساعد وتُحوَّل الرسالة لفريق العيادة."
         className="xl:col-span-3"
       >
-        <AgentsManager clinicId={clinicId} agents={clinics[0]?.agents ?? []} />
+        <AgentsManager
+          clinicId={clinicId}
+          agents={clinics[0]?.agents ?? []}
+          numbers={clinics[0]?.numbers ?? []}
+          branches={clinics[0]?.branches ?? []}
+          branchRouting={clinics[0]?.branchRouting ?? false}
+        />
       </FigureGroup>
       <div className="xl:col-span-2">
         <AiSettingsForm
@@ -206,7 +230,7 @@ async function AgentsTab({ clinicId }: { clinicId: string }) {
       </div>
       <FigureGroup
         title="تعليمات المساعد"
-        hint="تعليمات خاصة بهذه العيادة يتبعها كل الموظفين الآليين فيها، وتُضاف بعد القواعد العامة للمنصة. الشخصية (الأسلوب) تبقى لكل موظف. لا تتجاوز قواعد الأمان والبيانات، ولا يراها مدير العيادة."
+        hint="تعليمات خاصة بهذه العيادة يتبعها كل الموظفين الآليين فيها، وتُضاف بعد القواعد العامة للمنصة. لكل موظف شخصيته وتعليماته الخاصة التي تُضاف بعدها. لا تتجاوز قواعد الأمان والبيانات، ولا يراها مدير العيادة."
         className="xl:col-span-5"
       >
         <div className="max-w-3xl">

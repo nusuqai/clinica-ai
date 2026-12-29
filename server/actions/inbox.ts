@@ -17,6 +17,13 @@ import {
   type InternalNoteItem,
 } from "@/server/services/inbox";
 import { notifyColleagueEscalation } from "@/server/services/staff/notifications";
+import {
+  getConversationRouting,
+  routeConversation,
+  type ConversationRouting,
+} from "@/server/services/agentRouting";
+import { clearAiContext } from "@/server/services/agentMemory";
+import { DEV_TOOLS_ENABLED } from "@/lib/dev-tools";
 
 // Inbox utilities — write side. Every action resolves the clinic from the
 // request host (never the caller), requires `messages`, and checks that the
@@ -54,6 +61,42 @@ export async function fetchInboxTeammates(): Promise<InboxTeammate[]> {
   const ctx = await inboxContext();
   if (!ctx) return [];
   return listInboxTeammates(ctx.clinic.id);
+}
+
+// ─── Branch routing ──────────────────────────────────────────────────────────
+
+/** Which branch's AI agent holds the chat (branch routing), and where it can
+ *  be moved. `enabled: false` when the clinic doesn't route. */
+export async function fetchConversationRouting(
+  conversationId: string
+): Promise<ConversationRouting | null> {
+  const ctx = await inboxContext();
+  if (!ctx || !(await ownConversation(ctx, conversationId))) return null;
+  return getConversationRouting(ctx.clinic.id, conversationId);
+}
+
+/** Hands the chat to a branch's AI agent, or back to reception (null). */
+export async function moveConversationToBranch(
+  conversationId: string,
+  branchId: string | null
+): Promise<InboxActionResult> {
+  const ctx = await inboxContext();
+  if (!ctx) return fail("غير مصرح");
+  if (!(await ownConversation(ctx, conversationId))) return fail("المحادثة غير موجودة");
+  const res = await routeConversation(ctx.clinic.id, conversationId, branchId);
+  return res.ok ? { ok: true } : fail(res.error);
+}
+
+/** Testing tool (NEXT_PUBLIC_DEV_TOOLS): the AI forgets this chat and starts over (messages stay). */
+export async function clearConversationAiContext(
+  conversationId: string
+): Promise<InboxActionResult> {
+  if (!DEV_TOOLS_ENABLED) return fail("غير متاح");
+  const ctx = await inboxContext();
+  if (!ctx) return fail("غير مصرح");
+  if (!(await ownConversation(ctx, conversationId))) return fail("المحادثة غير موجودة");
+  await clearAiContext(ctx.clinic.id, conversationId);
+  return { ok: true };
 }
 
 // ─── Pins (per user) ─────────────────────────────────────────────────────────

@@ -43,7 +43,9 @@ import {
   markAgentDelivery,
   type SessionMessage,
 } from "./agentSession";
-import { resolveOnDutyAgent, agentCapReached } from "./aiAgents";
+import { agentCapReached } from "./aiAgents";
+import { resolveReplyAgent } from "./agentRouting";
+import { TRANSFER_TOOL } from "@/agent/tools/transfer";
 import {
   armDebounce,
   markMessagesProcessed,
@@ -431,38 +433,106 @@ export async function generateAgentReply(ctx: AgentContext): Promise<AgentReply>
     return { kind: "skipped", reason: "insufficient_units" };
   }
 
-  // Which AI employee is on shift right now. With nobody on shift (outside every
-  // agent's hours, or no agents set up) the AI stays silent and the message is
-  // escalated to the human staff.
-  const agent = await resolveOnDutyAgent(clinicId);
-  if (!agent) {
+  // Which AI agent answers (agentRouting: the number's own agents, else branch
+  // routing, else the general agents) and whether it is on shift. Nobody on
+  // shift → the AI stays silent and the message is escalated to the staff.
+  let resolved = await resolveReplyAgent({
+    clinicId,
+    conversationId,
+    numberId: ctx.numberId ?? null,
+    patientId: ctx.actorId,
+  });
+  if (!resolved) {
     await ensureOpenEscalation(clinicId, conversationId, sessionId, "no_agent_on_duty");
     return { kind: "skipped", reason: "no_agent_on_duty" };
   }
   // The agent's usage caps (rolling 24h): its total, then this conversation's
   // share. Reached → silent + escalated, same as being off shift.
-  const capReached = await agentCapReached(agent, conversationId);
+  const capReached = await agentCapReached(resolved.agent, conversationId);
   if (capReached) {
     await ensureOpenEscalation(clinicId, conversationId, sessionId, capReached);
     return { kind: "skipped", reason: capReached };
   }
   // Conversation memory (#29): summaries + profile + live snapshot in the system
-  // prompt, then the conversation's recent history across sessions.
+  // prompt, then the conversation's recent history across sessions — of this
+  // number only.
   const memory = await loadAgentMemory(ctx);
+  const prior = toPrior(memory.history);
+
   // Throws on agent failure → caller decides (web surfaces an error; push retries).
-  const { text, toolCalls, usage } = await runAgentToText(
-    { ...ctx, agent, memory: memory.block },
-    toPrior(memory.history)
-  );
+  let run = await runAgentToText({ ...ctx, ...resolved, memory: memory.block }, prior);
+  const toolCalls = [...run.toolCalls];
+  const usage = { ...run.usage };
+
+  // Branch routing: the agent handed the patient to another branch (or back to
+  // reception) this turn. The new agent answers the same message right away, so
+  // the patient's next reply is already with it — one reply, one unit, billed
+  // to the agent that wrote it. Capped so two agents can't bounce a patient.
+  for (let hop = 0; hop < MAX_TRANSFER_HOPS && transferredThisTurn(run.toolCalls); hop++) {
+    const from = resolved.agent;
+    const next = await resolveReplyAgent({
+      clinicId,
+      conversationId,
+      numberId: ctx.numberId ?? null,
+      patientId: ctx.actorId,
+    });
+    if (!next || next.agent.id === from.id) {
+      // Nobody on shift there: the staff take it from here; the patient gets
+      // the handing-over agent's reply.
+      if (!next)
+        await ensureOpenEscalation(clinicId, conversationId, sessionId, "no_agent_on_duty");
+      break;
+    }
+    const nextCap = await agentCapReached(next.agent, conversationId);
+    if (nextCap) {
+      await ensureOpenEscalation(clinicId, conversationId, sessionId, nextCap);
+      break;
+    }
+    resolved = next;
+    run = await runAgentToText(
+      {
+        ...ctx,
+        agent: next.agent,
+        seat: { ...next.seat, handoff: { fromName: from.name, note: transferNote(run.toolCalls) } },
+        memory: memory.block,
+      },
+      prior
+    );
+    toolCalls.push(...run.toolCalls);
+    addUsage(usage, run.usage);
+  }
+
   return {
-    aiAgentId: agent.id,
+    aiAgentId: resolved.agent.id,
     usageKind: AiUsageKind.REPLY,
     kind: "reply",
-    text: text || FALLBACK_REPLY,
+    text: run.text || FALLBACK_REPLY,
     toolCalls,
     usage,
     voiceReplyEnabled: status.voiceReplyEnabled,
   };
+}
+
+/** Most handovers chained in one turn (reception → branch → another branch). */
+const MAX_TRANSFER_HOPS = 2;
+
+function transferredThisTurn(calls: ToolCallRecord[]): boolean {
+  return calls.some((c) => c.name === TRANSFER_TOOL && c.status === "ok");
+}
+
+/** What the handing-over agent told the next one (the tool's `note`). */
+function transferNote(calls: ToolCallRecord[]): string | null {
+  const last = [...calls].reverse().find((c) => c.name === TRANSFER_TOOL && c.status === "ok");
+  const note = last?.args?.note;
+  return typeof note === "string" && note.trim() ? note.trim() : null;
+}
+
+function addUsage(sum: TokenUsage, add: TokenUsage): void {
+  sum.promptTokens += add.promptTokens;
+  sum.completionTokens += add.completionTokens;
+  sum.cachedInputTokens += add.cachedInputTokens;
+  sum.cacheWriteTokens = (sum.cacheWriteTokens ?? 0) + (add.cacheWriteTokens ?? 0);
+  sum.totalTokens += add.totalTokens;
 }
 
 /**
@@ -767,17 +837,22 @@ export async function processDebouncedConversation(row: ClaimedConversation): Pr
     await finalizeIdle(conversationId);
     return;
   }
-  const transport = await adapter.getTransport(clinicId, conversationId);
-  if (!transport) {
-    console.warn(`[debounce] clinic ${clinicId} has no ${conv.channel} transport — idling`);
-    await finalizeIdle(conversationId);
-    return;
-  }
   const recipient = adapter.recipientOf(conv);
 
   // 1) RESUME an undelivered reply — re-send only, never re-run/charge the agent.
+  //    It goes out from the number it was saved on.
   const pending = await findUndeliveredAgentReply(conversationId);
   if (pending) {
+    const transport = await adapter.getTransport(
+      clinicId,
+      conversationId,
+      pending.whatsappConfigId
+    );
+    if (!transport) {
+      console.warn(`[debounce] clinic ${clinicId} has no ${conv.channel} transport — idling`);
+      await finalizeIdle(conversationId);
+      return;
+    }
     const out = await adapter.sendText(transport, recipient, pending.content);
     if (out.delivered) {
       await markAgentDelivery(pending.id, MessageDelivery.SENT, {
@@ -803,18 +878,30 @@ export async function processDebouncedConversation(row: ClaimedConversation): Pr
   }
 
   // 2) Snapshot the burst to consolidate. Messages that arrive after this read
-  //    stay unprocessed and get their own reply on a later tick.
-  const unprocessed = await getUnprocessedUserMessages(conversationId);
-  if (unprocessed.length === 0) {
+  //    stay unprocessed and get their own reply on a later tick. A patient can
+  //    write to two of the clinic's numbers at once: each number is answered on
+  //    its own (by its own agent, from its own memory) — this run takes the
+  //    oldest message's number, and the rest is requeued.
+  const unread = await getUnprocessedUserMessages(conversationId);
+  if (unread.length === 0) {
     await finalizeIdle(conversationId);
     return;
   }
+  const burstNumber = unread[0].whatsappConfigId;
+  const unprocessed = unread.filter((m) => m.whatsappConfigId === burstNumber);
+  const transport = await adapter.getTransport(clinicId, conversationId, burstNumber);
+  if (!transport) {
+    console.warn(`[debounce] clinic ${clinicId} has no ${conv.channel} transport — idling`);
+    await finalizeIdle(conversationId);
+    return;
+  }
+  const numberId = adapter.numberOf?.(transport) ?? null;
   const sessionId = unprocessed[unprocessed.length - 1].sessionId;
   const processedIds = unprocessed.map((m) => m.id);
   if (!sessionId) {
     // Degenerate (a message with no session) — mark processed so we don't loop.
     await markMessagesProcessed(processedIds);
-    await finalizeIdle(conversationId);
+    await finalizeIdleOrRequeue(conversationId);
     return;
   }
 
@@ -854,6 +941,7 @@ export async function processDebouncedConversation(row: ClaimedConversation): Pr
       recipient,
     });
   }
+  ctx = { ...ctx, numberId };
 
   try {
     const outcome = await deliverPushReply({
@@ -869,12 +957,13 @@ export async function processDebouncedConversation(row: ClaimedConversation): Pr
       // Gate closed (AI off / human handoff / no units): the gate already
       // escalated; mark the burst processed so the debounce doesn't re-fire.
       await markMessagesProcessed(processedIds);
-      await finalizeIdle(conversationId);
+      await finalizeIdleOrRequeue(conversationId);
       return;
     }
 
     if (outcome.delivered) {
-      await finalizeIdle(conversationId);
+      // Another number's burst (or a message that came in mid-run) is next.
+      await finalizeIdleOrRequeue(conversationId);
     } else {
       // Reply persisted + charged, but the send failed → retry delivery only.
       const result = await scheduleRetryOrFail(conversationId, retryCount, "send_failed");

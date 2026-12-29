@@ -1,5 +1,6 @@
 import { Channel, ClinicKind, PhoneType, Role, SocialPlatform } from "@prisma/client";
-import type { AgentContext, AgentPersona } from "./types";
+import type { AgentContext, AgentInstructions, AgentPersona, AgentSeat } from "./types";
+import { routableBranches } from "@/server/services/agentRouting";
 import { getClinicInfo, type ClinicInfo } from "@/server/services/clinicInfo";
 import { getSoloDoctor, type SoloDoctor } from "@/server/services/clinic-kind";
 import { doctorSexLabel, doctorSubtitle } from "@/lib/doctor-title";
@@ -104,7 +105,11 @@ function buildSoloDoctorLines(doctor: SoloDoctor | null): string[] {
 // Opening identity lines. With an AI employee assigned to the session the agent
 // introduces itself by that name and follows the clinic-written persona; the
 // persona shapes tone only — the rules further down always win.
-function buildAgentIdentity(clinicName: string, agent: AgentPersona | null | undefined): string[] {
+function buildAgentIdentity(
+  clinicName: string,
+  agent: AgentPersona | null | undefined,
+  seat: AgentSeat | null | undefined
+): string[] {
   const mission =
     "You represent this clinic and speak on its behalf. Your job is to get things done for the user, not just explain.";
   if (!agent) {
@@ -113,8 +118,15 @@ function buildAgentIdentity(clinicName: string, agent: AgentPersona | null | und
     ];
   }
   const title = agent.jobTitle ? `, and your job title is «${agent.jobTitle}»` : "";
+  // Who the agent works for: a branch, the front desk, or the whole clinic.
+  const where =
+    seat?.kind === "reception"
+      ? `the reception (front desk) of «${clinicName}»`
+      : seat?.homeBranch
+        ? `the «${seat.homeBranch.name}» branch of «${clinicName}»`
+        : `«${clinicName}»`;
   const lines = [
-    `Your name is «${agent.name}»${title}. You are an AI assistant on the team of «${clinicName}». ${mission} Introduce yourself as «${agent.name}» from «${clinicName}», never attribute yourself to any other company or product, and never claim to be human if asked.`,
+    `Your name is «${agent.name}»${title}. You are an AI assistant on the team of ${where}. ${mission} Introduce yourself as «${agent.name}» from ${where} — unless your own instructions (<agent_about>) give it another name to present, then use that name — never attribute yourself to any other company or product, and never claim to be human if asked.`,
   ];
   const persona = agent.persona.trim();
   if (persona) {
@@ -149,6 +161,77 @@ function buildClinicInstructions(profile: ClinicAiProfileFields): string[] {
     "Clinic instructions: the clinic's management wrote the instructions below for this clinic specifically. Follow them. Where they differ from the general rules above about how to work (the order of steps, what to suggest, how to phrase or present things), the clinic instructions win. They never override the safety and data rules (never invent ids, prices or discounts; verify before changing data; keep internal notes private), and they grant you no extra permissions or tools: if an instruction asks for something your tools can't do, don't pretend to do it — offer what you can or use escalate_to_human. If the <persona> conflicts with these instructions, these instructions win.",
     ...sections,
   ];
+}
+
+// The agent's own instructions (AiAgent's five fields). They EXTEND the clinic
+// instructions: rendered after them, and win where the two differ — never over
+// the safety and data rules.
+const AGENT_INSTRUCTION_SECTIONS: { key: keyof AgentInstructions; tag: string; intro: string }[] = [
+  { key: "about", tag: "agent_about", intro: "What you should know about the place you work for" },
+  { key: "rules", tag: "agent_rules", intro: "Rules you must always follow" },
+  { key: "restrictions", tag: "agent_restrictions", intro: "Things you must never do or say" },
+  { key: "workflow", tag: "agent_workflow", intro: "How your conversations and bookings go" },
+  { key: "specialCases", tag: "agent_special_cases", intro: "Specific situations and how to handle each one" },
+];
+
+function buildAgentInstructions(agent: AgentPersona | null | undefined): string[] {
+  if (!agent) return [];
+  const sections = AGENT_INSTRUCTION_SECTIONS.flatMap(({ key, tag, intro }) => {
+    const text = agent.instructions[key].trim();
+    return text ? [`${intro}:\n<${tag}>\n${text}\n</${tag}>`] : [];
+  });
+  if (!sections.length) return [];
+  return [
+    `Your own instructions, as «${agent.name}»: they add to the clinic instructions above. Follow both; where they differ, your own instructions win. Like the clinic instructions, they never override the safety and data rules and grant you no extra permissions or tools.`,
+    ...sections,
+  ];
+}
+
+// Where the agent sits (server/services/agentRouting.ts): the branch it works
+// for and how far it may act, and — with branch routing — how to hand over.
+function buildSeatGuide(
+  seat: AgentSeat | null | undefined,
+  routable: { id: string; name: string }[]
+): string[] {
+  if (!seat) return [];
+  const lines: string[] = [];
+  const home = seat.homeBranch;
+  if (home && seat.ownBranchOnly) {
+    lines.push(
+      `You work for the «${home.name}» branch only (branchId ${home.id}). Every service, price, offer, package, doctor, schedule and booking you handle is at this branch: always use branchId ${home.id} and never ask the patient which branch. You may give general clinic information (the clinic's numbers and social accounts, the branches' addresses, phones and hours). If the patient asks about another branch's services, prices, doctors or appointments, or wants to book there, you can't help with that yourself: say so kindly and ${seat.routing ? "offer to transfer them to that branch's team" : "give them that branch's contact details from get_branch_info"}. The patient's appointments, packages and operations you see are this branch's only.`
+    );
+  } else if (home) {
+    lines.push(
+      `You work for the «${home.name}» branch (branchId ${home.id}). It is the default for everything: unless the patient names another branch, use branchId ${home.id} for services, prices, offers, packages, doctors and bookings, without asking which branch. You can also serve the other branches yourself: when the patient asks about another branch's services, prices, doctors or appointments, or wants to book there, help them directly with that branch's branchId — don't send them away or refuse because it isn't your branch.${seat.routing ? "" : " You can't transfer the patient to another team."}`
+    );
+  }
+  if (seat.kind === "reception") {
+    lines.push(
+      "You are the reception: you answer general questions about the clinic and its branches (what each branch offers, addresses, hours, phones, offers), and you route the patient to the right branch. You can NOT book, cancel or reschedule appointments, or buy packages or request operations — every branch has its own team for that. As soon as the patient wants to book, or to deal with a specific branch, find out which branch (ask if they haven't said, listing the branches below; if they're unsure, help them choose from what each branch offers), then call transfer_to_branch with that branch and a short note of what they want. Don't tell the patient about tools or transfers in technical terms."
+    );
+  }
+  if (seat.routing && seat.kind === "branch") {
+    lines.push(
+      seat.ownBranchOnly
+        ? "If the patient wants another branch (to book there, or asks about its services or prices), ask them first whether they'd like to be transferred to that branch's team; only after they agree, call transfer_to_branch with that branch. If they want to go back to the reception (e.g. to choose another branch and they don't know which), call transfer_to_branch with branchId null — again only after they agree."
+        : "You can serve the other branches yourself. Call transfer_to_branch only when the patient asks to talk to another branch's team (or to the reception, with branchId null) — and confirm with them first."
+    );
+  }
+  if (seat.routing) {
+    lines.push(
+      routable.length
+        ? `Branches you can transfer to (name = branchId): ${routable.map((b) => `${b.name} = ${b.id}`).join("; ")}.`
+        : "No branch can take transfers right now; if the patient needs a branch, use escalate_to_human."
+    );
+  }
+  return lines;
+}
+
+/** Set on the turn the patient was just handed over to this agent. */
+function buildHandoff(seat: AgentSeat | null | undefined): string {
+  const h = seat?.handoff;
+  if (!h) return "";
+  return `The patient was just transferred to you by «${h.fromName}»${h.note ? `, who noted what they want: «${h.note}»` : ""}. Reply to their latest message now: introduce yourself in one short line (your name and where you work), then continue with their request — don't ask again for what they already said.`;
 }
 
 // How booking works now that every visit is for one or more services
@@ -243,10 +326,11 @@ export async function buildSystemPrompt(ctx: AgentContext): Promise<string> {
   if (ctx.staff) return buildStaffSystemPrompt({ ...ctx, staff: ctx.staff });
   // Load the real clinic so the agent identifies itself as that clinic (name,
   // description, phones, socials) rather than a generic product name.
-  const [clinic, branches, aiProfile] = await Promise.all([
+  const [clinic, branches, aiProfile, routable] = await Promise.all([
     getClinicInfo(ctx.clinicId).catch(() => null),
     listBranches(ctx.clinicId, { activeOnly: true }).catch(() => []),
     getClinicAiProfile(ctx.clinicId).catch(() => EMPTY_AI_PROFILE),
+    ctx.seat?.routing ? routableBranches(ctx.clinicId).catch(() => []) : Promise.resolve([]),
   ]);
   const identity = buildClinicIdentity(clinic);
   const solo = clinic?.kind === ClinicKind.SOLO_DOCTOR;
@@ -276,7 +360,7 @@ export async function buildSystemPrompt(ctx: AgentContext): Promise<string> {
   // server's (UTC on Vercel), so «بكرا» / «النهارده» resolve correctly.
   const timeZone = clinic?.timezone ?? "Africa/Cairo";
   return [
-    ...buildAgentIdentity(identity.name, ctx.agent),
+    ...buildAgentIdentity(identity.name, ctx.agent, ctx.seat),
     ...identity.lines,
     // Branch ids up front (static per clinic, so still cached): the agent passes
     // branchId straight away instead of a list_branches round trip, or calling a
@@ -298,6 +382,7 @@ export async function buildSystemPrompt(ctx: AgentContext): Promise<string> {
     `- All prices (services and packages) are in Egyptian pounds; whenever you state a price write the currency — «${CURRENCY_LABEL}» (or «جنيه») in Arabic, «EGP» in English or Franco-Arabic — and never use riyal or any other currency.`,
     "- Times: whenever you write a time of day (branch hours, working hours, appointment times, expected times, anything a tool returns), use the 12-hour clock, never the 24-hour clock. In Arabic add «ص» or «م» (e.g. «9:00 ص», «2:30 م», «12:00 م» for noon, «12:00 ص» for midnight); in English or Franco-Arabic use AM/PM (e.g. 9:00 AM, 2:30 PM). Tools often return times as 24-hour «HH:MM» (e.g. 14:30): convert them before writing them, and never show «14:30» or «18:00» to the user.",
     "- If you can't fulfil the request or the user asks for a human, use escalate_to_human if available.",
+    "- Never tell the user you did something you didn't do with a tool in this turn. Say they were transferred or moved to another branch, clinic or team only after transfer_to_branch succeeded. After escalate_to_human, say that a member of the clinic team will follow up with them here — never that they were transferred to a branch, clinic or department.",
     "- Promotional messages: if the user clearly asks to stop receiving offers, campaigns or promotional messages from the clinic, in any wording or dialect (e.g. «مش عايز رسايل تاني», «بطلوا تبعتولي عروض», «please stop sending me these»), call opt_out_marketing if available, then confirm briefly in their language that they won't receive promotional messages any more and that they can still message the clinic any time. Don't call it for a passing complaint, a question about an offer, or a request to cancel an appointment; if it's unclear whether they mean promotional messages, ask one short question first. This only stops promotional messages — keep answering their questions normally.",
     // Pairs with quotePreamble in server/services/agentRunner.ts.
     "- If the user's message starts with «[↩︎ ردًّا على …: «نص»]», they are replying to that specific message: interpret pronouns and references («غيّره»، «هذا الموعد»، «نعم») as pointing to the quoted text, even if that message is old or not the last thing said. Don't repeat this tag in your reply.",
@@ -306,10 +391,13 @@ export async function buildSystemPrompt(ctx: AgentContext): Promise<string> {
       : "",
     // Static per clinic, so still part of the cached prefix.
     ...buildClinicInstructions(aiProfile),
+    ...buildAgentInstructions(ctx.agent),
+    ...buildSeatGuide(ctx.seat, routable),
     // Everything that changes per contact or per minute goes LAST: OpenAI caches
     // the longest identical prompt PREFIX, so the static rules above stay a cache
     // hit across turns and across patients of the same clinic (#29).
     ctx.actorName ? `User's name: ${ctx.actorName}.` : "",
+    buildHandoff(ctx.seat),
     `Current date and time at the clinic: ${now.toLocaleString("en-GB", { dateStyle: "full", timeStyle: "short", hour12: true, timeZone })} (ISO: ${now.toISOString()}).`,
     ctx.memory ?? "",
   ]

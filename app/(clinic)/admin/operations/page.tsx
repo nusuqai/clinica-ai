@@ -2,6 +2,9 @@ import Link from "next/link";
 import { Search } from "lucide-react";
 import type { OperationStatus } from "@prisma/client";
 import { requirePermission } from "@/lib/auth";
+import { narrowBranchScope } from "@/lib/branch-scope";
+import { branchesInScope, listBranches } from "@/server/services/branches";
+import { FilterBar } from "@/components/ui/filter-bar";
 import PageHeader from "@/components/admin/page-header";
 import { Input } from "@/components/ui/input";
 import OperationsTable from "@/components/operations/operations-table";
@@ -18,7 +21,7 @@ import {
 } from "@/server/services/operations";
 
 interface PageProps {
-  searchParams: Promise<{ tab?: string; q?: string }>;
+  searchParams: Promise<{ tab?: string; q?: string; branch?: string }>;
 }
 
 type Tab = "open" | "all" | OperationStatus;
@@ -29,14 +32,19 @@ function isTab(v: string | undefined): v is Tab {
 
 export default async function AdminOperationsPage({ searchParams }: PageProps) {
   const ctx = await requirePermission("operations");
-  const { tab: rawTab, q = "" } = await searchParams;
+  const { tab: rawTab, q = "", branch = "" } = await searchParams;
   const tab: Tab = isTab(rawTab) ? rawTab : "open";
   const statuses = tab === "open" ? OPEN_OPERATION_STATUSES : tab === "all" ? undefined : [tab];
 
-  const [{ items, total }, counts, options] = await Promise.all([
-    listOperations(ctx.clinic.id, ctx.branchIds, { statuses, query: q }),
-    countOperationsByStatus(ctx.clinic.id, ctx.branchIds),
+  // `?branch=` narrows the list and the tab counts to that branch's
+  // operations; it never widens the member's own branch scope.
+  const viewScope = narrowBranchScope(ctx.branchIds, branch);
+
+  const [{ items, total }, counts, options, branches] = await Promise.all([
+    listOperations(ctx.clinic.id, viewScope, { statuses, query: q }),
+    countOperationsByStatus(ctx.clinic.id, viewScope),
     operationFormOptions(ctx.clinic.id, ctx.branchIds),
+    listBranches(ctx.clinic.id).then((rows) => branchesInScope(rows, ctx.branchIds)),
   ]);
   const openCount = OPEN_OPERATION_STATUSES.reduce((n, s) => n + counts[s], 0);
 
@@ -50,7 +58,11 @@ export default async function AdminOperationsPage({ searchParams }: PageProps) {
     { key: "all", label: "الكل", count: Object.values(counts).reduce((a, b) => a + b, 0) },
   ];
   const href = (t: Tab) =>
-    `/admin/operations?${new URLSearchParams({ ...(t !== "open" && { tab: t }), ...(q && { q }) })}`;
+    `/admin/operations?${new URLSearchParams({
+      ...(t !== "open" && { tab: t }),
+      ...(q && { q }),
+      ...(branch && { branch }),
+    })}`;
 
   return (
     <div>
@@ -89,16 +101,33 @@ export default async function AdminOperationsPage({ searchParams }: PageProps) {
             </Link>
           ))}
         </div>
-        <form className="relative w-full sm:w-72" action="/admin/operations">
-          {tab !== "open" && <input type="hidden" name="tab" value={tab} />}
-          <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            name="q"
-            defaultValue={q}
-            placeholder="بحث بالمريض أو العملية..."
-            className="pr-9"
-          />
-        </form>
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          {/* Only worth a control when the clinic actually has several branches. */}
+          {branches.length > 1 && (
+            <FilterBar
+              className="!mb-0"
+              fields={[
+                {
+                  type: "select",
+                  param: "branch",
+                  allLabel: "كل الفروع",
+                  options: branches.map((b) => ({ value: b.id, label: b.name })),
+                },
+              ]}
+            />
+          )}
+          <form className="relative w-full sm:w-72" action="/admin/operations">
+            {tab !== "open" && <input type="hidden" name="tab" value={tab} />}
+            {branch && <input type="hidden" name="branch" value={branch} />}
+            <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              name="q"
+              defaultValue={q}
+              placeholder="بحث بالمريض أو العملية..."
+              className="pr-9"
+            />
+          </form>
+        </div>
       </div>
 
       <OperationsTable

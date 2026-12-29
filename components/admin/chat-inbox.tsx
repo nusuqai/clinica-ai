@@ -90,6 +90,8 @@ import { Alert } from "@/components/ui/alert";
 import { Separator } from "@/components/ui/separator";
 import { ConversationList } from "@/components/admin/inbox/conversation-list";
 import { ThreadHeader, type ThreadDialog } from "@/components/admin/inbox/thread-header";
+import { RoutingStrip } from "@/components/admin/inbox/routing-strip";
+import { ClearContextButton } from "@/components/admin/inbox/clear-context-button";
 import type { ConversationMenuDialog } from "@/components/admin/inbox/conversation-menu";
 import { MessageBubble, InternalNoteBubble } from "@/components/admin/inbox/message-bubble";
 import { LabelsDialog } from "@/components/admin/inbox/labels-dialog";
@@ -136,6 +138,8 @@ interface ChatInboxProps {
   labels: InboxLabelItem[];
   /** Teammates a conversation can be assigned / escalated to. */
   teammates: InboxTeammate[];
+  /** The branches the viewer may filter the list by (their scope's). */
+  branches: { id: string; name: string }[];
   /** The conversation id the server rendered for (null = none) — tells a
    *  still-loading thread apart from one that doesn't exist. */
   requestedId: string | null;
@@ -271,6 +275,7 @@ export default function ChatInbox({
   canOpenPatientProfile,
   labels: initialLabels,
   teammates,
+  branches,
   requestedId,
   hasOlderMessages,
   whatsappNumbers,
@@ -306,6 +311,7 @@ export default function ChatInbox({
   const filterChannel = searchParams.get("channel") ?? "";
   const filterShow = searchParams.get("show") ?? "";
   const filterLabel = searchParams.get("label") ?? "";
+  const filterBranch = searchParams.get("branch") ?? "";
 
   const [conversations, setConversations] = useState(initialConversations);
   const [messages, setMessages] = useState(initialMessages);
@@ -771,6 +777,7 @@ export default function ChatInbox({
           channel: filterChannel,
           show: filterShow,
           label: filterLabel,
+          branch: filterBranch,
         });
         // null = the server couldn't confirm the session on that request —
         // keep the list on screen instead of blanking it.
@@ -780,7 +787,7 @@ export default function ChatInbox({
         console.error("Failed to refresh conversations:", err);
       }
     });
-  }, [filterQuery, filterChannel, filterShow, filterLabel]);
+  }, [filterQuery, filterChannel, filterShow, filterLabel, filterBranch]);
 
   /** Re-reads the open conversation (assignment, reminders, alerts, notes…). */
   const reloadThread = useCallback(
@@ -1700,6 +1707,11 @@ export default function ChatInbox({
 
   let lastSessionId: string | null = null;
   let lastDay = "";
+  // Development "clear AI context": a divider before the first message after it.
+  const clearedAt = selectedConversation?.contextClearedAt
+    ? new Date(selectedConversation.contextClearedAt).getTime()
+    : null;
+  let clearedShown = false;
 
   return (
     <Card className="-m-4 flex h-[calc(100dvh-4rem)] overflow-hidden rounded-none border-0 md:m-0 md:h-[calc(100vh-7rem)] md:rounded-2xl md:border">
@@ -1716,6 +1728,7 @@ export default function ChatInbox({
         onAssign={handleListAssign}
         onOpenDialog={handleListOpenDialog}
         teammates={teammates}
+        branches={branches}
         canOpenPatientProfile={canOpenPatientProfile}
         className={cn("w-full md:w-80 md:flex-shrink-0", viewId ? "hidden md:flex" : "flex")}
       />
@@ -1752,6 +1765,14 @@ export default function ChatInbox({
               onChanged={() => afterUtilityChange()}
               onDetailPatch={(patch) =>
                 setSelectedConversation((prev) => (prev ? { ...prev, ...patch } : prev))
+              }
+            />
+
+            <RoutingStrip conversationId={selectedConversation.id} />
+            <ClearContextButton
+              conversationId={selectedConversation.id}
+              onCleared={(at) =>
+                setSelectedConversation((prev) => (prev ? { ...prev, contextClearedAt: at } : prev))
               }
             />
 
@@ -1857,9 +1878,21 @@ export default function ChatInbox({
                   }
                   const showDivider = !!item.sessionId && item.sessionId !== lastSessionId;
                   if (item.sessionId) lastSessionId = item.sessionId;
+                  const showCleared =
+                    clearedAt !== null && !clearedShown && at.getTime() > clearedAt;
+                  if (showCleared) clearedShown = true;
                   return (
                     <Fragment key={item.key}>
                       {dateLabel}
+                      {showCleared && (
+                        <div className="flex items-center gap-2 py-1" dir="rtl">
+                          <Separator className="flex-1 border-dashed" />
+                          <span className="whitespace-nowrap font-sans text-[10px] font-medium text-muted-foreground">
+                            تم مسح ذاكرة الذكاء الاصطناعي هنا
+                          </span>
+                          <Separator className="flex-1 border-dashed" />
+                        </div>
+                      )}
                       {showDivider && (
                         <div className="flex items-center gap-2 py-1" dir="rtl">
                           <Separator className="flex-1" />
