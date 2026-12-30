@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, beforeEach, test } from "node:test";
 import { prisma } from "@clinica/core/lib/prisma";
+import { notifyAiEscalation } from "@clinica/core/server/services/staff/notifications";
 import { STAFF_VOICE_PLACEHOLDER } from "@clinica/core/server/services/staffReplies";
 import { makeClinic, makeMember, makeProfile, type TestClinic } from "@clinica/core/testing/db";
 import { startFakeS3 } from "@clinica/core/testing/s3";
@@ -15,7 +16,7 @@ let a: TestClinic;
 let b: TestClinic;
 let admin: string;
 let agent: string;
-/** Works in branch A only, so sees only what went through its number. */
+/** Works in branch A only, so sees its number and the clinic-level ones. */
 let branchAgent: string;
 let numberA: string;
 let numberB: string;
@@ -447,6 +448,93 @@ test("a reply is saved, sent from the patient's number and quotes only this conv
   const unquoted = await reply(second.body.messageId as string);
   assert.deepEqual([unquoted.replyToId, unquoted.whatsappConfigId], [null, numberA]);
   assert.equal((await send(agent, "POST", path, { content: "  " })).status, 400);
+});
+
+test("branch staff read and answer the clinic's own number, not what went to another branch", async () => {
+  const main = await makeNumber(a, null);
+  const chat = await makeChat(a, main);
+  const path = `conversations/${chat.id}`;
+  const list = async (query = "") =>
+    (
+      (await send(branchAgent, "GET", `conversations${query}`)).body as unknown as { id: string }[]
+    ).map((c) => c.id);
+  assert.ok((await list()).includes(chat.id));
+  // It is no branch's chat, so the branch filter leaves it out.
+  assert.ok(!(await list(`?branch=${a.branchA.id}`)).includes(chat.id));
+
+  const sent = await send(branchAgent, "POST", `${path}/messages`, { content: "hi" });
+  assert.equal(sent.status, 201, String(sent.body.error));
+  assert.equal((await reply(sent.body.messageId as string)).whatsappConfigId, main);
+
+  const tagged = await prisma.message.create({
+    data: {
+      conversationId: chat.id,
+      clinicId: a.id,
+      senderType: "USER",
+      content: "for branch B",
+      whatsappConfigId: main,
+      branchId: a.branchB.id,
+    },
+  });
+  const { body } = await send(branchAgent, "GET", `${path}/messages`);
+  const seen = (body.messages as { id: string }[]).map((m) => m.id);
+  assert.ok(seen.includes(chat.message.id));
+  assert.ok(!seen.includes(tagged.id));
+
+  const noBranch = (
+    await makeMember(a.id, { role: "STAFF", permissions: ["messages"], branchIds: [] })
+  ).id;
+  assert.equal((await send(noBranch, "GET", path)).status, 404);
+});
+
+test("an escalation alerts the staff who can open the chat", async () => {
+  const clinic = await makeClinic();
+  const member = async (branchIds: string[] | undefined, subscribed = true) => {
+    const { id: userId } = await makeMember(clinic.id, {
+      role: "STAFF",
+      permissions: ["messages"],
+      branchIds,
+    });
+    const row = await prisma.clinicMember.findUniqueOrThrow({
+      where: { userId_clinicId: { userId, clinicId: clinic.id } },
+    });
+    await prisma.memberWhatsappLink.create({
+      data: { memberId: row.id, clinicId: clinic.id, phone: newPhone(), verifiedAt: new Date() },
+    });
+    if (subscribed)
+      await prisma.staffEventRecipient.create({
+        data: { memberId: row.id, clinicId: clinic.id, event: "AI_ESCALATION" },
+      });
+    return row.id;
+  };
+  const everywhere = await member(undefined);
+  const inA = await member([clinic.branchA.id]);
+  const inB = await member([clinic.branchB.id]);
+  await member([]);
+  await member([clinic.branchA.id], false);
+
+  const alerted = async (numberId: string | null, branchId: string | null = null) => {
+    const chat = await makeChat(clinic, numberId);
+    if (branchId)
+      await prisma.message.update({ where: { id: chat.message.id }, data: { branchId } });
+    await notifyAiEscalation({
+      clinicId: clinic.id,
+      conversationId: chat.id,
+      escalationId: randomUUID(),
+      reason: null,
+    });
+    const rows = await prisma.staffNotification.findMany({ where: { conversationId: chat.id } });
+    return rows.map((r) => r.memberId).sort();
+  };
+  const main = await makeNumber(clinic, null);
+  assert.deepEqual(await alerted(main), [everywhere, inA, inB].sort());
+  assert.deepEqual(await alerted(main, clinic.branchB.id), [everywhere, inB].sort());
+  assert.deepEqual(
+    await alerted(await makeNumber(clinic, clinic.branchA.id)),
+    [everywhere, inA].sort()
+  );
+  // A website chat: branch staff can't open it.
+  assert.deepEqual(await alerted(null), [everywhere]);
 });
 
 test("a branch member can't send from another branch's number", async () => {

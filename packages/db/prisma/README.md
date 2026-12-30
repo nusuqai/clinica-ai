@@ -3,7 +3,7 @@
 | Folder                 | For                                                                                                                   |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `migrations/`          | Plain Postgres: `20261230000001_init` builds the whole database, later ones follow it                                 |
-| `migrations-supabase/` | The 61 migrations from the Supabase time. Kept to convert a copy of the live data when it moves; delete after go-live |
+| `migrations-supabase/` | The 62 migrations from the Supabase time. Kept to convert a copy of the live data when it moves; delete after go-live |
 
 **Never run `prisma:deploy` or `prisma:migrate` against a Supabase database** (local or
 hosted). It already has these tables, so `init` fails there and is recorded as failed.

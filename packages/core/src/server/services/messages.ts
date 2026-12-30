@@ -255,7 +255,8 @@ export interface ConversationFilters {
 /**
  * The branch filter as a conversation condition (null = no filter). A branch
  * outside a limited viewer's scope is ignored, so it can never widen access;
- * the viewer's own scope still applies on top of it.
+ * the viewer's own scope still applies on top of it. Clinic-level numbers are no
+ * branch's, so their chats don't match.
  */
 async function branchFilterWhere(
   clinicId: string,
@@ -264,7 +265,8 @@ async function branchFilterWhere(
 ): Promise<Prisma.ConversationWhereInput | null> {
   if (!branchId || !/^[0-9a-f-]{36}$/i.test(branchId)) return null;
   if (scope !== null && !scope.branchIds.includes(branchId)) return null;
-  return conversationScopeWhere(await branchInboxScope(clinicId, [branchId]));
+  const branch = await branchInboxScope(clinicId, [branchId]);
+  return conversationScopeWhere(branch && { ...branch, clinicNumberIds: [] });
 }
 
 // The inbox filters as conditions on the conversation, run in the database.

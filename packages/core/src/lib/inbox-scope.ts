@@ -9,21 +9,26 @@ import type { ClinicContext } from "./auth-context";
  *  - `null` — everything: clinic ADMINs, platform admins, and staff with no
  *    branch limit. They see every number (clinic-level and every branch's),
  *    plus website chats and messages from before numbers were tracked.
- *  - `{ numberIds, branchIds }` — a branch-limited staff member: only messages
- *    that went through a number of one of their branches, or that were tagged
- *    with one of their branches by branch routing (Message.branchId — the chat
- *    was with that branch's AI agent, server/services/agentRouting.ts). A
- *    conversation shows up when it has at least one such message, and only
- *    those messages show in it. Other clinic-level numbers, website chats and
- *    untagged history are hidden.
+ *  - `{ numberIds, clinicNumberIds, branchIds }` — a branch-limited staff
+ *    member: only messages that went through a number of one of their branches,
+ *    through a clinic-level number (one with no branch) while the chat was with
+ *    no branch, or that were tagged with one of their branches by branch routing
+ *    (Message.branchId — the chat was with that branch's AI agent,
+ *    server/services/agentRouting.ts). A conversation shows up when it has at
+ *    least one such message, and only those messages show in it. Other branches'
+ *    numbers and routed messages, website chats and messages from before numbers
+ *    were tracked are hidden. A member left with no branch sees nothing.
  *
  * The database enforces the same rule for browser reads (RLS on `messages` /
- * `conversations`, migrations 20261115000001 + 20261228000001) — this is the
+ * `conversations`, migrations 20261115000001, 20261228000001, 20261230000002) — this is the
  * server-side mirror for Prisma, which connects as the table owner and
  * bypasses RLS.
  */
 export type InboxNumberScope = {
+  /** Their branches' numbers. */
   numberIds: readonly string[];
+  /** The clinic-level numbers: theirs too, except what was routed to another branch. */
+  clinicNumberIds: readonly string[];
   branchIds: readonly string[];
 } | null;
 
@@ -37,12 +42,16 @@ export async function branchInboxScope(
   branchIds: readonly string[] | null
 ): Promise<InboxNumberScope> {
   if (branchIds === null) return null;
-  if (branchIds.length === 0) return { numberIds: [], branchIds: [] };
+  if (branchIds.length === 0) return { numberIds: [], clinicNumberIds: [], branchIds: [] };
   const rows = await prisma.whatsappConfig.findMany({
-    where: { clinicId, branchId: { in: [...branchIds] } },
-    select: { id: true },
+    where: { clinicId, OR: [{ branchId: { in: [...branchIds] } }, { branchId: null }] },
+    select: { id: true, branchId: true },
   });
-  return { numberIds: rows.map((r) => r.id), branchIds: [...branchIds] };
+  return {
+    numberIds: rows.filter((r) => r.branchId !== null).map((r) => r.id),
+    clinicNumberIds: rows.filter((r) => r.branchId === null).map((r) => r.id),
+    branchIds: [...branchIds],
+  };
 }
 
 /** Messages the scope may see. */
@@ -51,6 +60,7 @@ export function messageScopeWhere(scope: InboxNumberScope | undefined): Prisma.M
   return {
     OR: [
       { whatsappConfigId: { in: [...scope.numberIds] } },
+      { whatsappConfigId: { in: [...scope.clinicNumberIds] }, branchId: null },
       { branchId: { in: [...scope.branchIds] } },
     ],
   };
@@ -65,8 +75,8 @@ export function conversationScopeWhere(
 
 /**
  * The numbers a member may send from in this conversation (undefined = any):
- * their branches' numbers, plus the numbers a chat routed to their branch went
- * through — a branch agent's chat on the main number is theirs to answer. With
+ * their branches' numbers and the clinic-level ones, plus the numbers a chat
+ * routed to their branch went through. With
  * no conversation: across every chat routed to their branches (the inbox's
  * number picker, which serves whichever chat is open).
  */
@@ -75,7 +85,8 @@ export async function sendableNumberIds(
   conversationId: string | null
 ): Promise<string[] | undefined> {
   if (scope === null) return undefined;
-  if (scope.branchIds.length === 0) return [...scope.numberIds];
+  const own = [...scope.numberIds, ...scope.clinicNumberIds];
+  if (scope.branchIds.length === 0) return own;
   const routed = await prisma.whatsappConfig.findMany({
     where: {
       messages: {
@@ -84,7 +95,7 @@ export async function sendableNumberIds(
     },
     select: { id: true },
   });
-  return [...new Set([...scope.numberIds, ...routed.map((n) => n.id)])];
+  return [...new Set([...own, ...routed.map((n) => n.id)])];
 }
 /** Whether `conversationId` is in the clinic and visible to `ctx` — the guard
  *  every inbox action on a conversation runs before touching it. */

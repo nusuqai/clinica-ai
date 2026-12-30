@@ -90,7 +90,8 @@ Events go through `server/services/staff/notifications.ts`:
 | REMINDER_DUE          | the sweep (due `ConversationReminder`)                                                             | the reminder's creator                 |
 
 Only members with a verified link are queued. Branch-limited staff only get
-events from their own branches.
+events from their own branches, plus escalations from a clinic-level WhatsApp
+number (one with no branch).
 
 Delivery: a job checks every minute ([jobs.md](jobs.md)). A member's unsent alerts go out as
 **one** grouped message once the oldest has waited `batchMinutes` (1–30,

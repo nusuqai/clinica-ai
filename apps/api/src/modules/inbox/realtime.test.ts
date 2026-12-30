@@ -165,6 +165,36 @@ test("branch staff don't get website messages, even in a conversation they can o
   assert.deepEqual(branchA.events, []);
 });
 
+test("the clinic's own number reaches every branch's staff, until the chat is a branch's", async () => {
+  const main = await prisma.whatsappConfig.create({
+    data: { clinicId: a.id, provider: "EVOLUTION", webhookToken: crypto.randomUUID() },
+  });
+  const [own, branchA, branchB, noBranch] = await Promise.all([
+    connect(admin, a),
+    connect(await staff(["messages"], [a.branchA.id]), a),
+    connect(await staff(["messages"], [a.branchB.id]), a),
+    connect(await staff(["messages"], []), a),
+  ]);
+  const conversation = await makeConversation();
+  const general = await makeMessage(conversation.id, main.id);
+  await settled(own, general.id);
+  assert.deepEqual([branchA.has(general.id), branchB.has(general.id)], [true, true]);
+
+  const routed = await prisma.message.create({
+    data: {
+      conversationId: conversation.id,
+      clinicId: a.id,
+      senderType: "USER",
+      content: "hi",
+      whatsappConfigId: main.id,
+      branchId: a.branchB.id,
+    },
+  });
+  await settled(own, routed.id);
+  assert.deepEqual([branchA.has(routed.id), branchB.has(routed.id)], [false, true]);
+  assert.deepEqual(noBranch.events, []);
+});
+
 test("edits are announced; read receipts and rolled-back writes are not", async () => {
   const conversation = await makeConversation();
   const message = await makeMessage(conversation.id);

@@ -54,7 +54,9 @@ export async function realtimeViewer(ctx: ClinicContext): Promise<RealtimeViewer
     userId: ctx.user.id,
     clinicId: ctx.clinic.id,
     inbox,
-    scope: inbox ? await inboxNumberScope(ctx) : { numberIds: [], branchIds: [] },
+    scope: inbox
+      ? await inboxNumberScope(ctx)
+      : { numberIds: [], clinicNumberIds: [], branchIds: [] },
   };
 }
 
@@ -242,7 +244,8 @@ export async function loadInboxChanges(changes: InboxChange[]): Promise<LoadedCh
  * What `viewer` is told about a change, or null for nothing.
  *
  *  - Inbox staff: customer conversations of their clinic; branch-limited staff
- *    only what went through their branches' numbers or was routed to them.
+ *    only what went through their branches' numbers or the clinic-level ones, or
+ *    was routed to them; never what was routed to another branch.
  *  - Colleague alerts: their recipient. Private notes: their author.
  *  - Anyone: messages in their OWN chat, stripped of internal metadata.
  */
@@ -282,6 +285,9 @@ function inScope(
   return (place ? [place] : conversation.places).some(
     (p) =>
       (p.whatsappConfigId !== null && scope.numberIds.includes(p.whatsappConfigId)) ||
+      (p.whatsappConfigId !== null &&
+        p.branchId === null &&
+        scope.clinicNumberIds.includes(p.whatsappConfigId)) ||
       (p.branchId !== null && scope.branchIds.includes(p.branchId))
   );
 }
