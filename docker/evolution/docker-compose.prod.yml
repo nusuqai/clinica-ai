@@ -9,7 +9,8 @@
 #   docker compose -f docker-compose.prod.yml up -d
 #
 # Caddy terminates HTTPS (automatic Let's Encrypt) — only ports 80/443 are open.
-# Back up the `evolution_instances` and `evolution_pg` volumes: losing them logs
+# Back up the `evolution_pg`, `evolution_redis` and `evolution_instances` volumes. A
+# number's login is split between the first two: losing either logs
 # every clinic's phone out (each would have to scan a QR again).
 name: clinica-evolution
 
