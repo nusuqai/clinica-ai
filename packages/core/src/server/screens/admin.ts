@@ -29,6 +29,7 @@ import { listPackages, listPatientPackages } from "../services/packages";
 import * as Reports from "../services/reports";
 import { listSpecialties, listSpecialtyOptions } from "../services/specialties";
 import { assistantOpenFor } from "../services/staff/access";
+import { getAssistantChatMessages, listAssistantChats } from "../services/staff/chats";
 import { getAssistantAdminView } from "../services/staff/settings";
 import { listPatients, listRoles, listTeamMembers } from "../services/team";
 import { listPatientRecords, listRecordableVisits } from "../services/treatments";
@@ -185,6 +186,15 @@ export async function assistantPage(clinicId: string) {
     getClinicWhatsappProviders(clinicId),
   ]);
   return { view, hasOfficialNumber: providers.includes("META_CLOUD") };
+}
+
+/** The team's chats with their assistant, `openId` open. An id that isn't one opens none. */
+export async function assistantChatsPage(clinicId: string, openId?: string) {
+  const [list, page] = await Promise.all([
+    listAssistantChats(clinicId),
+    openId ? getAssistantChatMessages(clinicId, openId) : null,
+  ]);
+  return { ...list, open: openId && page ? { id: openId, ...page } : null };
 }
 
 // ─── The AI agent ────────────────────────────────────────────────────────────

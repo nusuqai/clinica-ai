@@ -190,3 +190,82 @@ test("the alert template: approved on the clinic's account, every field known", 
   saved = await settings();
   assert.deepEqual([saved!.alertTemplateName, saved!.alertVariableMap], [null, []]);
 });
+
+test("the team's chats: admins read them all, with their usage; nobody else does", async () => {
+  const chat = async (userId: string | null, clinic = a, kind = "STAFF_ASSISTANT" as const) => {
+    const { id } = await prisma.conversation.create({
+      data: { clinicId: clinic.id, channel: "WEB", kind, userId },
+    });
+    const session = await prisma.chatSession.create({
+      data: { conversationId: id, clinicId: clinic.id, expiresAt: new Date() },
+    });
+    const says = (senderType: "USER" | "AGENT", content: string, createdAt: Date) =>
+      prisma.message.create({
+        data: {
+          conversationId: id,
+          clinicId: clinic.id,
+          sessionId: session.id,
+          senderType,
+          content,
+          createdAt,
+        },
+      });
+    const asked = await says("USER", "how many today?", new Date(Date.now() - 1000));
+    const answer = await says("AGENT", "seven", new Date());
+    await prisma.aiUsageLog.create({
+      data: {
+        clinicId: clinic.id,
+        sessionId: session.id,
+        messageId: answer.id,
+        kind: "STAFF_REPLY",
+        model: "test",
+        inputRatePerM: 0,
+        outputRatePerM: 0,
+        rawCost: 0,
+        unitsCharged: 1,
+      },
+    });
+    return { id, asked, answer };
+  };
+  const mine = await chat(staff);
+  const doctors = await chat(doctor);
+  // Left the team, and writes to the patient assistant now.
+  const patients = await chat(patient);
+  const theirs = await chat(outsider, b);
+
+  type Chat = { id: string; replies: number; units: number; lastMessage: string };
+  const page = await send(admin, "GET", `chats?id=${mine.id}`);
+  assert.equal(page.status, 200);
+  const chats = page.body.chats as Chat[];
+  assert.deepEqual(chats.map((c) => c.id).sort(), [mine.id, doctors.id].sort());
+  const row = chats.find((c) => c.id === mine.id);
+  assert.deepEqual([row?.replies, row?.units, row?.lastMessage], [1, 1, "seven"]);
+  const open = page.body.open as { id: string; messages: { id: string }[] };
+  assert.deepEqual(
+    [open.id, ...open.messages.map((m) => m.id)],
+    [mine.id, mine.asked.id, mine.answer.id]
+  );
+
+  const before = new URLSearchParams({
+    beforeId: mine.answer.id,
+    beforeAt: mine.answer.createdAt.toISOString(),
+  });
+  const older = await send(admin, "GET", `chats/${mine.id}/messages?${before}`);
+  assert.deepEqual(
+    (older.body.messages as { id: string }[]).map((m) => m.id),
+    [mine.asked.id]
+  );
+
+  const customer = await prisma.conversation.create({
+    data: { clinicId: a.id, channel: "WHATSAPP", whatsappPhone: newPhone() },
+  });
+  for (const id of [theirs.id, patients.id, customer.id]) {
+    assert.equal((await send(admin, "GET", `chats?id=${id}`)).body.open, null);
+    assert.equal(await status(admin, "GET", `chats/${id}/messages`), 404);
+  }
+  for (const user of [staff, doctor, patient, outsider]) {
+    assert.equal(await status(user, "GET", "chats"), 403);
+    assert.equal(await status(user, "GET", `chats/${mine.id}/messages`), 403);
+  }
+  assert.equal(await status(platform, "GET", "chats"), 200);
+});

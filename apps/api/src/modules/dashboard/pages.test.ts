@@ -67,7 +67,7 @@ const PAGES: Record<string, string[]> = {
   whatsapp: ["whatsapp/numbers", "whatsapp/automation"],
   campaigns: ["campaigns", "campaigns/new", "campaigns/opt-outs"],
 };
-const ADMIN_ONLY = ["team", "team-assistant/settings"];
+const ADMIN_ONLY = ["team", "team-assistant/settings", "team-assistant/chats"];
 const every = [...new Set(Object.values(PAGES).flat())];
 
 test("a dashboard page opens with its own permission, and no other", async () => {

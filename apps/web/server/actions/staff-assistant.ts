@@ -2,12 +2,13 @@
 
 import type { StaffEvent } from "@prisma/client";
 import { revalidatePath } from "next/cache";
-import { api, route, type ApiResult } from "@/lib/api";
+import { api, route, withQuery, type ApiResult } from "@/lib/api";
 import type { MessageTemplate } from "@clinica/core/lib/meta/whatsapp";
 import type {
   AlertTemplateInput,
   AssistantSettingsInput,
 } from "@clinica/core/lib/validations/staff-assistant";
+import type { MessagePage } from "@clinica/core/server/services/messages";
 import type { MyWhatsappState } from "@clinica/core/server/services/staff/myWhatsapp";
 
 // The team assistant and its alerts: apps/api/src/modules/staff-assistant.
@@ -34,6 +35,22 @@ export async function createMyLinkCodeAction(): Promise<
 export async function unlinkMyWhatsappAction(): Promise<Result> {
   const res = await api.delete("team-assistant/my-whatsapp");
   return res.ok ? { ok: true } : { ok: false, error: res.error };
+}
+
+// ─── The team's chats (ADMIN) ────────────────────────────────────────────────
+
+/** The page of an assistant chat before `before`; null when it couldn't be read. */
+export async function getOlderAssistantMessagesAction(
+  chatId: string,
+  before: { id: string; createdAt: string }
+): Promise<MessagePage | null> {
+  const res = await api.get<MessagePage>(
+    withQuery(route`team-assistant/chats/${chatId}/messages`, {
+      beforeId: before.id,
+      beforeAt: before.createdAt,
+    })
+  );
+  return res.ok ? res.data : null;
 }
 
 // ─── Settings (ADMIN) ────────────────────────────────────────────────────────
