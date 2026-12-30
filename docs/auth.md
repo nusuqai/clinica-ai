@@ -53,9 +53,9 @@ The migration `20261223000001_accounts_per_clinic` (in `migrations-supabase`) co
 are at several clinics. They keep their account at the clinic they joined first and get a new
 one, with the same password, at each other clinic. That clinic's records move to it.
 
-It runs on a **copy** of the live database, never on Supabase itself. The converted data is
-then loaded into the new database, which `init` created empty
-([migrations](../packages/db/prisma/README.md)). To see who is affected first (this only reads):
+It runs on a **copy** of the live database, never on Supabase itself: `npm run db:move`
+(`scripts/move-database.mjs`) makes the copy, converts it, and with `-- --apply` loads it into
+the new database and compares every row. To see who is affected first (this only reads):
 
 ```bash
 npm run accounts:report:prod              # add "-- --names" for names and emails

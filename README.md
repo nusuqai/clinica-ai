@@ -101,6 +101,7 @@ production build against a specific env locally.
 
 ```bash
 npm run redis:up       # once: Redis for the background jobs, on port 6380
+npm run storage:up     # once: file storage in place of S3, on port 9000 (docs/storage.md)
 npm run api            # NestJS on http://localhost:4000 (API_PORT), against .env.local
 npm run test:db:up     # once: throwaway Postgres and Redis, in memory
 npm test               # tenant isolation, sign-in, permissions, booking, webhooks, jobs

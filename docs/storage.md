@@ -17,6 +17,19 @@ storage" in `.env.example`.
 - **Reading:** the media routes check who is asking, then redirect to an address
   valid for 10 minutes.
 
+## On your computer
+
+`npm run storage:up` runs a small S3 server in Docker (SeaweedFS) and creates both buckets.
+Then, in `.env.local`:
+
+```bash
+S3_ENDPOINT=http://localhost:9000
+S3_REGION=us-east-1
+S3_ACCESS_KEY_ID=clinica
+S3_SECRET_ACCESS_KEY=clinica-local
+CLINIC_ASSETS_PUBLIC_URL=http://localhost:9000/clinic-assets
+```
+
 ## Setting up a provider
 
 1. Create both buckets. Keep `patient-media` private. For R2, the data location is

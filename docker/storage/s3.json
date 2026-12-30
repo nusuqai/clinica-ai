@@ -1,0 +1,10 @@
+{
+  "identities": [
+    {
+      "name": "clinica",
+      "credentials": [{ "accessKey": "clinica", "secretKey": "clinica-local" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    },
+    { "name": "anonymous", "actions": ["Read:clinic-assets"] }
+  ]
+}

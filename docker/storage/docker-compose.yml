@@ -1,0 +1,17 @@
+# File storage for development, in place of AWS S3 (docs/storage.md): `npm run storage:up`,
+# which also creates the buckets. The keys are in s3.json; only this computer can reach it.
+name: clinica-storage
+
+services:
+  s3:
+    image: chrislusf/seaweedfs:4.59
+    restart: unless-stopped
+    command: server -dir=/data -ip.bind=0.0.0.0 -s3 -s3.port=9000 -s3.config=/etc/seaweedfs/s3.json -s3.allowedOrigins=* -master.volumeSizeLimitMB=256
+    ports:
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - ./s3.json:/etc/seaweedfs/s3.json:ro
+      - files:/data
+
+volumes:
+  files:

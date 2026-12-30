@@ -42,6 +42,7 @@ supabase/.temp
 .env.dev
 .env.local
 .env.prod
+.env*.backup
 
 # Claude Code: share project skills, ignore personal overrides
 .claude/*
