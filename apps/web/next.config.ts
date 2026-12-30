@@ -7,6 +7,8 @@ const apiUrl = process.env.API_URL ?? "http://localhost:4000";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Don't write an AGENTS.md: this project's rules are in CLAUDE.md.
+  agentRules: false,
   // Shared code is compiled from source (tsconfig `paths`), so editing it hot-reloads.
   transpilePackages: ["@clinica/core"],
   // Paths the API has taken over. The browser stays on the clinic's own host, so
@@ -26,10 +28,11 @@ const nextConfig: NextConfig = {
     ].map((source) => ({ source, destination: apiUrl + source }));
   },
   experimental: {
+    agentUpgrade: false,
     // The chat answers with its whole reply at once, which can take a minute.
     proxyTimeout: 120_000,
     // Voice recordings: 25 MB, plus the form around them.
-    middlewareClientMaxBodySize: 26 * 1024 * 1024,
+    proxyClientMaxBodySize: 26 * 1024 * 1024,
   },
   // Links emailed before accounts moved here no longer work: say so.
   async redirects() {

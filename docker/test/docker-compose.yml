@@ -14,7 +14,7 @@ services:
       retries: 30
 
   postgres:
-    image: postgres:16-alpine
+    image: postgres:17-alpine
     ports:
       - "127.0.0.1:55432:5432"
     environment:

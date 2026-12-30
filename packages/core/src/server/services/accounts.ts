@@ -24,9 +24,11 @@ export class AccountTakenError extends Error {
 /** Turns the database's "already exists" into an AccountTakenError. */
 export function accountError(e: unknown): unknown {
   if (!(e instanceof Prisma.PrismaClientKnownRequestError) || e.code !== "P2002") return e;
-  const target = String(e.meta?.target ?? "");
-  if (target.includes("email")) return new AccountTakenError("email");
-  if (target.includes("phone")) return new AccountTakenError("phone");
+  // Names the constraint: users_clinicId_email_key, profiles_clinicId_phone_key.
+  const { driverAdapterError } = (e.meta ?? {}) as { driverAdapterError?: { cause?: object } };
+  const constraint = JSON.stringify(driverAdapterError?.cause ?? "");
+  if (constraint.includes("_email_key")) return new AccountTakenError("email");
+  if (constraint.includes("_phone_key")) return new AccountTakenError("phone");
   return e;
 }
 

@@ -53,7 +53,7 @@ disposable one to break things against.
 2. Apply that SQL directly to the **local** database (bypasses the shadow DB entirely):
 
    ```bash
-   npx dotenv -e .env.local -- prisma db execute --schema packages/db/prisma/schema.prisma --file packages/db/prisma/migrations/<timestamp>_<name>/migration.sql
+   npx dotenv -e .env.local -- prisma db execute --file packages/db/prisma/migrations/<timestamp>_<name>/migration.sql
    ```
 
 3. Tell Prisma's **local** migration history that this migration is now applied, so

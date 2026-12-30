@@ -19,7 +19,7 @@ npm run prisma:validate
 echo "🔎  Type-checking (tsc --noEmit)..."
 npm run typecheck
 
-echo "🧹  Linting (next lint)..."
+echo "🧹  Linting (eslint)..."
 npm run lint
 
 echo "✅  All pre-commit checks passed."

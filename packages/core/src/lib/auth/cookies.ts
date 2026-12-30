@@ -1,7 +1,7 @@
 import { rootOrigin } from "../clinic-url";
 
 // Names and settings of our auth cookies. No server-only imports: the web
-// middleware reads these too.
+// proxy reads these too.
 
 /** The signed-in session. Host-only (no Domain), so each clinic's site has its own. */
 export const SESSION_COOKIE = "clinica_session";

@@ -35,12 +35,13 @@ const run = (command, args) =>
   });
 
 // `db push`, not migrations: the history references Supabase's auth schema and
-// can't replay on plain Postgres until the baseline migration (phase 7). It also
-// regenerates the Prisma client, which goes stale when you switch branches.
+// can't replay on plain Postgres until the baseline migration (phase 7). The client is
+// generated again because it goes stale when you switch branches.
 if (await run("npx", ["prisma", "db", "push"])) process.exit(1);
+if (await run("npx", ["prisma", "generate"])) process.exit(1);
 // Triggers aren't part of schema.prisma, so `db push` doesn't create them.
 const triggers = "packages/db/prisma/migrations/20261222000001_realtime_notify/migration.sql";
-if (await run("npx", ["prisma", "db", "execute", "--url", DATABASE_URL, "--file", triggers])) {
+if (await run("npx", ["prisma", "db", "execute", "--file", triggers])) {
   process.exit(1);
 }
 if (await run("npx", ["tsc", "-b", "apps/api"])) process.exit(1);

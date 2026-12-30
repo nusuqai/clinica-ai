@@ -8,8 +8,8 @@ import { TENANT_HEADER, tenantFromHost } from "@clinica/core/lib/clinic-url";
  * a server action POSTs to the page's own URL, so it carries the clinic host
  * too.
  *
- * Prefers the header the middleware stamped; falls back to deriving it from the
- * Host, which keeps things working if a request somehow bypasses the middleware
+ * Prefers the header the proxy stamped; falls back to deriving it from the
+ * Host, which keeps things working if a request somehow bypasses the proxy
  * matcher. `x-forwarded-host` comes first: when a server action redirects, Next
  * re-fetches the target internally and `host` becomes the server's own origin,
  * while the public host survives on `x-forwarded-host`.

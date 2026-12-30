@@ -91,7 +91,7 @@ they may do there. `lib/auth.ts` calls it once per request, however many layouts
    comes from the browser.
 4. Test the route: who is refused, another clinic's rows, a branch-limited member, bad input.
 5. A route the **browser** calls itself (an image, a download) also needs a line in the
-   rewrites of `apps/web/next.config.ts` and in `API_ROUTES` of `apps/web/middleware.ts`.
+   rewrites of `apps/web/next.config.ts` and in `API_ROUTES` of `apps/web/proxy.ts`.
    A private file is `redirectToMedia(res, path)`.
 
 What a clinic does for itself and the platform console does for any clinic is written once, as

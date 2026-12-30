@@ -5,7 +5,7 @@ AI agent (LangChain/LangGraph) that handles WhatsApp-based patient interactions.
 
 ## Stack
 
-- **Framework:** Next.js 15 (App Router) + React 19
+- **Framework:** Next.js 16 (App Router) + React 19
 - **Database:** Postgres (hosted on Supabase for now) via Prisma ORM
 - **Accounts:** our own, one per clinic ([docs/auth.md](docs/auth.md))
 - **Files:** any S3-compatible storage ([docs/storage.md](docs/storage.md))
@@ -35,7 +35,7 @@ docs/             Design and refactor documentation
 Every clinic is served from its own subdomain of `NEXT_PUBLIC_ROOT_DOMAIN` —
 `demo.clinica-ai.nusuqai.com` — and the root domain serves the marketing site
 and the platform console. There is **one** set of routes: the Host decides which
-clinic they belong to. The middleware resolves the clinic from the subdomain and
+clinic they belong to. The proxy (`apps/web/proxy.ts`) resolves the clinic from the subdomain and
 stamps it on the request (`x-clinic-slug`); `apps/web/lib/auth.ts` reads it from there, so
 no page, action or link ever carries a slug and every in-clinic link is plain and
 root-relative (`/admin`, `/dashboard`). Nothing is rewritten or redirected

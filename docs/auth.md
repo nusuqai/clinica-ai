@@ -43,7 +43,7 @@ The address comes from the first entry of `x-forwarded-for`, so the proxy in fro
 site must set that header itself and not pass on what the visitor sent. Vercel and Caddy do.
 The API must not be reachable from the internet except through it.
 
-The web middleware only checks that a session cookie exists. **Every page, server action and
+The web proxy (`apps/web/proxy.ts`) only checks that a session cookie exists. **Every page, server action and
 route must check access itself** with the helpers in `apps/web/lib/auth.ts`, or an access
 decorator in the API. A check in a layout does not protect the pages under it.
 

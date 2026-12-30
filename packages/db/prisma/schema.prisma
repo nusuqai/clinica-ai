@@ -2,10 +2,9 @@ generator client {
   provider = "prisma-client-js"
 }
 
+// Its address: prisma.config.ts for the command line, packages/core/src/lib/prisma.ts for the app.
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
+  provider = "postgresql"
 }
 
 // ─── Enums ────────────────────────────────────────────────────────────────────

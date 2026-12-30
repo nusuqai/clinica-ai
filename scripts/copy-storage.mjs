@@ -11,7 +11,7 @@
  * nothing is ever deleted. Copies TO the app's own S3_* / CLINIC_ASSETS_PUBLIC_URL
  * settings FROM the same names prefixed with SOURCE_. Swap them to go back.
  */
-import { createRequire } from "node:module";
+import { connect } from "./prisma.mjs";
 import { S3 } from "@clinica/core/lib/s3";
 
 const APPLY = process.argv.includes("--apply");
@@ -75,8 +75,7 @@ async function rewriteLogos(target, bucket) {
   const to = base("CLINIC_ASSETS_PUBLIC_URL");
   if (from === to) fail("the old and new public addresses are the same.");
 
-  const { PrismaClient } = createRequire(import.meta.url)("@prisma/client");
-  const prisma = new PrismaClient();
+  const prisma = connect();
   let failed = 0;
   try {
     const clinics = await prisma.clinic.findMany({

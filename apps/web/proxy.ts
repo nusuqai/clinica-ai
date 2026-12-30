@@ -4,7 +4,7 @@ import { TENANT_HEADER, tenantFromHost } from "@clinica/core/lib/clinic-url";
 
 // The app has ONE set of routes; the Host decides which clinic they belong to.
 // Nothing is rewritten and nothing is redirected between hosts here — the
-// middleware only resolves the clinic from the subdomain, stamps it on the
+// proxy only resolves the clinic from the subdomain, stamps it on the
 // request (TENANT_HEADER) for the app to read, and gates access.
 
 // Public routes on the ROOT domain: marketing and the platform-admin sign-in.
@@ -35,7 +35,7 @@ const PUBLIC_TENANT_ROUTES = [
 // 404 to be discovered — the visitor is simply sent to the marketing page.
 //
 // The mirror case, /platform on a clinic host, is handled in the platform layout
-// instead: a cross-host redirect from middleware is unreliable, because
+// instead: a cross-host redirect from proxy is unreliable, because
 // `nextUrl` carries the server's own origin in dev, so Next rewrites the
 // Location back to a relative path and the request bounces here in a loop.
 const TENANT_ONLY_PREFIXES = [
@@ -67,7 +67,7 @@ const API_ROUTES = [
 // they were built for, so neither is gated on which host it arrived at.
 const HOST_AGNOSTIC_PREFIXES = ["/api/", "/auth/"];
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   // `x-forwarded-host` before `host`: when a server action calls redirect() to an
   // app-relative path, Next re-fetches that path internally to stream it back with

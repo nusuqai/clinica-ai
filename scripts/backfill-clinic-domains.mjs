@@ -16,7 +16,7 @@
  * marked `server-only`, so plain node can't load it.
  */
 
-import { PrismaClient } from "@prisma/client";
+import { connect } from "./prisma.mjs";
 
 const TOKEN = process.env.VERCEL_API_TOKEN;
 const PROJECT_ID = process.env.VERCEL_PROJECT_ID;
@@ -64,7 +64,7 @@ async function registerDomain(name) {
   return { ok: false, label: body?.error?.message ?? `HTTP ${res.status}` };
 }
 
-const prisma = new PrismaClient();
+const prisma = connect();
 
 try {
   const clinics = await prisma.clinic.findMany({

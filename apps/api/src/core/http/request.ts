@@ -13,7 +13,7 @@ export interface ApiRequest extends Request {
 }
 
 /** The host the browser asked for. The proxy (and Next's internal calls) put it
- *  on `x-forwarded-host`; see apps/web/middleware.ts for why it comes first. */
+ *  on `x-forwarded-host`; see apps/web/proxy.ts for why it comes first. */
 export function publicHost(req: Request): string | undefined {
   const forwarded = req.headers["x-forwarded-host"];
   const first = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(",")[0].trim();
@@ -21,7 +21,7 @@ export function publicHost(req: Request): string | undefined {
 }
 
 /** The clinic slug always comes from the host. A client-sent `x-clinic-slug` is
- *  ignored: only the web middleware may stamp that header, for Next itself. */
+ *  ignored: only the web proxy may stamp that header, for Next itself. */
 export function tenantSlug(req: Request): string | null {
   return tenantFromHost(publicHost(req));
 }

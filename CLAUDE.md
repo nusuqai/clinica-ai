@@ -11,7 +11,7 @@
 Rules:
 
 - An account belongs to **one clinic** (`User.clinicId`; null for platform admins). The same person at two clinics is two users. Look people up by email or phone only together with a clinic, and create logins only with `createAccount` (`packages/core/src/server/services/accounts.ts`). See `docs/auth.md`.
-- The web middleware only checks that a session cookie exists. Every page, server action and route handler must check access itself (`apps/web/lib/auth.ts`); a check in a layout does not protect its pages.
+- The web proxy (`apps/web/proxy.ts`) only checks that a session cookie exists. Every page, server action and route handler must check access itself (`apps/web/lib/auth.ts`); a check in a layout does not protect its pages.
 - Pages get their data with `load` from `apps/web/lib/api.ts`, one `GET` per page. What the caller may not see is left out by the API, not hidden by the page. Dates arrive as text: types in `apps/web/lib/api-types.ts`.
 - Server actions are thin: they call the API with `api` from `apps/web/lib/api.ts` (ids in paths through `route`), then revalidate pages. Access checks, validation and database work belong in the API route and `packages/core`. How to add either: `docs/api.md`.
 - Every API route needs an access decorator (`apps/api/src/modules/auth/access.decorators.ts`). A route without one is refused.
@@ -22,7 +22,7 @@ Rules:
 
 ## Stack (verify in each workspace's package.json before assuming)
 
-- Next.js 15 (App Router, `apps/web/app/`), React 19, TypeScript
+- Next.js 16 (App Router, `apps/web/app/`), React 19, TypeScript
 - Tailwind CSS **3.4** (`apps/web/tailwind.config.ts`, tokens in `apps/web/app/globals.css`), not Tailwind v4
 - shadcn/ui (`components.json`: style `new-york`, `cssVariables: true`, primitives in `@/components/ui`, icons from `lucide`)
 - Motion: `framer-motion` and `gsap` are already installed. Don't add another animation library.

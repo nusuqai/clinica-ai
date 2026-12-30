@@ -6,7 +6,7 @@
  *   npm run accounts:report:dev -- --names    # also names and emails
  */
 import { readFileSync } from "node:fs";
-import { PrismaClient } from "@prisma/client";
+import { connect } from "./prisma.mjs";
 
 const NAMES = process.argv.includes("--names");
 const MIGRATION = new URL(
@@ -16,7 +16,7 @@ const MIGRATION = new URL(
 // Columns that hold a person's id without a foreign key: the migration's own list.
 const listed = [...readFileSync(MIGRATION, "utf8").matchAll(/\('(public\.\w+)', '(\w+)'\)/g)];
 
-const prisma = new PrismaClient();
+const prisma = connect();
 
 async function report(db) {
   await db.$executeRawUnsafe("SET TRANSACTION READ ONLY");

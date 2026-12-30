@@ -3,7 +3,7 @@ import { getHostClinic, signedInHome } from "@/lib/auth";
 import { RegisterForm } from "../_components/register-form";
 
 // Self sign-up only exists inside a clinic — an account is always created as a
-// patient OF a clinic. The middleware already keeps this off the root domain.
+// patient OF a clinic. The proxy already keeps this off the root domain.
 export default async function RegisterPage({
   searchParams,
 }: {

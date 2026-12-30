@@ -6,22 +6,22 @@
  *
  * The subdomain IS the route: the app has one set of pages (/, /login, /admin,
  * /doctor, /dashboard …) and the host decides which clinic they belong to.
- * Nothing is rewritten or redirected — the middleware just resolves the clinic
+ * Nothing is rewritten or redirected — the proxy just resolves the clinic
  * from the Host header and hands it to the app on a request header.
  *
  * So inside a clinic every link is plain and root-relative ("/admin"). Only
  * cross-host links — the root domain sending a user into their clinic, or a
  * clinic linking back to the platform — need an absolute URL; build those here.
  *
- * No server-only imports: this is used by the edge middleware too.
+ * No server-only imports: this is used by the web proxy too.
  */
 
 export const ROOT_DOMAIN = process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "localhost:3000";
 
 /**
- * Request header the middleware stamps with the clinic subdomain, so server
+ * Request header the proxy stamps with the clinic subdomain, so server
  * components and server actions (which never see the Host directly) can resolve
- * the tenant. Always set by the middleware — and stripped when absent — so an
+ * the tenant. Always set by the proxy — and stripped when absent — so an
  * incoming request can never spoof it.
  */
 export const TENANT_HEADER = "x-clinic-slug";

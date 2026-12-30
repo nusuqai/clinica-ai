@@ -32,3 +32,12 @@ test("a clinic can't have one email twice, whatever its case; two clinics can", 
   await create(b.id, email);
   await assert.rejects(create(a.id, email.toLowerCase()), AccountTakenError);
 });
+
+test("a clinic can't have one phone twice, and the error says it was the phone", async () => {
+  const phone = `9665${String((Date.now() + 1) % 1e8).padStart(8, "0")}`;
+  const create = (clinicId: string) => createAccount(prisma, { clinicId, fullName: "x", phone });
+  await create(a.id);
+  await create(b.id);
+  const isPhone = (e: unknown) => e instanceof AccountTakenError && e.field === "phone";
+  await assert.rejects(create(a.id), isPhone);
+});

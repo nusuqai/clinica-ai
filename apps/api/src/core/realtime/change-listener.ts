@@ -5,6 +5,7 @@ import {
   type OnModuleDestroy,
 } from "@nestjs/common";
 import { Client } from "pg";
+import { connectionOptions } from "@clinica/core/lib/database-url";
 import {
   INBOX_CHANNEL,
   parseInboxChange,
@@ -107,16 +108,4 @@ export class ChangeListener implements OnApplicationBootstrap, OnModuleDestroy {
     };
     beat();
   }
-}
-
-/**
- * Remote databases get TLS unless the URL says otherwise (`sslmode=…`). The
- * certificate isn't verified, like Prisma's default today: Supabase signs with
- * its own CA. Use `sslmode=verify-full` where the provider has a public one.
- */
-function connectionOptions(connectionString: string) {
-  const url = new URL(connectionString);
-  const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-  if (local || url.searchParams.has("sslmode")) return { connectionString };
-  return { connectionString, ssl: { rejectUnauthorized: false } };
 }
