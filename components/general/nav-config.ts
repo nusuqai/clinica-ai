@@ -8,6 +8,7 @@ import {
   BarChart3,
   Smartphone,
   MessageSquare,
+  MessagesSquare,
   KeyRound,
   BookOpen,
   MapPin,
@@ -44,7 +45,16 @@ export const navConfig: Record<"doctor" | "admin", NavItem[]> = {
     // items are for the clinic ADMIN alone.
     { href: "/admin", label: "الرئيسية", icon: LayoutDashboard, permission: "reports" },
     { href: "/admin/team", label: "فريق العمل", icon: ShieldCheck, adminOnly: true },
-    { href: "/admin/assistant", label: "مساعد الفريق", icon: Bot, adminOnly: true },
+    {
+      href: "/admin/assistant",
+      label: "مساعد الفريق",
+      icon: Bot,
+      adminOnly: true,
+      children: [
+        { href: "/admin/assistant", label: "الإعدادات والتنبيهات", icon: BellRing },
+        { href: "/admin/assistant/chats", label: "محادثات الفريق", icon: MessagesSquare },
+      ],
+    },
     { href: "/admin/patients", label: "المرضى", icon: HeartPulse, permission: "patients" },
     { href: "/admin/doctors", label: "الأطباء", icon: Stethoscope, permission: "doctors" },
     {

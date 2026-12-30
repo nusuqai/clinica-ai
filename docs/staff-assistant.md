@@ -43,6 +43,10 @@ or on the WEB bubble. These threads are hidden from the inbox
 `escalateMessage` guard). WhatsApp threads still go through the debounce, and
 `processDebouncedConversation` builds a staff context for them.
 
+A clinic ADMIN reads them all in `/admin/assistant/chats`
+(`server/services/staff/chats.ts`): each member's threads, with their replies and
+units over the last 30 days. It is read-only, and no permission key opens it.
+
 ## Agent
 
 - `AgentContext.staff` (a `StaffActor` with role, permissions, branch scope and

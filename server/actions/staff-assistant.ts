@@ -13,6 +13,8 @@ import {
   loadStaffMember,
   type AssistantBlock,
 } from "@/server/services/staff/access";
+import { getAssistantChatMessages } from "@/server/services/staff/chats";
+import type { MessagePage } from "@/server/services/messages";
 import { createLinkCode, formatLinkCode, unlinkMemberWhatsapp } from "@/server/services/staff/link";
 import {
   saveAlertTemplate,
@@ -110,6 +112,22 @@ export async function unlinkMyWhatsappAction(): Promise<Result> {
   if (!me) return { ok: false, error: "غير مصرح" };
   await unlinkMemberWhatsapp(me.ctx.clinic.id, me.memberId);
   return { ok: true };
+}
+
+// ─── The team's chats (ADMIN) ────────────────────────────────────────────────
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The page of an assistant chat before `before`; null when it couldn't be read. */
+export async function getOlderAssistantMessagesAction(
+  chatId: string,
+  before: { id: string; createdAt: string }
+): Promise<MessagePage | null> {
+  const ctx = await clinicAdmin();
+  // An action's arguments come from the browser, whatever their type says.
+  if (!ctx || !UUID_RE.test(chatId) || !UUID_RE.test(before?.id)) return null;
+  if (Number.isNaN(Date.parse(before.createdAt))) return null;
+  return getAssistantChatMessages(ctx.clinic.id, chatId, before);
 }
 
 // ─── Settings (ADMIN) ────────────────────────────────────────────────────────

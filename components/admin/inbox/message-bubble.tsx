@@ -39,24 +39,17 @@ const clockTime = (d: Date) =>
   d.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
 import { quoteAuthor, type RenderedMessage, type RenderedInternalNote } from "./types";
 
-export function MessageBubble({
-  msg,
-  contactName,
-  canReply,
-  highlighted,
-  escalationHidden,
-  escalatedTo,
-  currentUserId,
-  onReply,
-  onJump,
-  onResolveEscalation,
-  onRetry,
-  onAddNote,
-  onEscalate,
-  onDeleteNote,
-}: {
+const noop = () => {};
+
+interface BubbleBase {
   msg: RenderedMessage;
   contactName: string;
+  onJump: (id: string) => void;
+}
+
+/** In the inbox: with everything that can be done about the message. */
+interface InboxBubble extends BubbleBase {
+  readOnly?: false;
   /** Free-form replies are allowed (a template can't carry a quote). */
   canReply: boolean;
   highlighted: boolean;
@@ -65,13 +58,46 @@ export function MessageBubble({
   escalatedTo?: string | null;
   currentUserId: string;
   onReply: () => void;
-  onJump: (id: string) => void;
   onResolveEscalation: (id: string) => void;
   onRetry: (clientId: string) => void;
   onAddNote: () => void;
   onEscalate: () => void;
   onDeleteNote: (noteId: string) => void;
-}) {
+}
+
+/** Only to read: no tools, and nothing to resolve. */
+interface ReadOnlyBubble extends BubbleBase {
+  readOnly: true;
+}
+
+const READ_ONLY: Omit<InboxBubble, keyof BubbleBase | "readOnly"> = {
+  canReply: false,
+  highlighted: false,
+  escalationHidden: true,
+  currentUserId: "",
+  onReply: noop,
+  onResolveEscalation: noop,
+  onRetry: noop,
+  onAddNote: noop,
+  onEscalate: noop,
+  onDeleteNote: noop,
+};
+
+export function MessageBubble(props: InboxBubble | ReadOnlyBubble) {
+  const { msg, contactName, onJump, readOnly } = props;
+  const {
+    canReply,
+    highlighted,
+    escalationHidden,
+    escalatedTo,
+    currentUserId,
+    onReply,
+    onResolveEscalation,
+    onRetry,
+    onAddNote,
+    onEscalate,
+    onDeleteNote,
+  } = props.readOnly ? { ...READ_ONLY, escalatedTo: null } : props;
   const [menuOpen, setMenuOpen] = useState(false);
   const isOutgoing = msg.senderType === SenderType.ADMIN || msg.senderType === SenderType.AGENT;
   const isAgent = msg.senderType === SenderType.AGENT;
@@ -90,63 +116,64 @@ export function MessageBubble({
 
   // Saved messages get the tools: reply (quote), note, escalate to a colleague.
   // Always visible on touch screens (no hover), revealed on hover on desktop.
-  const tools = saved ? (
-    <div className="flex shrink-0 flex-col items-center gap-0.5 opacity-100 transition-opacity md:opacity-0 md:focus-within:opacity-100 md:group-hover:opacity-100">
-      {canReply && (
-        <Hint label="رد على هذه الرسالة">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={onReply}
-            aria-label="رد على هذه الرسالة"
-            className="text-muted-foreground hover:text-foreground [&_svg]:size-4"
-          >
-            <Reply />
-          </Button>
-        </Hint>
-      )}
-      <Popover open={menuOpen} onOpenChange={setMenuOpen}>
-        <PopoverTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="أدوات الرسالة"
-            className="text-muted-foreground hover:text-foreground [&_svg]:size-4"
-          >
-            <MoreHorizontal />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent align="center" className="w-52 rounded-2xl p-1.5">
-          {canReply && (
+  const tools =
+    saved && !readOnly ? (
+      <div className="flex shrink-0 flex-col items-center gap-0.5 opacity-100 transition-opacity md:opacity-0 md:focus-within:opacity-100 md:group-hover:opacity-100">
+        {canReply && (
+          <Hint label="رد على هذه الرسالة">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={onReply}
+              aria-label="رد على هذه الرسالة"
+              className="text-muted-foreground hover:text-foreground [&_svg]:size-4"
+            >
+              <Reply />
+            </Button>
+          </Hint>
+        )}
+        <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+          <PopoverTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="أدوات الرسالة"
+              className="text-muted-foreground hover:text-foreground [&_svg]:size-4"
+            >
+              <MoreHorizontal />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="center" className="w-52 rounded-2xl p-1.5">
+            {canReply && (
+              <MenuItem
+                icon={<Reply />}
+                label="رد"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onReply();
+                }}
+              />
+            )}
             <MenuItem
-              icon={<Reply />}
-              label="رد"
+              icon={<StickyNote />}
+              label="إضافة ملاحظة"
               onClick={() => {
                 setMenuOpen(false);
-                onReply();
+                onAddNote();
               }}
             />
-          )}
-          <MenuItem
-            icon={<StickyNote />}
-            label="إضافة ملاحظة"
-            onClick={() => {
-              setMenuOpen(false);
-              onAddNote();
-            }}
-          />
-          <MenuItem
-            icon={<UserRoundPlus />}
-            label="تصعيد إلى زميل"
-            onClick={() => {
-              setMenuOpen(false);
-              onEscalate();
-            }}
-          />
-        </PopoverContent>
-      </Popover>
-    </div>
-  ) : null;
+            <MenuItem
+              icon={<UserRoundPlus />}
+              label="تصعيد إلى زميل"
+              onClick={() => {
+                setMenuOpen(false);
+                onEscalate();
+              }}
+            />
+          </PopoverContent>
+        </Popover>
+      </div>
+    ) : null;
 
   return (
     <div
