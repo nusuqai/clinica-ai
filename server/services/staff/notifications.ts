@@ -56,6 +56,9 @@ export interface StaffEventInput {
   /** The branch it happened in — branch-limited members only get theirs.
    *  `undefined` = not branch-shaped (e.g. units), everyone routed gets it. */
   branchId?: string | null;
+  /** It came through a clinic-level number: every branch's staff get it, as they
+   *  see that number's chats in the inbox (lib/inbox-scope.ts). */
+  clinicNumber?: boolean;
   /** The appointment's doctor — doctor members only get their own. */
   doctorId?: string | null;
   /** Personal events: exactly these users (members of the clinic). */
@@ -117,7 +120,8 @@ export async function queueStaffEvent(input: StaffEventInput): Promise<void> {
       }
       if (m.role === Role.STAFF && !m.allBranches && input.branchId !== undefined) {
         const scope = m.branches.map((b) => b.branchId);
-        if (!inBranchScope(scope, input.branchId)) return false;
+        if (input.clinicNumber ? scope.length === 0 : !inBranchScope(scope, input.branchId))
+          return false;
       }
       return true;
     });
@@ -175,11 +179,15 @@ async function conversationInfo(conversationId: string) {
     },
   });
   if (!conv) return null;
+  const last = conv.messages[0];
+  // Website chats / untagged history have no number → no branch.
+  const branchId = last?.branchId ?? last?.whatsappConfig?.branchId ?? null;
   return {
     kind: conv.kind,
     name: conv.user?.fullName || conv.whatsappName || conv.whatsappPhone || "عميل",
-    // Website chats / untagged history have no number → no branch.
-    branchId: conv.messages[0]?.branchId ?? conv.messages[0]?.whatsappConfig?.branchId ?? null,
+    branchId,
+    /** Last on a clinic-level number, and with no branch. */
+    clinicNumber: branchId === null && !!last?.whatsappConfig,
   };
 }
 
@@ -201,6 +209,7 @@ export async function notifyAiEscalation(args: {
       dedupeKey: `esc:${args.escalationId}`,
       conversationId: args.conversationId,
       branchId: info.branchId,
+      clinicNumber: info.clinicNumber,
     });
   } catch (err) {
     console.error("[staff-alerts] escalation alert failed", err);

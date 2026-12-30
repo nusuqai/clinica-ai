@@ -90,7 +90,8 @@ Events go through `server/services/staff/notifications.ts`:
 | REMINDER_DUE          | the sweep (due `ConversationReminder`)                                                             | the reminder's creator                 |
 
 Only members with a verified link are queued. Branch-limited staff only get
-events from their own branches.
+events from their own branches, plus escalations from a clinic-level WhatsApp
+number (one with no branch).
 
 Delivery: pg_cron calls `POST /api/cron/staff-alerts` every minute
 (`prisma/sql/staff-alerts-pgcron.sql`). A member's unsent alerts go out as

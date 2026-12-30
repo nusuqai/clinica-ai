@@ -519,7 +519,8 @@ model WhatsappConfig {
   isPrimary             Boolean          @default(false)
   // The branch this number belongs to; null = a clinic-level number. Decides who
   // sees its messages: clinic-wide staff see every number, branch-limited staff
-  // only their branches' numbers. A deleted branch's numbers become clinic-level.
+  // their branches' numbers and the clinic-level ones (lib/inbox-scope.ts). A
+  // deleted branch's numbers become clinic-level.
   branchId              String?          @db.Uuid
   // The number's own phone (digits, with country code) once known — EVOLUTION
   // learns it when the phone links. Shown in the inbox's number picker, and
