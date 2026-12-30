@@ -47,7 +47,7 @@ a clinic is reachable at `http://demo.localhost:3000` straight away.
 
 ## Getting started
 
-1. Copy `.env.example` to `.env.local` (pointing at `npx supabase start`'s local stack),
+1. Copy `.env.example` to `.env.local` (pointing at the local Postgres of `npm run db:up`),
    `.env.dev` (pointing at the dev-hosted Supabase project), and/or `.env.prod` (pointing
    at the production Supabase project), and fill in the values.
 
@@ -57,27 +57,26 @@ a clinic is reachable at `http://demo.localhost:3000` straight away.
    npm install
    ```
 
-3. Generate the Prisma client and apply migrations:
+3. Start the database, create its tables and generate the Prisma client
+   ([more on migrations](packages/db/prisma/README.md)):
 
    ```bash
+   npm run db:up
+   npm run prisma:deploy
    npm run prisma:generate
-   npm run prisma:migrate
    ```
-
-   If `prisma:migrate` fails with a shadow database error, see [packages/db/prisma/README.md](packages/db/prisma/README.md)
-   for the workaround.
 
 4. Run the dev server:
 
    ```bash
-   npm run dev          # against the local Supabase stack
+   npm run dev          # against the local database
    npm run dev:dev      # against the dev-hosted Supabase project
    npm run dev:prod     # against the production Supabase project
    ```
 
 ## Scripts
 
-No suffix runs against `.env.local` (local Supabase stack), `:dev` against `.env.dev`
+No suffix runs against `.env.local` (local database), `:dev` against `.env.dev`
 (dev-hosted Supabase project), `:prod` against `.env.prod` (production). `build`/`start`
 are the exception — with no suffix they load no `.env` file at all, since Vercel injects
 its own env vars for real deploys; use `build:local`/`start:local` etc. to test a

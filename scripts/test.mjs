@@ -2,6 +2,7 @@
 // and 56379 (`npm run test:db:up` first). Sets their addresses itself, so whichever .env you
 // work with, tests can't reach a real one, nor OpenAI, WhatsApp or the file storage.
 import { spawn } from "node:child_process";
+import pg from "pg";
 
 const DATABASE_URL = "postgresql://clinica:clinica@localhost:55432/clinica_test";
 const env = {
@@ -34,16 +35,14 @@ const run = (command, args) =>
     spawn(command, args, { env, stdio: "inherit", shell }).on("exit", (code) => resolve(code ?? 1));
   });
 
-// `db push`, not migrations: the history references Supabase's auth schema and
-// can't replay on plain Postgres until the baseline migration (phase 7). The client is
-// generated again because it goes stale when you switch branches.
-if (await run("npx", ["prisma", "db", "push"])) process.exit(1);
+// An empty database, then the real migrations: what production runs, triggers included.
+// The client is generated again because it goes stale when you switch branches.
+const db = new pg.Client(DATABASE_URL);
+await db.connect();
+await db.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public");
+await db.end();
+if (await run("npx", ["prisma", "migrate", "deploy"])) process.exit(1);
 if (await run("npx", ["prisma", "generate"])) process.exit(1);
-// Triggers aren't part of schema.prisma, so `db push` doesn't create them.
-const triggers = "packages/db/prisma/migrations/20261222000001_realtime_notify/migration.sql";
-if (await run("npx", ["prisma", "db", "execute", "--file", triggers])) {
-  process.exit(1);
-}
 if (await run("npx", ["tsc", "-b", "apps/api"])) process.exit(1);
 
 const codes = await Promise.all(

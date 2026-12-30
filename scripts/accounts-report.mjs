@@ -10,7 +10,7 @@ import { connect } from "./prisma.mjs";
 
 const NAMES = process.argv.includes("--names");
 const MIGRATION = new URL(
-  "../packages/db/prisma/migrations/20261223000001_accounts_per_clinic/migration.sql",
+  "../packages/db/prisma/migrations-supabase/20261223000001_accounts_per_clinic/migration.sql",
   import.meta.url
 );
 // Columns that hold a person's id without a foreign key: the migration's own list.

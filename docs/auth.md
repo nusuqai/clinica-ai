@@ -49,22 +49,17 @@ decorator in the API. A check in a layout does not protect the pages under it.
 
 ## Moving from Supabase Auth
 
-The migration `20261223000001_accounts_per_clinic` copies the accounts and splits people who
+The migration `20261223000001_accounts_per_clinic` (in `migrations-supabase`) copies the accounts and splits people who
 are at several clinics. They keep their account at the clinic they joined first and get a new
 one, with the same password, at each other clinic. That clinic's records move to it.
 
-It has to go live together with the new version: the old version can't sign anyone in after it.
+It runs on a **copy** of the live database, never on Supabase itself. The converted data is
+then loaded into the new database, which `init` created empty
+([migrations](../packages/db/prisma/README.md)). To see who is affected first (this only reads):
 
-1. See who is affected. This only reads:
-
-   ```bash
-   npm run accounts:report:prod              # add "-- --names" for names and emails
-   ```
-
-2. Try the migration on a restored copy of the database.
-3. Take a backup. There is no automatic way back.
-4. Host the API, and set `API_URL` for the web app.
-5. Stop the site, run `npm run prisma:deploy:prod`, deploy both apps, start the site.
+```bash
+npm run accounts:report:prod              # add "-- --names" for names and emails
+```
 
 What people will notice:
 
