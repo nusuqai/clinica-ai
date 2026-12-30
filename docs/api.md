@@ -30,6 +30,7 @@ button → server action (apps/web/server/actions)   → API route (apps/api/src
 | The patient: booking, history, profile, packages              | `/api/my`, `/api/patients/:id/health-answers`                                                       | moved |
 | Chat history                                                  | `/api/agent/messages`, `/api/agent/staff/messages`, `/api/agent/guest/:id/messages`                 | moved |
 | WhatsApp numbers, Meta templates, reminders                   | `/api/whatsapp`                                                                                     | moved |
+| Bulk WhatsApp campaigns, the opted-out list                   | `/api/campaigns`                                                                                    | moved |
 | Patient-data export, daily report                             | `/api/exports`                                                                                      | moved |
 | Team assistant                                                | `/api/team-assistant`                                                                               | moved |
 | Platform console                                              | `/api/platform`, `/api/clinic-requests`                                                             | moved |

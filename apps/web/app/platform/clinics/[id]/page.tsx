@@ -20,7 +20,7 @@ import { AiAnalyticsSkeleton } from "@/app/platform/_components/ai/skeleton";
 import { TabSkeleton } from "./_components/clinic-tabs";
 import { clinicTab, type ClinicTab } from "./tabs";
 import InfoForm from "./_components/info-form";
-import ClinicAdmins from "./_components/clinic-admins";
+import ClinicTeam from "./_components/clinic-team";
 import UnitsPanel from "./_components/units-panel";
 import KnowledgeManager from "./_components/knowledge-manager";
 import AgentsManager from "./_components/agents-manager";
@@ -81,7 +81,7 @@ async function TabPanel({
 }
 
 async function InfoTab({ clinicId }: { clinicId: string }) {
-  const { clinic, admins } = await load<typeof Screens.clinicInfoTab>(
+  const { clinic, members, roles, branches } = await load<typeof Screens.clinicInfoTab>(
     route`platform/clinics/${clinicId}/info`
   );
   return (
@@ -90,11 +90,16 @@ async function InfoTab({ clinicId }: { clinicId: string }) {
         <InfoForm clinic={clinic} />
       </FigureGroup>
       <FigureGroup
-        title="مدراء العيادة"
-        hint="أصحاب الصلاحية الكاملة على لوحة تحكم العيادة."
+        title="فريق العيادة"
+        hint="المدراء لهم الصلاحية الكاملة، والموظفون يعملون بأدوار العيادة في فروعهم."
         className="xl:col-span-2"
       >
-        <ClinicAdmins clinicId={clinicId} admins={admins} />
+        <ClinicTeam
+          clinicId={clinicId}
+          members={members}
+          roles={roles.map((r) => ({ id: r.id, name: r.name }))}
+          branches={branches.map((b) => ({ id: b.id, name: b.name }))}
+        />
       </FigureGroup>
     </div>
   );
@@ -154,17 +159,23 @@ async function WhatsappTab({ clinicId }: { clinicId: string }) {
 }
 
 async function AgentsTab({ clinicId }: { clinicId: string }) {
-  const { agents, settings, profile } = await load<typeof Screens.clinicAgentsTab>(
-    route`platform/clinics/${clinicId}/agents`
-  );
+  const { agents, numbers, branches, branchRouting, settings, profile } = await load<
+    typeof Screens.clinicAgentsTab
+  >(route`platform/clinics/${clinicId}/agents`);
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
       <FigureGroup
         title="الموظفون الآليون"
-        hint="لكل موظف اسم وشخصية ودوام. خارج الدوام — أو بلا موظفين — لا يردّ المساعد وتُحوَّل الرسالة لفريق العيادة."
+        hint="لكل موظف اسم وشخصية ودوام وتعليماته الخاصة، ويمكن ربطه بأرقام واتساب أو بفروع. خارج الدوام — أو بلا موظفين — لا يردّ المساعد وتُحوَّل الرسالة لفريق العيادة."
         className="xl:col-span-3"
       >
-        <AgentsManager clinicId={clinicId} agents={agents} />
+        <AgentsManager
+          clinicId={clinicId}
+          agents={agents}
+          numbers={numbers}
+          branches={branches}
+          branchRouting={branchRouting}
+        />
       </FigureGroup>
       <div className="xl:col-span-2">
         <AiSettingsForm
@@ -181,7 +192,7 @@ async function AgentsTab({ clinicId }: { clinicId: string }) {
       </div>
       <FigureGroup
         title="تعليمات المساعد"
-        hint="تعليمات خاصة بهذه العيادة يتبعها كل الموظفين الآليين فيها، وتُضاف بعد القواعد العامة للمنصة. الشخصية (الأسلوب) تبقى لكل موظف. لا تتجاوز قواعد الأمان والبيانات، ولا يراها مدير العيادة."
+        hint="تعليمات خاصة بهذه العيادة يتبعها كل الموظفين الآليين فيها، وتُضاف بعد القواعد العامة للمنصة. لكل موظف شخصيته وتعليماته الخاصة التي تُضاف بعدها. لا تتجاوز قواعد الأمان والبيانات، ولا يراها مدير العيادة."
         className="xl:col-span-5"
       >
         <div className="max-w-3xl">

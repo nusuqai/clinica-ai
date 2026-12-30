@@ -26,13 +26,13 @@ two, nothing is lost or sent twice, but messages could be saved out of order.
 
 ## Queues
 
-| Queue         | One job is                                           | If it fails                                                          |
-| ------------- | ---------------------------------------------------- | -------------------------------------------------------------------- |
-| `inbound`     | one WhatsApp message, or "a phone was linked"        | 5 tries, then kept 7 days to look at                                 |
-| `replies`     | one conversation whose reply is due                  | `DEBOUNCE_MAX_RETRIES` tries, then escalated to the team             |
-| `transcripts` | one voice note from staff to write down              | 3 tries, then marked failed                                          |
-| `automations` | one reminder, feedback or follow-up message          | 3 tries, then again on the next sweep                                |
-| `history`     | one number's 90-day import; one at a time per clinic | 3 tries, then marked failed; staff can continue it from where it was |
+| Queue         | One job is                                                                                 | If it fails                                                          |
+| ------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| `inbound`     | one WhatsApp event: a message, a delivery status, a phone linked or lost, "no more offers" | 5 tries, then kept 7 days to look at                                 |
+| `replies`     | one conversation whose reply is due                                                        | `DEBOUNCE_MAX_RETRIES` tries, then escalated to the team             |
+| `transcripts` | one voice note from staff to write down                                                    | 3 tries, then marked failed                                          |
+| `automations` | one reminder, feedback or follow-up message                                                | 3 tries, then again on the next sweep                                |
+| `history`     | one number's history import; one at a time per clinic                                      | 3 tries, then marked failed; staff can continue it from where it was |
 
 Automations are sent 3 seconds apart within a clinic (20 a minute), to stay inside
 WhatsApp's limits.
@@ -42,6 +42,7 @@ WhatsApp's limits.
 | Sweep                | Every  | Does                                                                                                     |
 | -------------------- | ------ | -------------------------------------------------------------------------------------------------------- |
 | `sweep-history`      | 10 s   | starts imports that staff asked for, and those a restart cut short                                       |
+| `sweep-campaigns`    | 10 s   | starts scheduled campaigns, and sends one message from each number that is due (`docs/bulk-messages.md`) |
 | `sweep-replies`      | 30 s   | replies whose job was lost                                                                               |
 | `sweep-alerts`       | 1 min  | grouped WhatsApp alerts to the team                                                                      |
 | `sweep-reports`      | 1 min  | scheduled data reports                                                                                   |
@@ -77,7 +78,8 @@ picked up again after 5 minutes.
 
 ## Going live
 
-The old schedulers and this one must not run together: both would send team alerts.
+The old schedulers and this one must not run together: both would send team alerts,
+and campaigns at twice their pace.
 
 1. Start Redis and set the API's variables (`.env.example`). `OPENAI_API_KEY`,
    `WHATSAPP_TOKEN_ENC_KEY`, `S3_*` and, for WhatsApp Web numbers, `EVOLUTION_*` must be the
@@ -86,7 +88,8 @@ The old schedulers and this one must not run together: both would send team aler
 
    ```sql
    select cron.unschedule(jobname) from cron.job
-   where jobname in ('debounce-processor', 'staff-alerts-sweep', 'purge-cron-history');
+   where jobname in ('debounce-processor', 'staff-alerts-sweep', 'campaign-sender',
+                     'purge-cron-history');
    ```
 
 3. Deploy the API, then the web app. Messages arriving in between wait in Postgres or are

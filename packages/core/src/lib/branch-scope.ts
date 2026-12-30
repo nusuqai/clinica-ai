@@ -13,6 +13,19 @@ export function inBranchScope(scope: BranchScope, branchId: string | null | unde
   return scope === null || (!!branchId && scope.includes(branchId));
 }
 
+/**
+ * The scope narrowed to the one branch a page filter picked (`?branch=`). The
+ * filter only ever narrows: a branch outside the member's scope is ignored, so
+ * the member keeps seeing exactly what their scope allows.
+ */
+export function narrowBranchScope(
+  scope: BranchScope,
+  branchId: string | null | undefined
+): BranchScope {
+  if (!branchId) return scope;
+  return inBranchScope(scope, branchId) ? [branchId] : scope;
+}
+
 /** Prisma WHERE fragment for a model with a `branchId` column. */
 export function branchIdFilter(scope: BranchScope | undefined): { branchId?: { in: string[] } } {
   return scope == null ? {} : { branchId: { in: [...scope] } };

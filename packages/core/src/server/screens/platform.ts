@@ -3,18 +3,32 @@ import { AiUnitLedgerType, ClinicRequestStatus, Role } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 import { missing } from "../services/_result";
 import { getPlatformAiAgentsOverview } from "../services/aiAgents";
+import { DEFAULT_UNIT_PRICE } from "../services/aiCredit";
+import { listBranches } from "../services/branches";
 import { getClinicAiProfile } from "../services/clinicAiProfile";
 import { countAnswersByQuestion, getClinicForm } from "../services/health-profile";
 import { getPlatformKnowledgeOverview } from "../services/knowledgeOverview";
-import { listTeamMembers } from "../services/team";
+import { listRoles, listTeamMembers } from "../services/team";
 import { getPlatformWhatsappOverview } from "../services/whatsappOverview";
 import { aiSettingsPage } from "./admin";
 
 // The platform console. A clinic's page loads one tab at a time.
 
-/** What a clinic without a meter yet starts from. */
-const NEW_CREDIT = { unitBalance: 0, lowUnitsThreshold: 50, aiEnabled: true };
-const creditSelect = { unitBalance: true, lowUnitsThreshold: true, aiEnabled: true } as const;
+/** The clinic's meter; without one yet, what it starts from. */
+async function clinicCredit(clinicId: string) {
+  const row = await prisma.clinicAiCredit.findUnique({ where: { clinicId } });
+  return {
+    unitBalance: row?.unitBalance.toNumber() ?? 0,
+    lowUnitsThreshold: row?.lowUnitsThreshold ?? 50,
+    aiEnabled: row?.aiEnabled ?? true,
+    /** In units, for each billed action. */
+    prices: {
+      reply: row?.replyUnitPrice.toNumber() ?? DEFAULT_UNIT_PRICE,
+      staffReply: row?.staffReplyUnitPrice.toNumber() ?? DEFAULT_UNIT_PRICE,
+      campaign: row?.campaignUnitPrice.toNumber() ?? DEFAULT_UNIT_PRICE,
+    },
+  };
+}
 
 export async function platformShell() {
   const pendingRequests = await prisma.clinicRequest.count({
@@ -25,25 +39,19 @@ export async function platformShell() {
 
 /** The top of a clinic's page. */
 export async function clinicHeader(clinicId: string) {
-  const clinic = await prisma.clinic.findUnique({
-    where: { id: clinicId },
-    select: {
-      id: true,
-      name: true,
-      slug: true,
-      logoUrl: true,
-      isActive: true,
-      kind: true,
-      aiCredit: { select: creditSelect },
-    },
-  });
+  const [clinic, { prices: _prices, ...credit }] = await Promise.all([
+    prisma.clinic.findUnique({
+      where: { id: clinicId },
+      select: { id: true, name: true, slug: true, logoUrl: true, isActive: true, kind: true },
+    }),
+    clinicCredit(clinicId),
+  ]);
   if (!clinic) return missing("العيادة غير موجودة");
-  const { aiCredit, ...details } = clinic;
-  return { ok: true as const, data: { ...details, ...(aiCredit ?? NEW_CREDIT) } };
+  return { ok: true as const, data: { ...clinic, ...credit } };
 }
 
 export async function clinicInfoTab(clinicId: string) {
-  const [clinic, team] = await Promise.all([
+  const [clinic, team, roles, branches] = await Promise.all([
     prisma.clinic.findUnique({
       where: { id: clinicId },
       select: {
@@ -57,12 +65,33 @@ export async function clinicInfoTab(clinicId: string) {
       },
     }),
     listTeamMembers(clinicId),
+    listRoles(clinicId),
+    listBranches(clinicId, { activeOnly: true }),
   ]);
   if (!clinic) return missing("العيادة غير موجودة");
-  const admins = team
-    .filter((m) => m.role === Role.ADMIN)
-    .map((m) => ({ id: m.id, fullName: m.fullName, email: m.email, hasSignedIn: m.hasSignedIn }));
-  return { ok: true as const, data: { clinic, admins } };
+  const branchName = new Map(branches.map((b) => [b.id, b.name]));
+  const members = team.map((m) => ({
+    id: m.id,
+    fullName: m.fullName,
+    email: m.email,
+    hasSignedIn: m.hasSignedIn,
+    isAdmin: m.role === Role.ADMIN,
+    roleName: m.clinicRoleName,
+    /** Null: every branch. */
+    branchNames:
+      m.role === Role.ADMIN || m.allBranches
+        ? null
+        : m.branchIds.map((id) => branchName.get(id) ?? "فرع غير نشط"),
+  }));
+  return {
+    ok: true as const,
+    data: {
+      clinic,
+      members,
+      roles: roles.map((r) => ({ id: r.id, name: r.name })),
+      branches: branches.map((b) => ({ id: b.id, name: b.name })),
+    },
+  };
 }
 
 export async function clinicKnowledgeTab(clinicId: string) {
@@ -89,13 +118,14 @@ export async function clinicAgentsTab(clinicId: string) {
     aiSettingsPage(clinicId),
     getClinicAiProfile(clinicId),
   ]);
-  return { agents: clinics[0]?.agents ?? [], settings, profile };
+  const { agents = [], numbers = [], branches = [], branchRouting = false } = clinics[0] ?? {};
+  return { agents, numbers, branches, branchRouting, settings, profile };
 }
 
 /** The meter, and the latest grants and corrections. What each reply used is in the AI tab. */
 export async function clinicUnitsTab(clinicId: string) {
   const [credit, movements] = await Promise.all([
-    prisma.clinicAiCredit.findUnique({ where: { clinicId }, select: creditSelect }),
+    clinicCredit(clinicId),
     prisma.aiUnitLedger.findMany({
       where: { clinicId, type: { not: AiUnitLedgerType.USAGE } },
       orderBy: { createdAt: "desc" },
@@ -110,5 +140,12 @@ export async function clinicUnitsTab(clinicId: string) {
       },
     }),
   ]);
-  return { ...(credit ?? NEW_CREDIT), movements };
+  return {
+    ...credit,
+    movements: movements.map((m) => ({
+      ...m,
+      amount: m.amount.toNumber(),
+      balanceAfter: m.balanceAfter.toNumber(),
+    })),
+  };
 }

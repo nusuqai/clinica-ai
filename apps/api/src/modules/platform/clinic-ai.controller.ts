@@ -4,6 +4,7 @@ import type { CurrentUser } from "@clinica/core/lib/auth-context";
 import {
   aiAgentSchema,
   knowledgeDocSchema,
+  unitPricesSchema,
   unitsSchema,
 } from "@clinica/core/lib/validations/platform";
 import * as Screens from "@clinica/core/server/screens/platform";
@@ -15,7 +16,7 @@ import { PlatformAdmin, User } from "../auth/access.decorators";
 import { Target, type TargetClinic } from "../auth/target-clinic";
 import { Id } from "../../core/http/id.param";
 import { unwrap } from "../../core/http/result";
-import { activeSchema } from "../../core/http/schemas";
+import { activeSchema, enabledSchema } from "../../core/http/schemas";
 import { ZodPipe } from "../../core/http/zod.pipe";
 
 /** The AI switches the clinic also has, for any clinic. */
@@ -28,8 +29,8 @@ const topUpSchema = unitsSchema("positive").extend({ note });
 const adjustmentSchema = unitsSchema("signed").extend({ note });
 const thresholdSchema = unitsSchema("nonNegative");
 
-/** What the agent may spend: one unit is one reply. Every change is in the clinic's
- *  ledger, with who made it. */
+/** What the clinic may spend on AI replies and campaign messages. Every change of the
+ *  balance is in its ledger, with who made it. */
 @Controller("platform/clinics/:clinicId/units")
 @PlatformAdmin()
 export class ClinicUnitsController {
@@ -73,6 +74,15 @@ export class ClinicUnitsController {
     };
   }
 
+  /** What a reply to a patient, to the team, and a campaign message each cost it. */
+  @Put("prices")
+  async setPrices(
+    @Target() { clinicId }: TargetClinic,
+    @Body(new ZodPipe(unitPricesSchema)) body: z.infer<typeof unitPricesSchema>
+  ) {
+    await Credit.setClinicUnitPrices(clinicId, body);
+  }
+
   /** Below this many, the clinic's admins are warned. */
   @Put("low-threshold")
   async setThreshold(
@@ -99,6 +109,16 @@ export class ClinicAgentsController {
     @Body(new ZodPipe(aiAgentSchema)) body: z.infer<typeof aiAgentSchema>
   ) {
     return unwrap(await Agents.createAiAgent(clinicId, body));
+  }
+
+  /** On: numbers without agents of their own go to the reception agent, which hands
+   *  patients to the branches' agents. */
+  @Put("branch-routing")
+  async setBranchRouting(
+    @Target() { clinicId }: TargetClinic,
+    @Body(new ZodPipe(enabledSchema)) { enabled }: z.infer<typeof enabledSchema>
+  ) {
+    unwrap(await Agents.setBranchRouting(clinicId, enabled));
   }
 
   @Put(":id")

@@ -7,7 +7,7 @@ import * as Screens from "@clinica/core/server/screens/platform";
 import { setClinicKind } from "@clinica/core/server/services/clinic-kind";
 import { saveClinicAiProfile } from "@clinica/core/server/services/clinicAiProfile";
 import * as Clinics from "@clinica/core/server/services/platformClinics";
-import { createAdminWithPassword } from "@clinica/core/server/services/team";
+import { createMemberWithPassword } from "@clinica/core/server/services/team";
 import { PlatformAdmin, User } from "../auth/access.decorators";
 import { Target, type TargetClinic } from "../auth/target-clinic";
 import { unwrap } from "../../core/http/result";
@@ -80,14 +80,22 @@ export class ClinicsController {
     unwrap(await setClinicKind(clinicId, kind));
   }
 
-  /** An admin who can sign in at once with this password. Nothing is emailed. */
-  @Post("clinics/:clinicId/admins")
-  async addAdmin(
+  /** A manager or staff member who can sign in at once with this password. Nothing is
+   *  emailed. */
+  @Post("clinics/:clinicId/members")
+  async addMember(
     @Target() { clinicId }: TargetClinic,
-    @Body(new ZodPipe(schemas.createClinicAdminSchema))
-    body: z.infer<typeof schemas.createClinicAdminSchema>
+    @Body(new ZodPipe(schemas.createClinicMemberSchema))
+    { kind, roleId, allBranches, branchIds, ...account }: schemas.CreateClinicMemberValues
   ) {
-    unwrap(await createAdminWithPassword({ clinicId, ...body }));
+    unwrap(
+      await createMemberWithPassword({
+        clinicId,
+        ...account,
+        assignment: kind === "admin" ? { kind } : { kind: "role", roleId },
+        branches: allBranches ? { all: true } : { all: false, branchIds },
+      })
+    );
   }
 
   /** The clinic's instructions to its AI agent. The clinic never sees them. */

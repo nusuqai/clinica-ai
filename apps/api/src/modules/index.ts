@@ -1,6 +1,7 @@
 import { AiAgentModule } from "./ai-agent/ai-agent.module";
 import { AppointmentsModule } from "./appointments/appointments.module";
 import { AuthModule } from "./auth/auth.module";
+import { CampaignsModule } from "./campaigns/campaigns.module";
 import { CatalogModule } from "./catalog/catalog.module";
 import { ClinicModule } from "./clinic/clinic.module";
 import { DashboardModule } from "./dashboard/dashboard.module";
@@ -40,6 +41,7 @@ export const FEATURE_MODULES = [
   OperationsModule,
   InboxModule,
   QuickRepliesModule,
+  CampaignsModule,
   AiAgentModule,
   WhatsappModule,
   ExportsModule,

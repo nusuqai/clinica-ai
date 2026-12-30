@@ -5,6 +5,9 @@ const en = (n: number, opts?: Intl.NumberFormatOptions) => n.toLocaleString("en-
 
 export const count = (n: number) => en(Math.round(n));
 
+/** Units can be fractional (a price of 0.5): 1,284 · 12.5 · 0.25 */
+export const units = (n: number) => en(n, { maximumFractionDigits: 2 });
+
 /** 1,284 · 12.9K · 4.2M */
 export const compact = (n: number) =>
   Math.abs(n) < 10_000 ? count(n) : en(n, { notation: "compact", maximumFractionDigits: 1 });

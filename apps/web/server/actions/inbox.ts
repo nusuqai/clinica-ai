@@ -1,6 +1,7 @@
 "use server";
 
 import { api, route, type ApiResult } from "@/lib/api";
+import type { ConversationRouting } from "@clinica/core/server/services/agentRouting";
 import type { EscalateValues, ReminderValues } from "@clinica/core/lib/validations/inbox";
 import type {
   InboxLabelItem,
@@ -11,6 +12,31 @@ import type {
 // The tools around a conversation: apps/api/src/modules/inbox/inbox.controller.ts.
 
 type Visibility = ReminderValues["visibility"];
+
+// ─── Branch routing ──────────────────────────────────────────────────────────
+
+/** Which branch's AI agent holds the chat, and where it can be moved. Null: couldn't check. */
+export async function fetchConversationRouting(
+  conversationId: string
+): Promise<ConversationRouting | null> {
+  const res = await api.get<ConversationRouting>(
+    route`inbox/conversations/${conversationId}/routing`
+  );
+  return res.ok ? res.data : null;
+}
+
+/** Hands the chat to a branch's AI agent, or back to reception (null). */
+export async function moveConversationToBranch(
+  conversationId: string,
+  branchId: string | null
+): Promise<ApiResult> {
+  return api.put(route`inbox/conversations/${conversationId}/routing`, { branchId });
+}
+
+/** For testing (NEXT_PUBLIC_DEV_TOOLS): the AI forgets this chat; the messages stay. */
+export async function clearConversationAiContext(conversationId: string): Promise<ApiResult> {
+  return api.post(route`inbox/conversations/${conversationId}/clear-ai-context`);
+}
 
 // ─── Pins and labels (per user) ──────────────────────────────────────────────
 

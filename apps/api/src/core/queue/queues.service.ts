@@ -3,6 +3,7 @@ import { Injectable, Logger, type OnApplicationShutdown } from "@nestjs/common";
 import { Queue, type JobsOptions } from "bullmq";
 import type { EvolutionRecord } from "@clinica/core/lib/evolution/inbound";
 import type { InboundEnvelope } from "@clinica/core/lib/meta/whatsapp-inbound";
+import type { DeliveryUpdate } from "@clinica/core/lib/whatsapp/status";
 import type { Automation } from "@clinica/core/server/services/automations";
 import type { HistorySyncRun } from "@clinica/core/server/services/evolutionHistorySync";
 import { onceUntilReady, producerConnection, redisPrefix } from "../redis/redis";
@@ -15,12 +16,19 @@ export interface NumberRef {
 }
 
 export type InboundJob = NumberRef &
+  /** `lidStripped`: see EvolutionRecord. */
   (
-    | { kind: "patient"; envelope: InboundEnvelope }
+    | { kind: "patient"; envelope: InboundEnvelope; lidStripped?: boolean }
     /** Sent by staff from the clinic's own phone (or an echo of our own send). */
     | { kind: "phone"; record: EvolutionRecord }
+    /** How far a message we sent has got: delivered, read, failed. */
+    | { kind: "status"; update: DeliveryUpdate }
+    /** A contact stopped or resumed marketing messages in WhatsApp itself. */
+    | { kind: "preference"; phone: string; stop: boolean }
     /** A phone was linked to the number. */
     | { kind: "linked" }
+    /** Its phone was logged out, or WhatsApp banned it. */
+    | { kind: "unlinked" }
   );
 
 export interface ReplyJob {
@@ -36,6 +44,7 @@ export type WorkQueue = "inbound" | "replies" | "transcripts" | "automations" | 
 export type Sweep =
   | "sweep-replies"
   | "sweep-history"
+  | "sweep-campaigns"
   | "sweep-alerts"
   | "sweep-reports"
   | "sweep-appointments"
@@ -66,6 +75,7 @@ const OPTIONS: Record<QueueName, JobsOptions> = {
   // A failed run isn't repeated: the next one is due soon anyway.
   "sweep-replies": once,
   "sweep-history": once,
+  "sweep-campaigns": once,
   "sweep-alerts": once,
   "sweep-reports": once,
   "sweep-appointments": once,
@@ -188,8 +198,9 @@ export class QueuesService implements OnApplicationShutdown {
   }
 }
 
+/** Only a message must not be handled twice; the rest changes nothing the second time. */
 function inboundJobId(job: InboundJob): string | undefined {
-  if (job.kind === "linked") return undefined;
+  if (job.kind !== "phone" && job.kind !== "patient") return undefined;
   const { messageId } = job.kind === "phone" ? job.record.envelope : job.envelope;
   const key = `${job.configId}|${job.kind}|${messageId}`;
   return `m-${createHash("sha256").update(key).digest("hex").slice(0, 40)}`;

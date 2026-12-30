@@ -15,7 +15,8 @@ import {
 import { formatFee } from "@clinica/core/lib/currency";
 import { requirePermission } from "@/lib/auth";
 import type { reportsPage } from "@clinica/core/server/screens/admin";
-import { load } from "@/lib/api";
+import { load, withQuery } from "@/lib/api";
+import BranchSelect from "@/components/admin/branch-select";
 import StatCard from "@/components/admin/stat-card";
 import BarList from "@/components/admin/bar-list";
 import PageHeader from "@/components/admin/page-header";
@@ -26,10 +27,18 @@ const units = (n: number) => n.toLocaleString("ar-EG");
 const decimal = (n: number) =>
   n.toLocaleString("ar-EG", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
-export default async function AdminReportsPage() {
+interface PageProps {
+  searchParams: Promise<{ branch?: string }>;
+}
+
+export default async function AdminReportsPage({ searchParams }: PageProps) {
   await requirePermission("reports");
-  const { stats, doctorLoad, ai, catalog } = await load<typeof reportsPage>("dashboard/reports");
-  // Null for a member limited to some branches: these have no branch to be cut by.
+  // `?branch=` narrows the report to one branch, never past the member's own.
+  const { branch } = await searchParams;
+  const { stats, doctorLoad, ai, catalog, branches } = await load<typeof reportsPage>(
+    withQuery("dashboard/reports", { branch })
+  );
+  // Null when the report is of some branches only: these have no branch to be cut by.
   const { clinicWide } = stats;
 
   const totalAppts = stats.totalAppointments || 1;
@@ -56,11 +65,14 @@ export default async function AdminReportsPage() {
         title="التقارير"
         subtitle="ملخص إحصائيات النظام"
         action={
-          <Button asChild>
-            <Link href="/admin/reports/export">
-              <FileSpreadsheet className="h-4 w-4" /> تصدير بيانات المرضى
-            </Link>
-          </Button>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {branches.length > 1 && <BranchSelect branches={branches} />}
+            <Button asChild>
+              <Link href="/admin/reports/export">
+                <FileSpreadsheet className="h-4 w-4" /> تصدير بيانات المرضى
+              </Link>
+            </Button>
+          </div>
         }
       />
 

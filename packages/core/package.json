@@ -19,7 +19,7 @@
   "scripts": {
     "build": "tsc -b",
     "typecheck": "tsc -b",
-    "test:run": "node --test $(find dist -name '*.test.js')"
+    "test:run": "node --test \"dist/**/*.test.js\""
   },
   "dependencies": {
     "@langchain/core": "^1.2.1",

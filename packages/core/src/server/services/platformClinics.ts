@@ -31,7 +31,7 @@ export async function clinicExists(id: string): Promise<boolean> {
 }
 
 /** Newest first, searched by name or slug. */
-export function clinicsPage(filters: { query?: string; active?: string }, page: PageRequest) {
+export async function clinicsPage(filters: { query?: string; active?: string }, page: PageRequest) {
   const q = filters.query?.trim();
   const where: Prisma.ClinicWhereInput = {
     ...(q && {
@@ -40,7 +40,7 @@ export function clinicsPage(filters: { query?: string; active?: string }, page: 
     ...(filters.active === "active" && { isActive: true }),
     ...(filters.active === "inactive" && { isActive: false }),
   };
-  return paginate(
+  const { items, ...rest } = await paginate(
     page,
     (args) =>
       prisma.clinic.findMany({
@@ -60,6 +60,13 @@ export function clinicsPage(filters: { query?: string; active?: string }, page: 
       }),
     () => prisma.clinic.count({ where })
   );
+  return {
+    ...rest,
+    items: items.map(({ aiCredit, ...clinic }) => ({
+      ...clinic,
+      aiCredit: aiCredit && { ...aiCredit, unitBalance: aiCredit.unitBalance.toNumber() },
+    })),
+  };
 }
 export type PlatformClinicRow = Awaited<ReturnType<typeof clinicsPage>>["items"][number];
 

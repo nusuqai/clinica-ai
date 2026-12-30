@@ -44,7 +44,7 @@ export interface RealtimeViewer {
   clinicId: string;
   /** Works the inbox (the "messages" permission). Others only follow their own chat. */
   inbox: boolean;
-  /** Which numbers' messages, for branch-limited staff. See lib/inbox-scope. */
+  /** Which messages, for branch-limited staff. See lib/inbox-scope. */
   scope: InboxNumberScope;
 }
 
@@ -54,7 +54,7 @@ export async function realtimeViewer(ctx: ClinicContext): Promise<RealtimeViewer
     userId: ctx.user.id,
     clinicId: ctx.clinic.id,
     inbox,
-    scope: inbox ? await inboxNumberScope(ctx) : [],
+    scope: inbox ? await inboxNumberScope(ctx) : { numberIds: [], branchIds: [] },
   };
 }
 
@@ -78,16 +78,22 @@ interface ConversationFacts {
   ownerId: string | null;
   /** False for a member's private thread with the team assistant. */
   customer: boolean;
-  /** The clinic numbers its messages went through — what branch scope keys on. */
-  numbers: ReadonlySet<string>;
+  /** Where its messages belong: what branch scope keys on. */
+  places: readonly MessagePlace[];
+}
+
+/** The number a message went through, and the branch its chat was routed to. */
+interface MessagePlace {
+  whatsappConfigId: string | null;
+  branchId: string | null;
 }
 
 export interface LoadedChange {
   clinicId: string;
   conversation: ConversationFacts;
   event: RealtimeEvent;
-  /** The number of the message this is about, when it is about one message. */
-  number?: string | null;
+  /** Of the message this is about, when it is about one message. */
+  place?: MessagePlace;
 }
 
 const uniq = (ids: string[]) => [...new Set(ids)];
@@ -102,7 +108,7 @@ export async function loadInboxChanges(changes: InboxChange[]): Promise<LoadedCh
   });
   const conversationIds = { in: uniq(changes.map((c) => c.conversationId)) };
 
-  const [messages, escalations, alerts, internalNotes, messageNotes, conversations, numbers] =
+  const [messages, escalations, alerts, internalNotes, messageNotes, conversations, places] =
     await Promise.all([
       prisma.message.findMany({
         where: { id: idsOf("messages") },
@@ -120,6 +126,7 @@ export async function loadInboxChanges(changes: InboxChange[]): Promise<LoadedCh
           createdAt: true,
           clinicId: true,
           whatsappConfigId: true,
+          branchId: true,
         },
       }),
       prisma.escalation.findMany({ where: { id: idsOf("escalations") } }),
@@ -127,28 +134,31 @@ export async function loadInboxChanges(changes: InboxChange[]): Promise<LoadedCh
       prisma.internalNote.findMany({ where: { id: idsOf("internal_notes") } }),
       prisma.messageNote.findMany({
         where: { id: idsOf("message_notes") },
-        include: { message: { select: { whatsappConfigId: true } } },
+        include: { message: { select: { whatsappConfigId: true, branchId: true } } },
       }),
       prisma.conversation.findMany({
         where: { id: conversationIds },
         select: { id: true, userId: true, kind: true },
       }),
       prisma.message.findMany({
-        where: { conversationId: conversationIds, whatsappConfigId: { not: null } },
-        select: { conversationId: true, whatsappConfigId: true },
-        distinct: ["conversationId", "whatsappConfigId"],
+        where: {
+          conversationId: conversationIds,
+          OR: [{ whatsappConfigId: { not: null } }, { branchId: { not: null } }],
+        },
+        select: { conversationId: true, whatsappConfigId: true, branchId: true },
+        distinct: ["conversationId", "whatsappConfigId", "branchId"],
       }),
     ]);
 
-  const events = new Map<string, Pick<LoadedChange, "event" | "number">>();
-  const put = (event: Exclude<RealtimeEvent, { op: "delete" }>, number?: string | null) =>
-    events.set(event.row.id, { event, number });
+  const events = new Map<string, Pick<LoadedChange, "event" | "place">>();
+  const put = (event: Exclude<RealtimeEvent, { op: "delete" }>, place?: MessagePlace) =>
+    events.set(event.row.id, { event, place });
   // `op` is filled in per change below: one row can be inserted and updated in
   // the same batch.
-  for (const m of messages) {
+  for (const { branchId, ...m } of messages) {
     put(
       { table: "messages", op: "insert", row: { ...m, createdAt: iso(m.createdAt) } },
-      m.whatsappConfigId
+      { whatsappConfigId: m.whatsappConfigId, branchId }
     );
   }
   for (const e of escalations) {
@@ -200,17 +210,17 @@ export async function loadInboxChanges(changes: InboxChange[]): Promise<LoadedCh
           createdAt: iso(n.createdAt),
         },
       },
-      n.message.whatsappConfigId
+      n.message
     );
   }
 
-  const facts = new Map<string, ConversationFacts & { numbers: Set<string> }>(
+  const facts = new Map<string, ConversationFacts & { places: MessagePlace[] }>(
     conversations.map((c) => [
       c.id,
-      { ownerId: c.userId, customer: c.kind === ConversationKind.CUSTOMER, numbers: new Set() },
+      { ownerId: c.userId, customer: c.kind === ConversationKind.CUSTOMER, places: [] },
     ])
   );
-  for (const n of numbers) facts.get(n.conversationId)?.numbers.add(n.whatsappConfigId!);
+  for (const p of places) facts.get(p.conversationId)?.places.push(p);
 
   return changes.flatMap((change): LoadedChange[] => {
     const conversation = facts.get(change.conversationId);
@@ -232,13 +242,13 @@ export async function loadInboxChanges(changes: InboxChange[]): Promise<LoadedCh
  * What `viewer` is told about a change, or null for nothing.
  *
  *  - Inbox staff: customer conversations of their clinic; branch-limited staff
- *    only what went through their branches' numbers.
+ *    only what went through their branches' numbers or was routed to them.
  *  - Colleague alerts: their recipient. Private notes: their author.
  *  - Anyone: messages in their OWN chat, stripped of internal metadata.
  */
 export function realtimeEventFor(
   viewer: RealtimeViewer,
-  { clinicId, conversation, event, number }: LoadedChange
+  { clinicId, conversation, event, place }: LoadedChange
 ): RealtimeEvent | null {
   if (viewer.clinicId !== clinicId) return null;
 
@@ -246,7 +256,7 @@ export function realtimeEventFor(
     return viewer.inbox && event.row.recipientId === viewer.userId ? event : null;
   }
 
-  if (viewer.inbox && conversation.customer && inScope(viewer.scope, conversation, number)) {
+  if (viewer.inbox && conversation.customer && inScope(viewer.scope, conversation, place)) {
     const hidden =
       event.table === "message_notes" &&
       event.op === "insert" &&
@@ -261,16 +271,19 @@ export function realtimeEventFor(
   return null;
 }
 
-/** `number` undefined: the change is about the conversation, visible when any of
+/** `place` undefined: the change is about the conversation, visible when any of
  *  its messages is. Otherwise it is about one message, and that one decides. */
 function inScope(
   scope: InboxNumberScope,
   conversation: ConversationFacts,
-  number: string | null | undefined
+  place: MessagePlace | undefined
 ): boolean {
   if (scope === null) return true;
-  if (number === undefined) return scope.some((id) => conversation.numbers.has(id));
-  return number !== null && scope.includes(number);
+  return (place ? [place] : conversation.places).some(
+    (p) =>
+      (p.whatsappConfigId !== null && scope.numberIds.includes(p.whatsappConfigId)) ||
+      (p.branchId !== null && scope.branchIds.includes(p.branchId))
+  );
 }
 
 /** Tool calls, sessions and staff ids are not the patient's business. */

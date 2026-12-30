@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { Eye } from "lucide-react";
 import { requirePermission } from "@/lib/auth";
-import type { listPatients } from "@clinica/core/server/services/team";
-import { load } from "@/lib/api";
+import type { patientsPage } from "@clinica/core/server/screens/admin";
+import { load, withQuery } from "@/lib/api";
 import PageHeader from "@/components/admin/page-header";
+import { FilterBar } from "@/components/ui/filter-bar";
 import {
   Table,
   TableBody,
@@ -18,9 +19,15 @@ import AddPatientModal from "./_components/add-patient-modal";
 
 // The clinic's patients only. Team members (admins + staff) live on /admin/team
 // and doctors on /admin/doctors.
-export default async function AdminPatientsPage() {
+interface PageProps {
+  searchParams: Promise<{ branch?: string }>;
+}
+
+export default async function AdminPatientsPage({ searchParams }: PageProps) {
   await requirePermission("patients");
-  const patients = await load<typeof listPatients>("patients");
+  // `?branch=`: the patients whose home it is, or who visited it.
+  const { branch } = await searchParams;
+  const { patients, branches } = await load<typeof patientsPage>(withQuery("patients", { branch }));
 
   return (
     <div>
@@ -29,6 +36,20 @@ export default async function AdminPatientsPage() {
         subtitle={`${patients.length} مريض مسجّل`}
         action={<AddPatientModal />}
       />
+
+      {/* Only worth a control when the clinic actually has several branches. */}
+      {branches.length > 1 && (
+        <FilterBar
+          fields={[
+            {
+              type: "select",
+              param: "branch",
+              allLabel: "كل الفروع",
+              options: branches.map((b) => ({ value: b.id, label: b.name })),
+            },
+          ]}
+        />
+      )}
 
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">
@@ -59,7 +80,7 @@ export default async function AdminPatientsPage() {
               {patients.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={6} className="py-12 text-center text-muted-foreground">
-                    لا يوجد مرضى مسجّلون بعد
+                    {branch ? "لا يوجد مرضى في هذا الفرع" : "لا يوجد مرضى مسجّلون بعد"}
                   </TableCell>
                 </TableRow>
               )}

@@ -126,11 +126,148 @@ test("the list, a conversation and its messages", async () => {
   assert.equal(body.lastInboundAt, chat.message.createdAt.toISOString());
   const messages = await send(agent, "GET", `conversations/${chat.id}/messages`);
   assert.deepEqual(
-    (messages.body as unknown as { id: string }[]).map((m) => m.id),
+    (messages.body.messages as { id: string }[]).map((m) => m.id),
     [chat.message.id]
   );
+  assert.equal(messages.body.hasOlder, false);
   // Express turns a repeated query into a list.
   assert.equal((await send(agent, "GET", "conversations?show=a&show=b")).status, 400);
+});
+
+test("a thread is read in pages, and by one number", async () => {
+  const chat = await makeChat();
+  const start = chat.message.createdAt.getTime() + 1000;
+  // Two at the same moment, where one page ends: neither may be lost or shown twice.
+  await prisma.message.createMany({
+    data: Array.from({ length: 130 }, (_, i) => ({
+      conversationId: chat.id,
+      clinicId: a.id,
+      senderType: "USER" as const,
+      content: `m${i}`,
+      whatsappConfigId: i % 10 ? numberA : numberB,
+      createdAt: new Date(start + Math.floor(i / 2) * 1000),
+    })),
+  });
+  type Page = { messages: { id: string; createdAt: string }[]; hasOlder: boolean };
+  const page = async (query = "") =>
+    (await send(admin, "GET", `conversations/${chat.id}/messages${query}`)).body as unknown as Page;
+  const seen: string[] = [];
+  let next = await page();
+  assert.ok(next.hasOlder && next.messages.length < 131);
+  for (;;) {
+    seen.unshift(...next.messages.map((m) => m.id));
+    if (!next.hasOlder) break;
+    const [oldest] = next.messages;
+    const before = new URLSearchParams({ beforeId: oldest.id, beforeAt: oldest.createdAt });
+    next = await page(`?${before}`);
+  }
+  assert.equal(seen.length, 131);
+  assert.equal(new Set(seen).size, 131);
+  assert.equal(seen[0], chat.message.id);
+  assert.equal((await page(`?whatsappConfigId=${numberB}`)).messages.length, 13);
+  const bad = `conversations/${chat.id}/messages?beforeId=x`;
+  assert.equal((await send(admin, "GET", bad)).status, 400);
+});
+
+test("a chat routed to a branch is seen by its staff, and can be moved", async () => {
+  const chat = await makeChat(a, null);
+  const path = `conversations/${chat.id}`;
+  const routing = `${path}/routing`;
+  assert.equal((await send(branchAgent, "GET", path)).status, 404);
+  assert.equal((await send(admin, "PUT", routing, { branchId: a.branchA.id })).status, 422);
+
+  await prisma.clinic.update({ where: { id: a.id }, data: { branchRouting: true } });
+  try {
+    const agents = await Promise.all(
+      [a.branchA.id, a.branchB.id].map((branchId) =>
+        prisma.aiAgent.create({
+          data: {
+            clinicId: a.id,
+            name: `Agent ${branchId}`,
+            alwaysOn: true,
+            scope: "BRANCHES",
+            branches: { create: { branchId, clinicId: a.id } },
+          },
+        })
+      )
+    );
+    assert.equal(agents.length, 2);
+    assert.equal((await send(admin, "PUT", routing, { branchId: b.branchA.id })).status, 422);
+    assert.equal((await send(branchAgent, "PUT", routing, { branchId: null })).status, 404);
+    const moved = await send(admin, "PUT", routing, { branchId: a.branchA.id });
+    assert.equal(moved.status, 200, String(moved.body.error));
+    const state = (await send(admin, "GET", routing)).body;
+    assert.equal(state.enabled, true);
+    const row = await prisma.conversation.findUniqueOrThrow({ where: { id: chat.id } });
+    assert.equal(row.routedBranchId, a.branchA.id);
+
+    // What is said from now on is that branch's.
+    const said = await send(admin, "POST", `${path}/messages`, { content: "hi" });
+    assert.equal(said.status, 201, String(said.body.error));
+    const [last] = await prisma.message.findMany({
+      where: { conversationId: chat.id },
+      orderBy: { createdAt: "desc" },
+      take: 1,
+    });
+    assert.equal(last.branchId, a.branchA.id);
+    assert.equal((await send(branchAgent, "GET", path)).status, 200);
+  } finally {
+    await prisma.clinic.update({ where: { id: a.id }, data: { branchRouting: false } });
+    await prisma.aiAgent.deleteMany({ where: { clinicId: a.id, scope: "BRANCHES" } });
+  }
+});
+
+test("all of a conversation's escalations are closed at once, by who may see it", async () => {
+  const chat = await makeChat(a, numberB);
+  const { id: sessionId } = await prisma.chatSession.create({
+    data: {
+      conversationId: chat.id,
+      clinicId: a.id,
+      expiresAt: new Date(Date.now() + 60 * 60_000),
+    },
+  });
+  const open = { clinicId: a.id, conversationId: chat.id, sessionId };
+  await prisma.escalation.createMany({ data: [open, open] });
+  const path = `conversations/${chat.id}/escalations/resolve`;
+  assert.equal((await send(branchAgent, "POST", path)).status, 422);
+  assert.equal((await send(agent, "POST", path)).status, 200);
+  const rows = await prisma.escalation.findMany({ where: { conversationId: chat.id } });
+  assert.ok(rows.length === 2 && rows.every((e) => e.resolvedAt && e.resolvedById === agent));
+  assert.equal((await send(agent, "POST", path)).status, 422);
+});
+
+test("clearing the AI's memory is a testing tool, off by default", async () => {
+  const chat = await makeChat();
+  const res = await send(admin, "POST", `conversations/${chat.id}/clear-ai-context`);
+  assert.equal(res.status, 404);
+  const row = await prisma.conversation.findUniqueOrThrow({ where: { id: chat.id } });
+  assert.equal(row.contextClearedAt, null);
+});
+
+test("a file still only on WhatsApp is fetched on demand, by who may see it", async () => {
+  const chat = await makeChat(a, numberB);
+  const remote = await prisma.message.create({
+    data: {
+      conversationId: chat.id,
+      clinicId: a.id,
+      senderType: "USER",
+      content: "[صورة]",
+      whatsappConfigId: numberB,
+      whatsappMessageId: `in-${randomUUID()}`,
+      metadata: { media: { kind: "image", mime: "image/png", remote: true } },
+    },
+  });
+  const path = `messages/${remote.id}/media`;
+  outside.evolution = async () => ({
+    base64: Buffer.from("png").toString("base64"),
+    mimetype: "image/png",
+  });
+  assert.equal((await send(branchAgent, "POST", path)).status, 404);
+  const res = await send(agent, "POST", path);
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  const saved = await prisma.message.findUniqueOrThrow({ where: { id: remote.id } });
+  const { media } = saved.metadata as { media: { storagePath?: string; remote?: boolean } };
+  assert.ok(media.storagePath && !media.remote);
 });
 
 test("another clinic's conversation, another branch's and a team assistant chat are out of reach", async () => {

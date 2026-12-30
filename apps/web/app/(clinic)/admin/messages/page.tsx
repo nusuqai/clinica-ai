@@ -14,11 +14,12 @@ interface PageProps {
     channel?: string;
     show?: string;
     label?: string;
+    branch?: string;
   }>;
 }
 
 export default async function AdminMessagesPage({ searchParams }: PageProps) {
-  const { id: rawId, q, channel, show, label } = await searchParams;
+  const { id: rawId, q, channel, show, label, branch } = await searchParams;
   // The `id` query param is user-controlled (URL bar, bookmarks, stale
   // links) — never pass it on unvalidated.
   const id = rawId && UUID_RE.test(rawId) ? rawId : undefined;
@@ -31,7 +32,7 @@ export default async function AdminMessagesPage({ searchParams }: PageProps) {
   if (id) await api.post(route`inbox/conversations/${id}/acknowledge`);
 
   const inbox = await load<typeof inboxPage>(
-    withQuery("inbox", { id, query: q, channel, show, label })
+    withQuery("inbox", { id, query: q, channel, show, label, branch })
   );
 
   // Seen now — after the read above, which still says what was new.
@@ -48,6 +49,7 @@ export default async function AdminMessagesPage({ searchParams }: PageProps) {
           conversations={inbox.conversations}
           selectedConversation={inbox.open}
           messages={inbox.messages}
+          hasOlderMessages={inbox.hasOlder}
           internalNotes={inbox.notes}
           clinicId={clinic.id}
           currentUserId={user.id}
@@ -57,6 +59,7 @@ export default async function AdminMessagesPage({ searchParams }: PageProps) {
           canOpenPatientProfile={can(ctx, "patients")}
           labels={inbox.labels}
           teammates={inbox.teammates}
+          branches={inbox.branches}
           requestedId={id ?? null}
           whatsappNumbers={inbox.numbers}
         />

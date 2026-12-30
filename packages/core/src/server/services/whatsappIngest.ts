@@ -1,6 +1,6 @@
 import "#server-only";
 import { mergeConversations } from "./conversationMerge";
-import { Channel, SenderType } from "@prisma/client";
+import { Channel, MessageDelivery, SenderType } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 import {
   handleWhatsAppMessage,
@@ -11,9 +11,14 @@ import {
   handleWhatsAppReaction,
   handleUnsupportedWhatsAppMessage,
 } from "./agentRunner";
-import type { InboundEnvelope } from "../../lib/meta/whatsapp-inbound";
-import type { WhatsAppTransport } from "../../lib/whatsapp/transport";
+import { storedAt, type InboundEnvelope } from "../../lib/meta/whatsapp-inbound";
 import { routeStaffInbound } from "./staff/ingest";
+import { markCampaignReply } from "./messageStatus";
+import { OPT_OUT_CONFIRMATION, detectOptOutReply } from "./campaigns/optOut";
+import { contactAddress } from "../../lib/campaigns/shared";
+import { resolveActiveSession } from "./agentSession";
+import { sendWhatsAppText, type WhatsAppTransport } from "../../lib/whatsapp/transport";
+import { findLidChatPhone, findSavedContactName } from "../../lib/evolution/client";
 import { armDebounce } from "./debounce";
 import type { AgentMessageMetadata } from "../../agent/types";
 
@@ -80,6 +85,9 @@ async function routeInbound(
   creds: WhatsAppTransport
 ): Promise<string | null> {
   const { phone, userId, name, messageId, quotedWamid, message } = envelope;
+  // Stored at WhatsApp's send time: a message delivered late (webhook retried
+  // while the app was down, phone reconnecting) keeps its place in the thread.
+  const sentAt = storedAt(envelope.sentAt);
   console.log(
     `[wa-debug] processMessage phone=${phone ?? "(hidden)"} userId=${userId ?? "(none)"} messageId=${messageId} kind=${message.kind}`
   );
@@ -99,11 +107,39 @@ async function routeInbound(
 
   const conversation = staffRoute
     ? { id: staffRoute.staffConversationId }
-    : await resolveConversation(creds.clinicId, {
-        phone,
-        userId,
-        name,
+    : await resolveConversation(
+        creds.clinicId,
+        { phone, userId, name },
+        creds.provider === "EVOLUTION"
+          ? {
+              savedNameFor: (p) => findSavedContactName(creds.instanceName, p),
+              phoneForLid: (lid) => findLidChatPhone(creds.instanceName, lid),
+            }
+          : {}
+      );
+
+  if (!staffRoute) {
+    // Campaigns: a reply counts as a response; «إيقاف» / «stop» opts out.
+    await markCampaignReply(creds.clinicId, conversation.id).catch((e) =>
+      console.error("[campaigns] failed to mark reply:", e)
+    );
+    if (message.kind === "text") {
+      const optedOut = await detectOptOutReply({
+        clinicId: creds.clinicId,
+        conversationId: conversation.id,
+        // Either id may be the one on file; campaigns check both (audience.ts altAddress).
+        address: contactAddress(phone, userId),
+        text: message.text,
+      }).catch((e) => {
+        console.error("[campaigns] opt-out check failed:", e);
+        return null;
       });
+      if (optedOut) {
+        await answerOptOut(conversation.id, envelope, creds, message.text);
+        return null;
+      }
+    }
+  }
 
   // Voice notes are downloaded, stored, transcribed, then answered like text.
   if (message.kind === "voice") {
@@ -114,7 +150,8 @@ async function routeInbound(
       { mediaId: message.mediaId, mimeType: message.mimeType },
       messageId,
       creds,
-      quotedWamid
+      quotedWamid,
+      sentAt
     );
     return conversation.id;
   }
@@ -128,7 +165,8 @@ async function routeInbound(
       { mediaId: message.mediaId, mimeType: message.mimeType, caption: message.caption },
       messageId,
       creds,
-      quotedWamid
+      quotedWamid,
+      sentAt
     );
     return conversation.id;
   }
@@ -150,7 +188,8 @@ async function routeInbound(
       },
       messageId,
       creds,
-      quotedWamid
+      quotedWamid,
+      sentAt
     );
     return conversation.id;
   }
@@ -166,7 +205,8 @@ async function routeInbound(
       { structuredKind: message.structuredKind, data: message.data, summary: message.summary },
       messageId,
       creds,
-      quotedWamid
+      quotedWamid,
+      sentAt
     );
     return conversation.id;
   }
@@ -188,7 +228,8 @@ async function routeInbound(
       { phone, userId },
       message,
       messageId,
-      creds
+      creds,
+      sentAt
     );
     return conversation.id;
   }
@@ -202,9 +243,72 @@ async function routeInbound(
     message.text,
     messageId,
     creds,
-    quotedWamid
+    quotedWamid,
+    sentAt
   );
   return conversation.id;
+}
+
+/**
+ * Records an opt-out reply and answers it with a short confirmation instead of
+ * the AI (the message is stored already processed, so the agent skips it).
+ */
+async function answerOptOut(
+  conversationId: string,
+  envelope: InboundEnvelope,
+  creds: WhatsAppTransport,
+  text: string
+): Promise<void> {
+  const sessionId = await resolveActiveSession(conversationId, creds.clinicId);
+  const now = new Date();
+  await prisma.message.create({
+    data: {
+      conversationId,
+      sessionId,
+      clinicId: creds.clinicId,
+      senderType: SenderType.USER,
+      content: text,
+      isRead: false,
+      whatsappMessageId: envelope.messageId,
+      whatsappConfigId: creds.configId,
+      processedAt: now,
+      ...(storedAt(envelope.sentAt) ? { createdAt: storedAt(envelope.sentAt)! } : {}),
+    },
+  });
+  const reply = await prisma.message.create({
+    data: {
+      conversationId,
+      sessionId,
+      clinicId: creds.clinicId,
+      senderType: SenderType.AGENT,
+      content: OPT_OUT_CONFIRMATION,
+      isRead: true,
+      whatsappConfigId: creds.configId,
+      deliveryStatus: MessageDelivery.QUEUED,
+      metadata: { source: "opt_out" },
+    },
+  });
+  try {
+    const wamid = await sendWhatsAppText(
+      creds,
+      { phone: envelope.phone, userId: envelope.userId },
+      OPT_OUT_CONFIRMATION
+    );
+    await prisma.message.update({
+      where: { id: reply.id },
+      data: {
+        deliveryStatus: MessageDelivery.SENT,
+        ...(wamid ? { whatsappMessageId: wamid } : {}),
+      },
+    });
+  } catch (err) {
+    console.error("[campaigns] failed to confirm opt-out:", err);
+    await prisma.message.update({
+      where: { id: reply.id },
+      data: { deliveryStatus: MessageDelivery.FAILED },
+    });
+  }
+  await prisma.conversation.update({ where: { id: conversationId }, data: { updatedAt: now } });
 }
 
 /**
@@ -218,14 +322,41 @@ async function routeInbound(
  */
 export async function resolveConversation(
   clinicId: string,
-  { phone, userId, name }: { phone: string | null; userId: string | null; name: string }
+  {
+    phone: knownPhone,
+    userId,
+    name,
+  }: { phone: string | null; userId: string | null; name: string },
+  opts: {
+    /** Evolution: the clinic's address-book name for a phone (null if not saved).
+     *  Asked only when a conversation first learns its phone. */
+    savedNameFor?: (phone: string) => Promise<string | null>;
+    /** Evolution: the phone of a hidden-number chat, from its stored messages.
+     *  Asked only before opening a new hidden-id-only thread, so a person
+     *  already known by phone isn't split in two. */
+    phoneForLid?: (lidJid: string) => Promise<string | null>;
+  } = {}
 ) {
+  let phone = knownPhone;
+  const savedName = async (p: string): Promise<string | null> =>
+    opts.savedNameFor
+      ? opts.savedNameFor(p).catch((e) => {
+          console.warn("[wa] saved-name lookup failed:", e);
+          return null;
+        })
+      : null;
   let conversation =
     (userId &&
       (await prisma.conversation.findUnique({
         where: { clinicId_whatsappUserId: { clinicId, whatsappUserId: userId } },
       }))) ||
     null;
+  if (!conversation && !phone && userId?.endsWith("@lid") && opts.phoneForLid) {
+    phone = await opts.phoneForLid(userId).catch((e) => {
+      console.warn("[wa] hidden-number phone lookup failed:", e);
+      return null;
+    });
+  }
   const byPhone = phone
     ? await prisma.conversation.findUnique({
         where: { clinicId_whatsappPhone: { clinicId, whatsappPhone: phone } },
@@ -253,6 +384,7 @@ export async function resolveConversation(
   );
 
   if (!conversation) {
+    const saved = phone ? await savedName(phone) : null;
     conversation = await prisma.conversation.create({
       data: {
         clinicId,
@@ -260,7 +392,8 @@ export async function resolveConversation(
         whatsappPhone: phone,
         whatsappUserId: userId,
         // A thread opened by the clinic's own message has no contact name yet.
-        whatsappName: name || phone,
+        whatsappName: saved ?? (name || phone),
+        whatsappNameSaved: !!saved,
       },
     });
     console.log(`[wa-debug] conversation CREATED id=${conversation.id}`);
@@ -269,10 +402,28 @@ export async function resolveConversation(
 
   // Backfill any identifier/name we now know but the stored row is missing, so
   // the phone and BSUID views of the same person stay one thread.
-  const patch: { whatsappPhone?: string; whatsappUserId?: string; whatsappName?: string } = {};
+  const patch: {
+    whatsappPhone?: string;
+    whatsappUserId?: string;
+    whatsappName?: string;
+    whatsappNameSaved?: boolean;
+  } = {};
   if (phone && !conversation.whatsappPhone) patch.whatsappPhone = phone;
   if (userId && !conversation.whatsappUserId) patch.whatsappUserId = userId;
-  if (name && conversation.whatsappName !== name) patch.whatsappName = name;
+  // A name the clinic saved in its phone (history sync) isn't replaced by the
+  // contact's profile name.
+  if (name && !conversation.whatsappNameSaved && conversation.whatsappName !== name) {
+    patch.whatsappName = name;
+  }
+  // A hidden-number chat just revealed its phone: the clinic's address book is
+  // keyed by phone, so a name saved for it can match only now.
+  if (patch.whatsappPhone && !conversation.whatsappNameSaved) {
+    const saved = await savedName(patch.whatsappPhone);
+    if (saved) {
+      patch.whatsappName = saved;
+      patch.whatsappNameSaved = true;
+    }
+  }
   if (Object.keys(patch).length > 0) {
     try {
       conversation = await prisma.conversation.update({

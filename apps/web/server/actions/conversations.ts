@@ -5,7 +5,8 @@ import type {
   ConversationDetail,
   ConversationFilters,
   ConversationSummary,
-  MessageItem,
+  MessagePage,
+  MessagePageQuery,
 } from "@clinica/core/server/services/messages";
 import type { InternalNoteItem } from "@clinica/core/server/services/inbox";
 
@@ -30,8 +31,18 @@ export async function fetchConversationDetail(
   return read(route`inbox/conversations/${conversationId}`);
 }
 
-export async function fetchMessages(conversationId: string): Promise<MessageItem[] | null> {
-  return read(route`inbox/conversations/${conversationId}/messages`);
+/** The newest page of a thread, or with `before` the one before the oldest message shown. */
+export async function fetchMessages(
+  conversationId: string,
+  { before, whatsappConfigId }: MessagePageQuery = {}
+): Promise<MessagePage | null> {
+  return read(
+    withQuery(route`inbox/conversations/${conversationId}/messages`, {
+      beforeId: before?.id,
+      beforeAt: before && new Date(before.createdAt).toISOString(),
+      whatsappConfigId,
+    })
+  );
 }
 
 export async function fetchInternalNotes(

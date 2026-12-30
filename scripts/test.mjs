@@ -27,9 +27,11 @@ const env = {
   WHATSAPP_TOKEN_ENC_KEY: Buffer.alloc(32, 1).toString("base64"),
 };
 
+// On Windows, npm and npx are scripts that only a shell can start.
+const shell = process.platform === "win32";
 const run = (command, args) =>
   new Promise((resolve) => {
-    spawn(command, args, { env, stdio: "inherit" }).on("exit", (code) => resolve(code ?? 1));
+    spawn(command, args, { env, stdio: "inherit", shell }).on("exit", (code) => resolve(code ?? 1));
   });
 
 // `db push`, not migrations: the history references Supabase's auth schema and

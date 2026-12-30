@@ -18,6 +18,7 @@ import {
   type HealthQuestionView,
 } from "../../lib/health-profile";
 import type { AgentContext } from "../types";
+import { outsideBranchError, ownBranchOf } from "./branchGuard";
 import { pageRequest } from "../../lib/pagination";
 import { formatFee } from "../../lib/currency";
 import { decidedAtVisitText } from "../../lib/catalog";
@@ -178,6 +179,16 @@ async function healthProfileRequiredResult(clinicId: string, patientId: string) 
 export function patientTools(ctx: AgentContext): DynamicStructuredTool[] {
   const patientId = ctx.actorId!;
   const needsHealthProfile = () => healthProfileRequiredResult(ctx.clinicId, patientId);
+  // A "this branch only" agent books, changes and reads records of its branch
+  // only (agent/tools/branchGuard.ts).
+  const ownBranch = ownBranchOf(ctx);
+  const outsideBranch = (branchId: string | null | undefined) =>
+    !!ownBranch && branchId !== ownBranch.id;
+  const slotOutsideBranch = async (slotId: string) => {
+    if (!ownBranch) return false;
+    const slot = await prisma.slot.findUnique({ where: { id: slotId }, select: { branchId: true } });
+    return !!slot && slot.branchId !== ownBranch.id;
+  };
 
   return [
     jsonTool(
@@ -192,6 +203,7 @@ export function patientTools(ctx: AgentContext): DynamicStructuredTool[] {
         }),
       },
       async ({ slotId, items, notes }) => {
+        if (await slotOutsideBranch(slotId)) return outsideBranchError(ctx);
         const blocked = await needsHealthProfile();
         if (blocked) return blocked;
         const res = await AppointmentService.createAppointment(
@@ -229,6 +241,8 @@ export function patientTools(ctx: AgentContext): DynamicStructuredTool[] {
           items,
           notes: notes ?? undefined,
           clinicId: ctx.clinicId, // #38: doctor must be in this clinic
+          // A "this branch only" agent books the doctor's day at its branch.
+          ...(ownBranch && { branchId: ownBranch.id }),
         });
         if (!res.ok) return { error: res.error };
         return await appointmentCard(res.data.id);
@@ -248,9 +262,10 @@ export function patientTools(ctx: AgentContext): DynamicStructuredTool[] {
         // not cancel another clinic's appointment from this clinic's chat.
         const appt = await prisma.appointment.findFirst({
           where: { id: appointmentId, patientId, clinicId: ctx.clinicId },
-          select: { status: true },
+          select: { status: true, branchId: true },
         });
         if (!appt) return { error: "الموعد غير موجود أو لا يخصك" };
+        if (outsideBranch(appt.branchId)) return outsideBranchError(ctx);
         const uncancellable: AppointmentStatus[] = [
           AppointmentStatus.CANCELLED,
           AppointmentStatus.COMPLETED,
@@ -280,9 +295,11 @@ export function patientTools(ctx: AgentContext): DynamicStructuredTool[] {
         // createAppointment's clinicId guard — the new slot's doctor).
         const appt = await prisma.appointment.findFirst({
           where: { id: appointmentId, patientId, clinicId: ctx.clinicId },
-          select: { status: true },
+          select: { status: true, branchId: true },
         });
         if (!appt) return { error: "الموعد غير موجود أو لا يخصك" };
+        if (outsideBranch(appt.branchId) || (await slotOutsideBranch(newSlotId)))
+          return outsideBranchError(ctx);
         // Book the new slot first with the same services (so a failure leaves
         // the old one intact), then cancel the old one and free what it held.
         const created = await BookingService.rescheduleToSlot(appointmentId, newSlotId, {
@@ -316,7 +333,8 @@ export function patientTools(ctx: AgentContext): DynamicStructuredTool[] {
           category: (id: string) => categories.find((c) => c.id === id)?.name,
           service: (id: string) => services.find((s) => s.id === id)?.name,
         };
-        const active = packages.filter((p) => p.status === "ACTIVE");
+        const mine = packages.filter((p) => !outsideBranch(p.branchId));
+        const active = mine.filter((p) => p.status === "ACTIVE");
         return {
           active: active.map((p) => ({
             patientPackageId: p.id,
@@ -339,7 +357,7 @@ export function patientTools(ctx: AgentContext): DynamicStructuredTool[] {
               .slice(0, 5)
               .map((l) => ({ date: dateStr(l.createdAt), service: l.serviceName, used: -l.quantity })),
           })),
-          others: packages
+          others: mine
             .filter((p) => p.status !== "ACTIVE")
             .slice(0, 5)
             .map((p) => ({ name: p.name, status: PATIENT_PACKAGE_STATUS_LABEL[p.status], until: p.expiresOn })),

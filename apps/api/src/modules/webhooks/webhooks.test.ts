@@ -128,12 +128,27 @@ test("a message is queued once, without the number's access token", async () => 
   assert.equal(number?.phone, "201000000001");
 });
 
-test("receipts and other events are accepted and leave nothing to do", async () => {
+test("events with nothing in them are accepted and leave nothing to do", async () => {
   assert.equal((await post(meta, metaEvent(phoneNumberId, []))).status, 200);
   for (const body of ["{}", "[]"]) assert.equal((await post(meta, body)).status, 200);
-  const close = evolutionEvent(evolution, { state: "close" }, "connection.update");
-  assert.equal((await post(`evolution/webhook/${evolution.token}`, close)).status, 200);
+  const opening = evolutionEvent(evolution, { state: "connecting" }, "connection.update");
+  assert.equal((await post(`evolution/webhook/${evolution.token}`, opening)).status, 200);
   assert.deepEqual(await queued(), []);
+});
+
+test("a number that loses its phone, and what became of a sent message, are queued", async () => {
+  const to = `evolution/webhook/${evolution.token}`;
+  const close = evolutionEvent(evolution, { state: "close" }, "connection.update");
+  assert.equal((await post(to, close)).status, 200);
+  const read = { keyId: "sent-1", remoteJid: "201@s.whatsapp.net", fromMe: true, status: "READ" };
+  assert.equal((await post(to, evolutionEvent(evolution, read, "messages.update"))).status, 200);
+  const status = { id: "wamid.sent", status: "delivered", timestamp: "1700000000" };
+  const receipt = JSON.parse(metaEvent(phoneNumberId, [])) as {
+    entry: { changes: { value: Record<string, unknown> }[] }[];
+  };
+  receipt.entry[0].changes[0].value.statuses = [status];
+  assert.equal((await post(meta, JSON.stringify(receipt))).status, 200);
+  assert.deepEqual((await queued()).map((j) => j.kind).sort(), ["status", "status", "unlinked"]);
 });
 
 test("both directions of a chat are queued as what they are", async () => {

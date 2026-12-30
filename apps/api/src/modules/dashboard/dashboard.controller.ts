@@ -1,7 +1,9 @@
-import { Controller, Get } from "@nestjs/common";
+import { Controller, Get, Query } from "@nestjs/common";
 import type { ClinicContext } from "@clinica/core/lib/auth-context";
 import * as Admin from "@clinica/core/server/screens/admin";
 import { ClinicMember, Ctx, RequirePermission } from "../auth/access.decorators";
+import { branchSchema, type BranchQuery } from "../../core/http/schemas";
+import { ZodPipe } from "../../core/http/zod.pipe";
 
 @Controller("dashboard")
 @RequirePermission("reports")
@@ -14,12 +16,12 @@ export class DashboardController {
   }
 
   @Get()
-  home(@Ctx() ctx: ClinicContext) {
-    return Admin.dashboardPage(ctx);
+  home(@Ctx() ctx: ClinicContext, @Query(new ZodPipe(branchSchema)) { branch }: BranchQuery) {
+    return Admin.dashboardPage(ctx, branch);
   }
 
   @Get("reports")
-  reports(@Ctx() ctx: ClinicContext) {
-    return Admin.reportsPage(ctx);
+  reports(@Ctx() ctx: ClinicContext, @Query(new ZodPipe(branchSchema)) { branch }: BranchQuery) {
+    return Admin.reportsPage(ctx, branch);
   }
 }

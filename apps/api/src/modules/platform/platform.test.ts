@@ -51,7 +51,7 @@ async function data(method: string, path: string, body?: unknown) {
 const id = randomUUID();
 const CLINIC_ROUTES = [
   "PUT kind",
-  "POST admins",
+  "POST members",
   "PUT ai-profile",
   "PUT ai-settings/agent",
   "PUT ai-settings/voice-reply",
@@ -61,7 +61,9 @@ const CLINIC_ROUTES = [
   "POST units/top-up",
   "POST units/adjustment",
   "PUT units/low-threshold",
+  "PUT units/prices",
   "POST agents",
+  "PUT agents/branch-routing",
   `PUT agents/${id}`,
   `DELETE agents/${id}`,
   "POST knowledge",
@@ -305,16 +307,44 @@ test("editing a clinic: what is left out stays, what is emptied is cleared", asy
   assert.equal((await clinic()).kind, "SOLO_DOCTOR");
 });
 
-test("an admin added with a password belongs to that clinic only", async () => {
+test("a member added with a password belongs to that clinic only", async () => {
   const email = `${unique("admin")}@example.com`;
-  const form = { fullName: "Omar", email, password: "long enough" };
-  assert.equal(await status("POST", at("admins"), { ...form, password: "short" }), 400);
-  await data("POST", at("admins"), form);
+  const manager = { kind: "admin", roleId: "", allBranches: true, branchIds: [] };
+  const form = { fullName: "Omar", email, password: "long enough", ...manager };
+  assert.equal(await status("POST", at("members"), { ...form, password: "short" }), 400);
+  await data("POST", at("members"), form);
   const user = await prisma.user.findFirstOrThrow({ where: { email } });
   assert.equal(user.clinicId, a.id);
   assert.notEqual(user.passwordHash, form.password);
-  assert.equal(await status("POST", at("admins"), form), 422);
-  assert.equal(await status("POST", at("admins", b), form), 201);
+  assert.equal(await status("POST", at("members"), form), 422);
+  assert.equal(await status("POST", at("members", b), form), 201);
+});
+
+test("staff added from the console get a role of the clinic, in its branches", async () => {
+  const role = (clinicId: string) =>
+    prisma.clinicRole.create({
+      data: { clinicId, name: unique("role"), permissions: ["messages"] },
+    });
+  const [own, theirs] = await Promise.all([role(a.id), role(b.id)]);
+  const staff = (values: object = {}) => ({
+    fullName: "Mona",
+    email: `${unique("staff")}@example.com`,
+    password: "long enough",
+    kind: "staff",
+    roleId: own.id,
+    allBranches: false,
+    branchIds: [a.branchA.id],
+    ...values,
+  });
+  assert.equal(await status("POST", at("members"), staff({ roleId: "" })), 400);
+  assert.equal(await status("POST", at("members"), staff({ roleId: theirs.id })), 422);
+  assert.equal(await status("POST", at("members"), staff({ branchIds: [b.branchA.id] })), 422);
+  const form = staff();
+  await data("POST", at("members"), form);
+  const { members, roles } = (await data("GET", at("info"))) as Record<string, never[]>;
+  assert.ok((roles as { id: string }[]).some((r) => r.id === own.id));
+  const row = (members as { email: string }[]).find((m) => m.email === form.email);
+  assert.partialDeepStrictEqual(row, { isAdmin: false, roleName: own.name, branchNames: ["A"] });
 });
 
 test("a logo's upload slot: images only, two megabytes at most", async () => {
@@ -354,7 +384,25 @@ test("units: added, corrected, and written down with who did it", async () => {
   await data("PUT", at("units/low-threshold"), { units: "0" });
   assert.equal(await status("PUT", at("units/low-threshold"), { units: "-1" }), 400);
   const credit = await prisma.clinicAiCredit.findUniqueOrThrow({ where: { clinicId: a.id } });
-  assert.deepEqual([credit.unitBalance, credit.lowUnitsThreshold], [300, 0]);
+  assert.deepEqual([credit.unitBalance.toNumber(), credit.lowUnitsThreshold], [300, 0]);
+});
+
+test("unit prices: the clinic's own, halves allowed, numbers for the page", async () => {
+  await data("POST", at("units/top-up"), { units: "10" });
+  await data("PUT", at("units/prices"), { reply: "0.5", staffReply: "2", campaign: "0" });
+  const units = await data("GET", at("units"));
+  assert.deepEqual(units.prices, { reply: 0.5, staffReply: 2, campaign: 0 });
+  assert.equal(units.unitBalance, 10);
+  assert.deepEqual(
+    (units.movements as { amount: number }[]).map((m) => m.amount),
+    [10]
+  );
+  const other = await data("GET", at("units", b));
+  assert.deepEqual(other.prices, { reply: 1, staffReply: 1, campaign: 1 });
+  for (const reply of ["-1", "0.555", "", "x", 1]) {
+    const body = { reply, staffReply: "1", campaign: "1" };
+    assert.equal(await status("PUT", at("units/prices"), body), 400, String(reply));
+  }
 });
 
 test("the AI switches and instructions reach the clinic in the path, and no other", async () => {
@@ -380,7 +428,14 @@ test("AI employees: one at a time on duty, each within its own clinic", async ()
     alwaysOn: false,
     hours: [{ dayOfWeek: "SUN", startTime, endTime }],
   });
-  const agent = (name: string, values: object) => ({ name, isActive: true, ...values });
+  const agent = (name: string, values: object) => ({
+    name,
+    isActive: true,
+    scope: "CLINIC",
+    branchAccess: "ALL_BRANCHES",
+    instructions: {},
+    ...values,
+  });
   const nour = await data("POST", at("agents"), agent("Nour", day("09:00", "12:00")));
   assert.equal(await status("POST", at("agents"), agent("Nour", day("13:00", "15:00"))), 422);
   assert.equal(await status("POST", at("agents"), agent("Adam", day("11:00", "15:00"))), 422);

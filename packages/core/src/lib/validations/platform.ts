@@ -84,19 +84,35 @@ export const logoFileSchema = z.object({
 });
 export type LogoFileInput = z.input<typeof logoFileSchema>;
 
-/**
- * A clinic admin created straight from the platform console: the login works
- * with this email and password at once, and nothing is emailed.
- */
-export const createClinicAdminSchema = z.object({
-  fullName: z.string().trim().min(2, "أدخل اسم المدير."),
-  email,
-  password: z
-    .string()
-    .min(8, "كلمة المرور يجب أن تكون 8 أحرف على الأقل.")
-    .max(72, "كلمة المرور طويلة جداً (72 حرفاً كحد أقصى)."),
-});
-export type CreateClinicAdminValues = z.infer<typeof createClinicAdminSchema>;
+/** A manager or staff member created straight from the platform console: the login works
+ *  with this email and password at once, and nothing is emailed. */
+export const createClinicMemberSchema = z
+  .object({
+    fullName: z.string().trim().min(2, "أدخل الاسم."),
+    email,
+    password: z
+      .string()
+      .min(8, "كلمة المرور يجب أن تكون 8 أحرف على الأقل.")
+      .max(72, "كلمة المرور طويلة جداً (72 حرفاً كحد أقصى)."),
+    kind: z.enum(["admin", "staff"]),
+    /** Staff: the clinic role they hold. */
+    roleId: z.string(),
+    /** Staff: every branch, or only `branchIds`. */
+    allBranches: z.boolean(),
+    branchIds: z.array(z.string()),
+  })
+  .superRefine((v, ctx) => {
+    if (v.kind !== "staff") return;
+    if (!v.roleId) ctx.addIssue({ code: "custom", path: ["roleId"], message: "اختر الدور." });
+    if (!v.allBranches && v.branchIds.length === 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["branchIds"],
+        message: "اختر فرعاً واحداً على الأقل.",
+      });
+    }
+  });
+export type CreateClinicMemberValues = z.infer<typeof createClinicMemberSchema>;
 
 /** The clinic's AI instructions (ClinicAiProfile): five optional free-text fields. */
 export const clinicAiProfileSchema = z.object({
@@ -147,6 +163,21 @@ export function unitsSchema(kind: "positive" | "signed" | "nonNegative") {
 }
 export type UnitsValues = { units: string };
 
+/** What one billed action costs, in units: 0.5 is half a unit. */
+const unitPrice = z
+  .string("بيانات غير صالحة")
+  .trim()
+  .regex(
+    /^\d{1,4}(\.\d{1,2})?$/,
+    "السعر رقم موجب أو صفر، بحد أقصى رقمين بعد العلامة العشرية (مثل 0.5)."
+  )
+  .transform(Number);
+export const unitPricesSchema = z.object({
+  reply: unitPrice,
+  staffReply: unitPrice,
+  campaign: unitPrice,
+});
+
 const metaId = (what: string) =>
   z.string().trim().min(1, `أدخل ${what}.`).regex(/^\d+$/, `${what} أرقام فقط.`);
 
@@ -169,6 +200,20 @@ export const aiAgentSchema = z.object({
   ),
   dailyUnitCap: cap,
   dailyUnitCapPerConversation: cap,
+  /** Which chats it answers: see server/services/agentRouting.ts. */
+  scope: z.string("بيانات غير صالحة"),
+  branchAccess: z.string("بيانات غير صالحة"),
+  instructions: z
+    .object({
+      about: z.string("بيانات غير صالحة"),
+      rules: z.string("بيانات غير صالحة"),
+      restrictions: z.string("بيانات غير صالحة"),
+      workflow: z.string("بيانات غير صالحة"),
+      specialCases: z.string("بيانات غير صالحة"),
+    })
+    .partial(),
+  numberIds: z.array(z.guid("بيانات غير صالحة"), "بيانات غير صالحة").optional(),
+  branchIds: z.array(z.guid("بيانات غير صالحة"), "بيانات غير صالحة").optional(),
 });
 
 /** Meta Cloud API connection. The token may be left blank once one is saved. */

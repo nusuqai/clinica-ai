@@ -103,6 +103,100 @@ test("a burst of messages is stored in order and gets one reply", async () => {
   assert.equal((await processingOf(phone))?.status, "IDLE");
 });
 
+test("a campaign goes out, its ticks come back, and «إيقاف» ends it for that person", async () => {
+  const own = await makeClinic();
+  const from = await makeNumber(own);
+  const admin = (await makeMember(own.id, { role: "ADMIN" })).id;
+  const phone = newPhone();
+  outside.evolution = async (path, body) => {
+    if (path.startsWith("/instance/connectionState/")) return { instance: { state: "open" } };
+    if (path.startsWith("/chat/whatsappNumbers/")) {
+      return (body.numbers as string[]).map((n) => ({
+        exists: true,
+        jid: `${n}@s.whatsapp.net`,
+        number: n,
+      }));
+    }
+    return {};
+  };
+  const created = await api.call("campaigns", {
+    user: admin,
+    clinic: own,
+    method: "POST",
+    body: JSON.stringify({
+      name: "Offer",
+      provider: "EVOLUTION",
+      lists: [{ whatsappConfigId: from.id, conversationIds: [], pastedText: phone }],
+      texts: ["a new offer"],
+      media: null,
+      template: null,
+      gapMinSec: 5,
+      gapMaxSec: 5,
+      dailyCap: 10,
+      hoursEnabled: false,
+      hoursStart: "10:00",
+      hoursEnd: "20:00",
+      cooldownDays: 0,
+      attributionDays: 7,
+      appendOptOutLine: false,
+      includeOptedOut: false,
+      scheduledAt: null,
+    }),
+  });
+  assert.equal(created.status, 201, String(created.body.error));
+  const campaignId = created.body.campaignId as string;
+  const recipient = () => prisma.campaignRecipient.findFirstOrThrow({ where: { campaignId } });
+
+  await until("the message", async () => (await recipient()).status === "SENT", 30_000);
+  assert.deepEqual(
+    sentTo(phone).map((m) => m.text),
+    ["a new offer"]
+  );
+  // Sending two at once must not send it twice.
+  await Promise.all([processors().campaigns(), processors().campaigns()]);
+  assert.equal(sentTo(phone).length, 1);
+  const credit = () => prisma.clinicAiCredit.findUniqueOrThrow({ where: { clinicId: own.id } });
+  await until("the charge", async () => (await credit()).unitBalance.toNumber() === 99);
+
+  const { messageId } = await recipient();
+  const sent = await prisma.message.findUniqueOrThrow({ where: { id: messageId! } });
+  const tick = (status: string) =>
+    deliver(from, { keyId: sent.whatsappMessageId, fromMe: true, status }, "messages.update");
+  await Promise.all([tick("READ"), tick("DELIVERY_ACK")]);
+  await until("the read tick", async () => (await recipient()).readAt !== null);
+  await sleep(300);
+  const after = await prisma.message.findUniqueOrThrow({ where: { id: sent.id } });
+  assert.equal(after.deliveryStatus, "READ");
+
+  await deliver(from, evolutionMessage(phone, "إيقاف"));
+  await until("the opt-out", () => prisma.marketingOptOut.count({ where: { clinicId: own.id } }));
+});
+
+test("a number that loses its phone stops its campaigns", async () => {
+  const own = await makeClinic();
+  const from = await makeNumber(own);
+  const { id: campaignId } = await prisma.campaign.create({
+    data: {
+      clinicId: own.id,
+      name: "Later",
+      provider: "EVOLUTION",
+      status: "RUNNING",
+      texts: ["x"],
+      numbers: {
+        create: {
+          whatsappConfigId: from.id,
+          status: "SENDING",
+          nextSendAt: new Date(Date.now() + 60 * 60_000),
+        },
+      },
+    } as never,
+  });
+  await deliver(from, { state: "close" }, "connection.update");
+  const paused = () => prisma.campaignNumber.findFirstOrThrow({ where: { campaignId } });
+  await until("the pause", async () => (await paused()).status === "PAUSED");
+  assert.equal((await paused()).pausedReason, "DISCONNECTED");
+});
+
 test("a message that arrives while the reply is being written gets its own", async () => {
   const phone = newPhone();
   outside.answer = async (prompt) => {

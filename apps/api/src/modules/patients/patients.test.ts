@@ -71,6 +71,48 @@ test("only this clinic's patients can be edited, never its team", async () => {
   assert.equal((await send(outsider, "PUT", `patients/${patient}`, profile)).status, 403);
 });
 
+test("the list by branch: home there, or visited there, within the member's own", async () => {
+  const [inA, inB] = await Promise.all([makeDoctorVisit(a), makeDoctorVisit(a, a.branchB.id)]);
+  const limited = await makeMember(a.id, {
+    role: "STAFF",
+    permissions: ["patients"],
+    branchIds: [a.branchA.id],
+  });
+  const list = async (user: string, branch = "") =>
+    (await send(user, "GET", `patients?branch=${branch}`)).body as unknown as {
+      patients: { id: string }[];
+      branches: { id: string }[];
+    };
+  const has = (page: { patients: { id: string }[] }, visit: typeof inA) =>
+    page.patients.some((p) => p.id === visit.patient.id);
+  const all = await list(staff);
+  assert.ok(has(all, inA) && has(all, inB) && all.branches.length === 2);
+  const onlyB = await list(staff, a.branchB.id);
+  assert.ok(!has(onlyB, inA) && has(onlyB, inB));
+  assert.deepEqual(
+    (await list(limited.id)).branches.map((x) => x.id),
+    [a.branchA.id]
+  );
+});
+
+test("a patient's home branch: set, given back to their visits, this clinic's only", async () => {
+  const { patient } = await makeDoctorVisit(a);
+  const path = `patients/${patient.id}/home-branch`;
+  const home = async () =>
+    (await send(staff, "GET", `patients/${patient.id}`)).body.home as {
+      branchId: string | null;
+      manual: boolean;
+    };
+  assert.equal((await send(staff, "PUT", path, { branchId: a.branchB.id })).status, 200);
+  assert.partialDeepStrictEqual(await home(), { branchId: a.branchB.id, manual: true });
+  assert.equal((await send(staff, "PUT", path, { branchId: b.branchA.id })).status, 404);
+  assert.equal((await send(staff, "PUT", path, { branchId: null })).status, 200);
+  assert.equal((await home()).manual, false);
+  const stranger = await makeMember(b.id, { role: "PATIENT" });
+  const theirs = `patients/${stranger.id}/home-branch`;
+  assert.equal((await send(staff, "PUT", theirs, { branchId: null })).status, 404);
+});
+
 test("the booking picker finds this clinic's patients, and gives no more than it needs", async () => {
   const name = `Zeinab ${Date.now()}`;
   for (const clinic of [a, b]) {

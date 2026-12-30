@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Patch, Post, Put } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Patch, Post, Put, Query } from "@nestjs/common";
 import type { z } from "zod";
 import type { ClinicContext } from "@clinica/core/lib/auth-context";
 import { offerInputSchema } from "@clinica/core/lib/validations/catalog";
@@ -7,7 +7,7 @@ import * as Offers from "@clinica/core/server/services/offers";
 import { Ctx, RequirePermission } from "../auth/access.decorators";
 import { Id } from "../../core/http/id.param";
 import { unwrap } from "../../core/http/result";
-import { activeSchema } from "../../core/http/schemas";
+import { activeSchema, branchSchema, type BranchQuery } from "../../core/http/schemas";
 import { ZodPipe } from "../../core/http/zod.pipe";
 
 /** Discounts. A permission of their own, separate from editing the catalog. */
@@ -16,8 +16,8 @@ import { ZodPipe } from "../../core/http/zod.pipe";
 export class OffersController {
   /** The offers, and everything one can be put on. */
   @Get()
-  list(@Ctx() ctx: ClinicContext) {
-    return Admin.offersPage(ctx);
+  list(@Ctx() ctx: ClinicContext, @Query(new ZodPipe(branchSchema)) { branch }: BranchQuery) {
+    return Admin.offersPage(ctx, branch);
   }
 
   @Post()

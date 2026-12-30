@@ -1,7 +1,8 @@
 import "#server-only";
 import { ClinicKind, Role, type OperationStatus } from "@prisma/client";
 import { can, type ClinicContext } from "../../lib/auth-context";
-import { inboxNumberScope } from "../../lib/inbox-scope";
+import { inBranchScope, narrowBranchScope, type BranchScope } from "../../lib/branch-scope";
+import { inboxNumberScope, sendableNumberIds } from "../../lib/inbox-scope";
 import { getWhatsappNumbers } from "../../lib/meta/whatsapp-config";
 import { todayInZone } from "../../lib/offers";
 import { OPEN_OPERATION_STATUSES } from "../../lib/operations";
@@ -13,6 +14,7 @@ import { getClinicAiStatus, getClinicUnitSummary } from "../services/aiCredit";
 import { getClinicAiUsage } from "../services/aiReports";
 import { listAttachmentsForAppointments } from "../services/attachments";
 import { branchesInScope, listBranches } from "../services/branches";
+import { getHomeBranch } from "../services/campaigns/audience";
 import * as Catalog from "../services/catalog";
 import { countActiveDoctors } from "../services/clinic-kind";
 import { getClinicInfo } from "../services/clinicInfo";
@@ -28,20 +30,22 @@ import * as Reports from "../services/reports";
 import { listSpecialties, listSpecialtyOptions } from "../services/specialties";
 import { assistantOpenFor } from "../services/staff/access";
 import { getAssistantAdminView } from "../services/staff/settings";
-import { listRoles, listTeamMembers } from "../services/team";
+import { listPatients, listRoles, listTeamMembers } from "../services/team";
 import { listPatientRecords, listRecordableVisits } from "../services/treatments";
 import { getClinicUser } from "../services/users";
 import { branchesWithHours, clinicTimezone, namesById } from "./shared";
 
 // The clinic dashboard, one function per page. The route checks the page's permission; what
 // more a permission opens inside a page, and the cut to a member's branches, is here.
+// `branchId` is the page's own branch filter: it narrows what the member sees, never
+// widens it.
 
 // ─── Around every page ───────────────────────────────────────────────────────
 
 /** The menu's counters. Each only for a member who may open what it counts. */
 export async function adminShell(ctx: ClinicContext) {
   const { clinic, user } = ctx;
-  const scope = can(ctx, "messages") ? await inboxNumberScope(ctx) : [];
+  const scope = can(ctx, "messages") ? await inboxNumberScope(ctx) : null;
   const [assistantOpen, escalated, needsMe, units] = await Promise.all([
     !ctx.viaPlatformAdmin && assistantOpenFor(clinic.id, user.id),
     can(ctx, "messages") ? Messages.getUnresolvedEscalationConversationIds(clinic.id, scope) : [],
@@ -53,36 +57,51 @@ export async function adminShell(ctx: ClinicContext) {
 
 // ─── Reports ─────────────────────────────────────────────────────────────────
 
-/** Members and conversations have no branch, so `clinicWide` is null for a member limited
- *  to some: the totals would tell them about the others. */
-async function stats({ clinic, branchIds }: ClinicContext) {
+/** Members and conversations have no branch, so `clinicWide` is null when the numbers are
+ *  of some branches only: the totals would tell about the others. */
+async function stats(clinicId: string, scope: BranchScope) {
   const { totalUsers, totalPatients, totalConversations, ...rest } =
-    await Reports.getDashboardStats(clinic.id, branchIds);
+    await Reports.getDashboardStats(clinicId, scope);
   const clinicWide = { totalUsers, totalPatients, totalConversations };
-  return { ...rest, clinicWide: branchIds === null ? clinicWide : null };
+  return { ...rest, clinicWide: scope === null ? clinicWide : null };
 }
 
-export async function dashboardPage(ctx: ClinicContext) {
-  const [numbers, activity, units] = await Promise.all([
-    stats(ctx),
-    Reports.getRecentActivity(ctx.clinic.id, 8, {
-      branchScope: ctx.branchIds,
-      includeMessages: ctx.branchIds === null || can(ctx, "messages"),
-    }),
-    can(ctx, "agent") ? getClinicUnitSummary(ctx.clinic.id) : null,
-  ]);
-  return { stats: numbers, activity, units };
+/** The branches a member can filter a page by. */
+async function filterBranches({ clinic, branchIds }: ClinicContext) {
+  return branchesInScope(await listBranches(clinic.id), branchIds).map((b) => ({
+    id: b.id,
+    name: b.name,
+  }));
 }
 
-export async function reportsPage(ctx: ClinicContext) {
+export async function dashboardPage(ctx: ClinicContext, branchId?: string) {
   const { clinic, branchIds } = ctx;
-  const [numbers, doctorLoad, ai, catalog] = await Promise.all([
-    stats(ctx),
-    Reports.getDoctorLoad(clinic.id, branchIds),
-    branchIds === null ? getClinicAiUsage(clinic.id) : null,
-    Reports.getCatalogReport(clinic.id, branchIds),
+  const scope = narrowBranchScope(branchIds, branchId);
+  const [numbers, activity, units, branches] = await Promise.all([
+    stats(clinic.id, scope),
+    Reports.getRecentActivity(clinic.id, 8, {
+      branchScope: scope,
+      // Messages have no branch, so none under a branch filter. (`narrowBranchScope`
+      // hands back the same scope when nothing was picked.)
+      includeMessages: scope === branchIds && (branchIds === null || can(ctx, "messages")),
+    }),
+    can(ctx, "agent") ? getClinicUnitSummary(clinic.id) : null,
+    filterBranches(ctx),
   ]);
-  return { stats: numbers, doctorLoad, ai, catalog };
+  return { stats: numbers, activity, units, branches };
+}
+
+export async function reportsPage(ctx: ClinicContext, branchId?: string) {
+  const { clinic, branchIds } = ctx;
+  const scope = narrowBranchScope(branchIds, branchId);
+  const [numbers, doctorLoad, ai, catalog, branches] = await Promise.all([
+    stats(clinic.id, scope),
+    Reports.getDoctorLoad(clinic.id, scope),
+    scope === null ? getClinicAiUsage(clinic.id) : null,
+    Reports.getCatalogReport(clinic.id, scope),
+    filterBranches(ctx),
+  ]);
+  return { stats: numbers, doctorLoad, ai, catalog, branches };
 }
 
 /** The daily report's settings are for admins only. */
@@ -215,34 +234,41 @@ export async function inboxPage(
 ) {
   const { clinic, user } = ctx;
   const scope = await inboxNumberScope(ctx);
-  const [conversations, open, team, agentNames, labels, teammates, numbers] = await Promise.all([
-    Messages.getConversations(clinic.id, filters, user.id, scope),
-    openId ? Messages.getConversationDetail(openId, clinic.id, user.id, scope) : null,
-    listTeamMembers(clinic.id),
-    aiAgentNames(clinic.id),
-    Inbox.listMyLabels(clinic.id, user.id),
-    Inbox.listInboxTeammates(clinic.id),
-    getWhatsappNumbers(clinic.id),
-  ]);
+  const [conversations, open, team, agentNames, labels, teammates, numbers, sendable, branches] =
+    await Promise.all([
+      Messages.getConversations(clinic.id, filters, user.id, scope),
+      openId ? Messages.getConversationDetail(openId, clinic.id, user.id, scope) : null,
+      listTeamMembers(clinic.id),
+      aiAgentNames(clinic.id),
+      Inbox.listMyLabels(clinic.id, user.id),
+      Inbox.listInboxTeammates(clinic.id),
+      getWhatsappNumbers(clinic.id),
+      // The picker serves whichever chat is open; each send checks its own.
+      sendableNumberIds(scope, null),
+      filterBranches(ctx),
+    ]);
   // Read only once the conversation is known to be one this member may see.
-  const [messages, notes] = open
+  const [thread, notes] = open
     ? await Promise.all([
-        Messages.getMessages(open.id, user.id, scope),
+        Messages.getMessagePage(open.id, user.id, scope),
         Inbox.listInternalNotes(open.id),
       ])
-    : [[], []];
+    : [{ messages: [], hasOlder: false }, []];
   return {
     conversations,
     open,
-    messages,
+    /** The newest page of the open thread; `hasOlder`: there is more before it. */
+    messages: thread.messages,
+    hasOlder: thread.hasOlder,
     notes,
     /** A colleague's reply arriving live only carries their id. */
     staffNames: Object.fromEntries(team.map((m) => [m.id, m.fullName])),
     agentNames,
     labels,
     teammates,
+    branches,
     numbers: numbers
-      .filter((n) => scope === null || scope.includes(n.id))
+      .filter((n) => !sendable || sendable.includes(n.id))
       .map((n) => ({
         id: n.id,
         provider: n.provider,
@@ -325,18 +351,33 @@ export function doctorDaysTab({ branchIds }: ClinicContext, doctorId: string) {
 
 // ─── Patients ────────────────────────────────────────────────────────────────
 
+/** The clinic's patients; of one branch, those whose home it is or who visited it. */
+export async function patientsPage(ctx: ClinicContext, branchId?: string) {
+  const [patients, branches] = await Promise.all([
+    listPatients(ctx.clinic.id, {
+      branchId: branchId && inBranchScope(ctx.branchIds, branchId) ? branchId : undefined,
+    }),
+    filterBranches(ctx),
+  ]);
+  return { patients, branches };
+}
+
 /** A patient's page. Each part only with the permission it needs, null without it. A team
  *  member isn't found: `patients` must not open a colleague's account. */
 export async function patientPage(ctx: ClinicContext, patientId: string) {
   const { clinic } = ctx;
   const patient = await getClinicUser(patientId, clinic.id);
   if (patient?.role !== Role.PATIENT) return missing("المريض غير موجود");
-  const [medical, packages, operations] = await Promise.all([
+  const [medical, packages, operations, homeBranch, branches] = await Promise.all([
     can(ctx, "medical_records") ? patientMedical(clinic.id, patientId) : null,
     can(ctx, "patient_packages") ? patientPackages(ctx, patientId) : null,
     can(ctx, "operations") ? patientOperations(ctx, patientId) : null,
+    getHomeBranch(clinic.id, patientId),
+    listBranches(clinic.id, { activeOnly: true }),
   ]);
-  return { ok: true as const, data: { patient, medical, packages, operations } };
+  /** Which branch's number sends this patient campaigns, and what it can be set to. */
+  const home = { ...homeBranch, branches: branches.map((b) => ({ id: b.id, name: b.name })) };
+  return { ok: true as const, data: { patient, medical, packages, operations, home } };
 }
 
 async function patientMedical(clinicId: string, patientId: string) {
@@ -387,17 +428,21 @@ async function patientOperations({ clinic, branchIds }: ClinicContext, patientId
 export type OperationsTab = "open" | "all" | OperationStatus;
 
 export async function operationsPage(
-  { clinic, branchIds }: ClinicContext,
+  ctx: ClinicContext,
   tab: OperationsTab,
-  query?: string
+  query?: string,
+  branchId?: string
 ) {
+  const { clinic, branchIds } = ctx;
+  const scope = narrowBranchScope(branchIds, branchId);
   const statuses = tab === "open" ? OPEN_OPERATION_STATUSES : tab === "all" ? undefined : [tab];
-  const [{ items, total }, counts, options] = await Promise.all([
-    Operations.listOperations(clinic.id, branchIds, { statuses, query }),
-    Operations.countOperationsByStatus(clinic.id, branchIds),
+  const [{ items, total }, counts, options, branches] = await Promise.all([
+    Operations.listOperations(clinic.id, scope, { statuses, query }),
+    Operations.countOperationsByStatus(clinic.id, scope),
     Operations.operationFormOptions(clinic.id, branchIds),
+    filterBranches(ctx),
   ]);
-  return { items, total, counts, options };
+  return { items, total, counts, options, branches };
 }
 
 export async function operationPage({ clinic, branchIds }: ClinicContext, id: string) {
@@ -424,20 +469,21 @@ async function catalogBranches(clinicId: string, scope: ClinicContext["branchIds
   }));
 }
 
-export async function servicesPage({ clinic, branchIds }: ClinicContext) {
+export async function servicesPage({ clinic, branchIds }: ClinicContext, branchId?: string) {
   const [categories, services, branches, practitioners] = await Promise.all([
     Catalog.listCategories(clinic.id),
-    Catalog.listServices(clinic.id, branchIds),
+    Catalog.listServices(clinic.id, branchIds, { branchId }),
     catalogBranches(clinic.id, branchIds),
     Catalog.listPractitionerOptions(clinic.id, branchIds),
   ]);
   return { categories, services, branches, practitioners };
 }
 
-export async function packagesPage({ clinic, branchIds }: ClinicContext) {
+export async function packagesPage({ clinic, branchIds }: ClinicContext, branchId?: string) {
   const [packages, categories, services, branches] = await Promise.all([
-    listPackages(clinic.id, branchIds),
+    listPackages(clinic.id, branchIds, { branchId }),
     Catalog.listCategories(clinic.id),
+    // The form's service picker: not narrowed.
     Catalog.listServices(clinic.id, branchIds),
     catalogBranches(clinic.id, branchIds),
   ]);
@@ -455,9 +501,9 @@ export async function packagesPage({ clinic, branchIds }: ClinicContext) {
   };
 }
 
-export async function offersPage({ clinic, branchIds }: ClinicContext) {
+export async function offersPage({ clinic, branchIds }: ClinicContext, branchId?: string) {
   const [offers, categories, targets, branches, timeZone] = await Promise.all([
-    listOffers(clinic.id, branchIds),
+    listOffers(clinic.id, branchIds, { branchId }),
     Catalog.listCategories(clinic.id),
     listOfferTargetOptions(clinic.id, branchIds),
     // All of them: an offer may also run in branches this member doesn't cover.

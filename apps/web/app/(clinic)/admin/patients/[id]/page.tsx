@@ -18,6 +18,7 @@ import AdminRecordModal from "@/components/medical/admin-record-modal";
 import HealthProfileCard from "@/components/health-profile/health-profile-card";
 import EditHealthProfileModal from "@/components/health-profile/edit-health-profile-modal";
 import EditPatientModal from "./_components/edit-patient-modal";
+import HomeBranchPicker from "./_components/home-branch-picker";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
@@ -60,6 +61,7 @@ export default async function UserDetailPage({ params, searchParams }: PageProps
     medical,
     packages,
     operations,
+    home,
   } = await load<typeof patientPage>(route`patients/${id}`);
 
   const initials = user.fullName
@@ -132,6 +134,15 @@ export default async function UserDetailPage({ params, searchParams }: PageProps
                 <Calendar className="h-3.5 w-3.5" />
                 {user.appointmentCount} موعد إجمالاً
               </span>
+              {home.branches.length > 1 && (
+                <HomeBranchPicker
+                  profileId={user.id}
+                  branches={home.branches}
+                  value={home.branchId}
+                  manual={home.manual}
+                  computedBranchId={home.computedBranchId}
+                />
+              )}
               {medical && (
                 <span className="flex items-center gap-1.5 font-sans text-sm text-muted-foreground">
                   <FileText className="h-3.5 w-3.5" />

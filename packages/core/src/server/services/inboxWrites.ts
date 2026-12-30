@@ -313,6 +313,27 @@ export async function resolveEscalation(ctx: ClinicContext, id: string): Promise
   );
 }
 
+/** Closes every open escalation of a conversation. One that paused the AI leaves it paused
+ *  until the team turns it on. */
+export async function resolveConversationEscalations(
+  ctx: ClinicContext,
+  conversationId: string
+): Promise<Result> {
+  const res = changed(
+    await prisma.escalation.updateMany({
+      where: {
+        conversationId,
+        clinicId: ctx.clinic.id,
+        resolvedAt: null,
+        conversation: conversationScopeWhere(await inboxNumberScope(ctx)),
+      },
+      data: { resolvedAt: new Date(), resolvedById: ctx.user.id },
+    })
+  );
+  if (res.ok) await resolveMyEscalationAlerts(conversationId, ctx.user.id);
+  return res;
+}
+
 /** Pauses or resumes the AI for one chat session. */
 export async function setSessionAiEnabled(
   ctx: ClinicContext,

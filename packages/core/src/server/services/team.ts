@@ -370,20 +370,24 @@ export async function inviteTeamMember(args: {
 }
 
 /**
- * Creates a clinic ADMIN whose login works at once: the caller picks the email
- * and the password, the account is pre-confirmed, and no email of any kind is
- * sent. Platform console only — it is how a demo or hand-delivered account is
- * made, so the email need not be a real inbox.
+ * Adds someone to the clinic's team with a login that works at once: the caller
+ * picks the email and the password, the account is pre-confirmed, and no email
+ * of any kind is sent. Manager (ADMIN) or staff under one of the clinic's roles,
+ * limited to some branches or not. Platform console only — it is how a demo or
+ * hand-delivered account is made, so the email need not be a real inbox.
  *
  * Always a brand-new account. An email that already has one here is refused rather
  * than attached: setting a password on someone's existing account would be a
  * takeover, and attaching it would silently ignore the password just typed.
  */
-export async function createAdminWithPassword(args: {
+export async function createMemberWithPassword(args: {
   clinicId: string;
   email: string;
   fullName: string;
   password: string;
+  assignment: TeamAssignment;
+  /** Branch scope for staff; ignored for a manager. Default: all. */
+  branches?: BranchSelection;
 }): Promise<Result<{ userId: string }>> {
   const email = args.email.trim().toLowerCase();
   const fullName = args.fullName.trim();
@@ -396,19 +400,35 @@ export async function createAdminWithPassword(args: {
   });
   if (!clinic) return err("العيادة غير موجودة");
 
+  const target = await resolveAssignment(clinic.id, args.assignment);
+  if (!target.ok) return target;
+  const branches = await cleanBranchSelection(
+    clinic.id,
+    target.data.role === Role.STAFF ? (args.branches ?? { all: true }) : { all: true }
+  );
+  if (!branches.ok) return branches;
+
   try {
-    const userId = await createAccount(prisma, {
-      clinicId: clinic.id,
-      fullName,
-      email,
-      passwordHash: await hashPassword(args.password),
-      role: Role.ADMIN,
+    const passwordHash = await hashPassword(args.password);
+    const userId = await prisma.$transaction(async (tx) => {
+      const id = await createAccount(tx, { clinicId: clinic.id, fullName, email, passwordHash });
+      const member = await tx.clinicMember.create({
+        data: {
+          userId: id,
+          clinicId: clinic.id,
+          role: target.data.role,
+          clinicRoleId: target.data.clinicRoleId,
+        },
+        select: { id: true },
+      });
+      await writeBranchSelection(tx, member.id, branches.data);
+      return id;
     });
     return ok({ userId });
   } catch (e) {
     if (e instanceof AccountTakenError) return err(e.message);
-    console.error("Failed to create clinic admin:", e);
-    return err("تعذّرت إضافة المدير");
+    console.error("Failed to create clinic member:", e);
+    return err("تعذّرت إضافة العضو");
   }
 }
 
@@ -562,10 +582,33 @@ export interface PatientListItem {
   joinedAt: Date;
 }
 
-/** The clinic's patients only — team members and doctors have their own pages. */
-export async function listPatients(clinicId: string): Promise<PatientListItem[]> {
+/**
+ * The clinic's patients only — team members and doctors have their own pages.
+ * `branchId` (a page filter) keeps the patients whose home branch it is, or who
+ * have at least one appointment there.
+ */
+export async function listPatients(
+  clinicId: string,
+  options?: { branchId?: string }
+): Promise<PatientListItem[]> {
+  const branchId = options?.branchId;
+  const visitedIds = branchId
+    ? (
+        await prisma.appointment.findMany({
+          where: { clinicId, branchId },
+          distinct: ["patientId"],
+          select: { patientId: true },
+        })
+      ).map((a) => a.patientId)
+    : [];
   const members = await prisma.clinicMember.findMany({
-    where: { clinicId, role: Role.PATIENT },
+    where: {
+      clinicId,
+      role: Role.PATIENT,
+      ...(branchId && {
+        OR: [{ homeBranchId: branchId }, { userId: { in: visitedIds } }],
+      }),
+    },
     orderBy: { createdAt: "desc" },
     select: {
       createdAt: true,

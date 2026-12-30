@@ -6,7 +6,7 @@ import type {
   VoiceMessageMetadata,
 } from "../../agent/types";
 import type { ClinicContext } from "../../lib/auth-context";
-import { canAccessMessage, inboxNumberScope } from "../../lib/inbox-scope";
+import { canAccessMessage, inboxNumberScope, sendableNumberIds } from "../../lib/inbox-scope";
 import { sendTemplateMessage } from "../../lib/meta/whatsapp";
 import { getClinicWhatsappCredentials } from "../../lib/meta/whatsapp-config";
 import { isWithinWhatsappWindow } from "../../lib/meta/window";
@@ -38,6 +38,7 @@ import {
   type WhatsAppTransport,
 } from "../../lib/whatsapp/transport";
 import { err, ok, type Result } from "./_result";
+import { routedBranchTag } from "./agentRouting";
 import { resolveActiveSession } from "./agentSession";
 import { chargeTranscription, isDuplicateChargeError } from "./aiCredit";
 import { resolveMyEscalationAlerts } from "./inbox";
@@ -72,7 +73,7 @@ function whatsappRecipient(c: Conversation): WhatsAppAddress | null {
 }
 
 /** The number to send from: the one picked, else the one the patient last wrote to,
- *  else the main one. Always one the sender's branches allow. */
+ *  else the main one. Always one the sender may use: see `sendableNumberIds`. */
 async function staffTransport(
   ctx: ClinicContext,
   conversationId: string,
@@ -80,7 +81,7 @@ async function staffTransport(
 ): Promise<WhatsAppTransport | null> {
   return resolveWhatsappTransport(ctx.clinic.id, conversationId, {
     preferredConfigId: pickedConfigId,
-    allowed: await inboxNumberScope(ctx),
+    allowed: await sendableNumberIds(await inboxNumberScope(ctx), conversationId),
   });
 }
 
@@ -145,6 +146,7 @@ async function saveReply(ctx: ClinicContext, conversationId: string, reply: NewR
       conversationId,
       clinicId,
       sessionId: await resolveActiveSession(conversationId, clinicId),
+      branchId: await routedBranchTag(conversationId, reply.whatsappConfigId),
       senderType: SenderType.ADMIN,
       senderId: me,
       isRead: true,
@@ -406,11 +408,11 @@ export async function sendTemplate(
   const to = whatsappRecipient(conversation);
   if (!to) return err("القوالب لمحادثات واتساب فقط.");
 
-  const [number, scope] = await Promise.all([
+  const [number, allowed] = await Promise.all([
     getClinicWhatsappCredentials(ctx.clinic.id),
-    inboxNumberScope(ctx),
+    inboxNumberScope(ctx).then((scope) => sendableNumberIds(scope, conversationId)),
   ]);
-  if (!number || (scope && !scope.includes(number.configId))) {
+  if (!number || (allowed && !allowed.includes(number.configId))) {
     return err("لم يتم إعداد واتساب لهذه العيادة.");
   }
   let whatsappMessageId: string | null;

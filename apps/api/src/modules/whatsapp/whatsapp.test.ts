@@ -182,6 +182,7 @@ test("status: the QR while linking, then the phone, which is remembered", async 
       qrDataUrl: "data:image/png;base64,UVI=",
       phone: null,
       profileName: null,
+      historyUpload: null,
     },
     sync: null,
   });

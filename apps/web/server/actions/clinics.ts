@@ -9,7 +9,7 @@ import type { UploadTarget } from "@clinica/core/lib/storage";
 import type {
   ClinicAiProfileValues,
   ClinicPatchInput,
-  CreateClinicAdminValues,
+  CreateClinicMemberValues,
   CreateClinicValues,
   LogoFileInput,
 } from "@clinica/core/lib/validations/platform";
@@ -77,12 +77,12 @@ export async function updateClinic(clinicId: string, values: ClinicPatchInput): 
   return saved(await api.patch(route`platform/clinics/${clinicId}`, values));
 }
 
-/** An admin who can sign in at once with this password; nothing is emailed. */
-export async function createClinicAdminAction(
+/** A manager or staff member who can sign in at once with this password; nothing is emailed. */
+export async function createClinicMemberAction(
   clinicId: string,
-  values: CreateClinicAdminValues
+  values: CreateClinicMemberValues
 ): Promise<Saved> {
-  return saved(await api.post(route`platform/clinics/${clinicId}/admins`, values));
+  return saved(await api.post(route`platform/clinics/${clinicId}/members`, values));
 }
 
 export async function updateClinicAiProfileAction(

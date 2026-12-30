@@ -173,9 +173,19 @@ function toPackageView(p: PackageRow, scope: BranchScope): PackageView {
   };
 }
 
-export async function listPackages(clinicId: string, scope: BranchScope): Promise<PackageView[]> {
+export async function listPackages(
+  clinicId: string,
+  scope: BranchScope,
+  options?: { branchId?: string }
+): Promise<PackageView[]> {
+  // `branchId` (a page filter) narrows to packages sold at that branch,
+  // intersected with the scope so it never widens access.
+  const branchId = options?.branchId;
   const rows = await prisma.package.findMany({
-    where: { clinicId, ...packageScopeFilter(scope) },
+    where: {
+      clinicId,
+      AND: [packageScopeFilter(scope), ...(branchId ? [packageScopeFilter([branchId])] : [])],
+    },
     include: packageInclude,
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
   });

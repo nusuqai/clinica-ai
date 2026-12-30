@@ -47,10 +47,17 @@ export const whatsappAdapter: ChannelAdapter<WhatsAppTransport> = {
   channel: Channel.WHATSAPP,
   capabilities: { voiceReply: true },
 
-  // The number the patient last wrote to (else the clinic's main number), so
-  // the reply lands in the chat they're in.
-  getTransport(clinicId: string, conversationId: string): Promise<WhatsAppTransport | null> {
-    return resolveWhatsappTransport(clinicId, conversationId);
+  // The number asked for (the one the burst came in on), else the number the
+  // patient last wrote to, else the clinic's main number — so the reply lands
+  // in the chat they're in.
+  getTransport(
+    clinicId: string,
+    conversationId: string,
+    preferredNumberId?: string | null
+  ): Promise<WhatsAppTransport | null> {
+    return resolveWhatsappTransport(clinicId, conversationId, {
+      preferredConfigId: preferredNumberId,
+    });
   },
 
   recipientOf(conversation: ConversationIdentity): ChannelRecipient {

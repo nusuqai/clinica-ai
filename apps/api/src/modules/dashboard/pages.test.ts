@@ -65,6 +65,7 @@ const PAGES: Record<string, string[]> = {
   services: ["catalog", "catalog/packages"],
   offers: ["offers"],
   whatsapp: ["whatsapp/numbers", "whatsapp/automation"],
+  campaigns: ["campaigns", "campaigns/new", "campaigns/opt-outs"],
 };
 const ADMIN_ONLY = ["team", "team-assistant/settings"];
 const every = [...new Set(Object.values(PAGES).flat())];
@@ -357,7 +358,8 @@ test("the platform console is for platform admins", async () => {
     assert.equal((await api.call(path, { user: platformAdmin })).status, 404, tab);
   }
   const info = (await api.call(`${clinic}/info`, { user: platformAdmin })).body;
-  assert.deepEqual(ids(info.admins), [admin]);
+  const managers = (info.members as unknown as Row[]).filter((m) => m.isAdmin);
+  assert.deepEqual(ids(managers), [admin]);
 });
 
 test("a clinic without a unit meter yet reads as a new one", async () => {

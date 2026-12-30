@@ -9,6 +9,7 @@ import {
   Patch,
   Post,
   Put,
+  Query,
 } from "@nestjs/common";
 import { z } from "zod";
 import type { ClinicContext } from "@clinica/core/lib/auth-context";
@@ -25,7 +26,7 @@ import * as Packages from "@clinica/core/server/services/packages";
 import { Ctx, RequirePermission } from "../auth/access.decorators";
 import { Id } from "../../core/http/id.param";
 import { unwrap } from "../../core/http/result";
-import { activeSchema } from "../../core/http/schemas";
+import { activeSchema, branchSchema, type BranchQuery } from "../../core/http/schemas";
 import { ZodPipe } from "../../core/http/zod.pipe";
 
 const categoryPatchSchema = z.object({
@@ -42,13 +43,13 @@ const templateSchema = z.object({ key: z.string("بيانات غير صالحة"
 export class CatalogController {
   /** The services with their categories, and who can provide them where. */
   @Get()
-  services(@Ctx() ctx: ClinicContext) {
-    return Admin.servicesPage(ctx);
+  services(@Ctx() ctx: ClinicContext, @Query(new ZodPipe(branchSchema)) { branch }: BranchQuery) {
+    return Admin.servicesPage(ctx, branch);
   }
 
   @Get("packages")
-  packages(@Ctx() ctx: ClinicContext) {
-    return Admin.packagesPage(ctx);
+  packages(@Ctx() ctx: ClinicContext, @Query(new ZodPipe(branchSchema)) { branch }: BranchQuery) {
+    return Admin.packagesPage(ctx, branch);
   }
 
   // ─── Categories: shared by every branch ─────────────────────────────────────

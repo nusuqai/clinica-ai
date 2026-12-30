@@ -20,7 +20,16 @@ export const conversationFiltersSchema = z.object({
   channel: z.string(INVALID).optional(),
   show: z.string(INVALID).optional(),
   label: z.string(INVALID).optional(),
+  branch: z.string(INVALID).optional(),
 });
+/** One page of a thread: the newest, or the one before a message already shown. */
+export const messagePageSchema = z.object({
+  beforeId: id.optional(),
+  beforeAt: z.iso.datetime({ offset: true, error: INVALID }).optional(),
+  whatsappConfigId: id.optional(),
+});
+/** Whose AI agent holds the chat; null: reception. */
+export const routeSchema = z.object({ branchId: id.nullable() });
 
 // ─── Tools around a conversation ─────────────────────────────────────────────
 

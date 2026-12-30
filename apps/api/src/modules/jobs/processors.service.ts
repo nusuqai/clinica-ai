@@ -1,7 +1,8 @@
 import { Injectable, Logger } from "@nestjs/common";
 import type { Job } from "bullmq";
 import { adoptLinkedPhone } from "@clinica/core/lib/evolution/config";
-import { getInstanceOwner } from "@clinica/core/lib/evolution/client";
+import { findStoredMessageLid, getInstanceOwner } from "@clinica/core/lib/evolution/client";
+import type { InboundEnvelope } from "@clinica/core/lib/meta/whatsapp-inbound";
 import { getWhatsappTransportById } from "@clinica/core/lib/whatsapp/transport";
 import { processDebouncedConversation } from "@clinica/core/server/services/agentRunner";
 import {
@@ -9,6 +10,8 @@ import {
   sendAutomation,
   type Automation,
 } from "@clinica/core/server/services/automations";
+import { pauseCampaignsOnNumber } from "@clinica/core/server/services/campaigns/lifecycle";
+import { runCampaignTick } from "@clinica/core/server/services/campaigns/sender";
 import { claimConversation, dueReplies, nextReplyAt } from "@clinica/core/server/services/debounce";
 import {
   failHistorySync,
@@ -19,6 +22,10 @@ import {
 import { recordPhoneMessage } from "@clinica/core/server/services/evolutionSync";
 import { runDataReportSweep } from "@clinica/core/server/services/exports/delivery";
 import { purgeOldRecords } from "@clinica/core/server/services/housekeeping";
+import {
+  applyDeliveryUpdates,
+  applyMarketingPreferences,
+} from "@clinica/core/server/services/messageStatus";
 import {
   failStaffVoice,
   pendingStaffVoices,
@@ -36,6 +43,14 @@ import {
 
 const OVERDUE_REPLIES_LIMIT = 200;
 
+type MessageJob = Extract<InboundJob, { kind: "patient" | "phone" }>;
+
+/** An envelope as it was before JSON turned its date into text. */
+const revive = (envelope: InboundEnvelope): InboundEnvelope => ({
+  ...envelope,
+  sentAt: envelope.sentAt && new Date(envelope.sentAt),
+});
+
 /** What each job does. The rules are core's; this only connects them to the queues. */
 @Injectable()
 export class ProcessorsService {
@@ -46,6 +61,8 @@ export class ProcessorsService {
   /** A message that arrives while a reply is being written asks for one of its own.
    *  Written at the same time, both would answer it, possibly in the wrong order. */
   private readonly perConversation = new KeyedSerial();
+  /** The ticks of one message we sent, in order. */
+  private readonly perMessage = new KeyedSerial();
   private stopping = false;
 
   constructor(private readonly queues: QueuesService) {}
@@ -58,28 +75,54 @@ export class ProcessorsService {
   // ─── Queues ─────────────────────────────────────────────────────────────────
 
   inbound({ data, attemptsStarted }: Job<InboundJob>): Promise<void> {
-    if (data.kind === "linked") return this.phoneLinked(data);
+    const { clinicId } = data;
+    switch (data.kind) {
+      case "linked":
+        return this.phoneLinked(data);
+      case "unlinked":
+        // Campaigns sending from it stop until the team acts.
+        return pauseCampaignsOnNumber(data.configId);
+      case "preference":
+        return applyMarketingPreferences(clinicId, [{ phone: data.phone, stop: data.stop }]);
+      case "status": {
+        const update = { ...data.update, at: new Date(data.update.at) };
+        // One message's "delivered" and "read" often come together.
+        return this.perMessage.run(`${clinicId}|${update.providerMessageId}`, () =>
+          applyDeliveryUpdates(clinicId, [update])
+        );
+      }
+    }
     const { phone, userId } = data.kind === "phone" ? data.record.envelope : data.envelope;
-    return this.perContact.run(`${data.clinicId}|${phone ?? userId}`, () =>
+    return this.perContact.run(`${clinicId}|${phone ?? userId}`, () =>
       this.message(data, attemptsStarted > 1)
     );
   }
 
-  private async message(job: Exclude<InboundJob, { kind: "linked" }>, retry: boolean) {
+  private async message(job: MessageJob, retry: boolean) {
     const transport = await getWhatsappTransportById(job.clinicId, job.configId);
     if (!transport) {
       this.logger.warn(`dropped a message: number ${job.configId} is no longer connected`);
       return;
     }
+    const envelope = revive(job.kind === "phone" ? job.record.envelope : job.envelope);
+    const lidStripped = job.kind === "phone" ? job.record.lidStripped : job.lidStripped;
+    if (lidStripped && !envelope.userId && transport.provider === "EVOLUTION") {
+      // The contact's hidden id, so that their threads by phone and by id meet.
+      envelope.userId = await findStoredMessageLid(
+        transport.instanceName,
+        envelope.messageId
+      ).catch((e) => {
+        this.logger.warn(`hidden id not found: ${e instanceof Error ? e.message : e}`);
+        return null;
+      });
+    }
     if (job.kind === "phone") {
       if (transport.provider !== "EVOLUTION") return;
-      // JSON turned the date into a string.
-      const sentAt = job.record.sentAt && new Date(job.record.sentAt);
-      const record = { ...job.record, sentAt };
+      const record = { ...job.record, envelope };
       await recordPhoneMessage(job.clinicId, job.configId, transport.instanceName, record);
       return;
     }
-    const conversationId = await processInboundWhatsApp(job.envelope, transport, { retry });
+    const conversationId = await processInboundWhatsApp(envelope, transport, { retry });
     if (conversationId) await this.scheduleReply(conversationId);
   }
 
@@ -143,6 +186,11 @@ export class ProcessorsService {
 
   async pendingHistory() {
     await this.queues.addHistory(await runningHistorySyncs());
+  }
+
+  /** At most one message from each number that is due. */
+  async campaigns() {
+    await runCampaignTick();
   }
 
   async staffAlerts() {

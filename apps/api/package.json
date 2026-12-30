@@ -5,10 +5,10 @@
   "type": "commonjs",
   "scripts": {
     "build": "tsc -b",
-    "dev": "tsc -b && (tsc -b --watch --preserveWatchOutput & node --watch dist/main.js)",
+    "dev": "node ../../scripts/dev-api.mjs",
     "start": "node dist/main.js",
     "typecheck": "tsc -b",
-    "test:run": "node --test $(find dist -name '*.test.js')"
+    "test:run": "node --test \"dist/**/*.test.js\""
   },
   "dependencies": {
     "@clinica/core": "*",

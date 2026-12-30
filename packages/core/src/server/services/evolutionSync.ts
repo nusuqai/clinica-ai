@@ -1,12 +1,17 @@
 import "#server-only";
 import { MessageDelivery, SenderType, type Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
+import { routedBranchTag } from "./agentRouting";
 import { MEDIA_NOTICES } from "../../lib/meta/inbound";
 import { markdownToWhatsApp } from "../../lib/meta/whatsapp";
-import type { InboundWhatsAppMessage } from "../../lib/meta/whatsapp-inbound";
-import { downloadMessageMedia, findChatMessages } from "../../lib/evolution/client";
+import { storedAt, type InboundWhatsAppMessage } from "../../lib/meta/whatsapp-inbound";
+import {
+  findChatMessages,
+  findLidChatPhone,
+  findSavedContactName,
+} from "../../lib/evolution/client";
 import { parseEvolutionRecord, type EvolutionRecord } from "../../lib/evolution/inbound";
-import { outboundMediaKind, uploadPatientMedia } from "../../lib/storage";
+import { outboundMediaKind } from "../../lib/storage";
 import { resolveActiveSession } from "./agentSession";
 import { resolveConversation } from "./whatsappIngest";
 import type { MediaAttachmentMetadata } from "../../agent/types";
@@ -26,9 +31,6 @@ import type { MediaAttachmentMetadata } from "../../agent/types";
  * Both are idempotent on the WhatsApp message id, so re-running an import or a
  * redelivered webhook never duplicates a message.
  */
-
-/** How far back the history import reaches. */
-export const HISTORY_IMPORT_DAYS = 90;
 
 /** Inbox text for a message we store without its media bytes. */
 function placeholderContent(message: InboundWhatsAppMessage): string | null {
@@ -80,11 +82,14 @@ export async function importChatHistory(
   instanceName: string,
   remoteJid: string,
   since: Date,
-  shouldContinue: () => Promise<boolean> = async () => true
+  shouldContinue: () => Promise<boolean> = async () => true,
+  savedName: string | null = null
 ): Promise<{ written: number; complete: boolean }> {
   let written = 0;
   let complete = true;
   let conversationId: string | null = null;
+  let hasPhone = false;
+  const savedLookup = { savedNameFor: (p: string) => findSavedContactName(instanceName, p) };
 
   for (let page = 1; ; page++) {
     if (!(await shouldContinue())) {
@@ -103,7 +108,38 @@ export async function importChatHistory(
         // Prefer a patient-sent message: it carries the contact's own name.
         const named = rows.find((r) => !r.record.fromMe) ?? rows[0];
         const { phone, userId, name } = named.record.envelope;
-        conversationId = (await resolveConversation(clinicId, { phone, userId, name })).id;
+        const conv = await resolveConversation(clinicId, { phone, userId, name }, savedLookup);
+        conversationId = conv.id;
+        // The name the clinic saved for this contact in its phone wins over
+        // the contact's own profile name, and is kept from now on.
+        if (savedName && (conv.whatsappName !== savedName || !conv.whatsappNameSaved)) {
+          await prisma.conversation.update({
+            where: { id: conv.id },
+            data: { whatsappName: savedName, whatsappNameSaved: true },
+          });
+        }
+        hasPhone = !!conv.whatsappPhone;
+      }
+      // A chat WhatsApp addresses by LID often has no phone on its first
+      // message, but a later one (e.g. received live, with remoteJidAlt) may
+      // carry it. Backfill it from any patient message that has both ids. The
+      // shared LID keeps the lookup on this thread, or merges in the thread that
+      // already has the phone. The clinic's own messages are skipped: their
+      // sender number is the clinic's.
+      if (!hasPhone) {
+        const withPhone = rows.find(
+          (r) => !r.record.fromMe && r.record.envelope.phone && r.record.envelope.userId
+        );
+        if (withPhone) {
+          const { phone, userId } = withPhone.record.envelope;
+          const conv = await resolveConversation(
+            clinicId,
+            { phone, userId, name: "" },
+            savedLookup
+          );
+          conversationId = conv.id;
+          hasPhone = !!conv.whatsappPhone;
+        }
       }
       const convId = conversationId;
 
@@ -125,7 +161,15 @@ export async function importChatHistory(
       const now = new Date();
 
       const data: Prisma.MessageCreateManyInput[] = rows
-        .filter((r) => !seen.has(key(r.record.envelope.messageId, r.record.fromMe)))
+        // Evolution can store one message twice (the phone's history arrives in
+        // overlapping parts): `seen` also takes each one in as it's kept, so a
+        // repeat within this page is dropped like one already in the database.
+        .filter((r) => {
+          const k = key(r.record.envelope.messageId, r.record.fromMe);
+          if (seen.has(k)) return false;
+          seen.add(k);
+          return true;
+        })
         .map(({ record, content }) => ({
           conversationId: convId,
           clinicId,
@@ -133,9 +177,15 @@ export async function importChatHistory(
           content,
           whatsappMessageId: record.envelope.messageId,
           whatsappConfigId: configId,
-          metadata: { imported: true, ...(record.fromMe ? { source: "phone" } : {}) },
+          metadata: {
+            imported: true,
+            ...(record.fromMe ? { source: "phone" } : {}),
+            ...(remoteMedia(record.envelope.message)
+              ? { media: remoteMedia(record.envelope.message) }
+              : {}),
+          } as Prisma.InputJsonValue,
           isRead: true,
-          createdAt: record.sentAt ?? now,
+          createdAt: record.envelope.sentAt ?? now,
           // Already "answered" history — the debounce must never pick it up.
           processedAt: record.fromMe ? null : now,
           deliveryStatus: MessageDelivery.SENT,
@@ -208,39 +258,31 @@ async function claimOwnEcho(conversationId: string, record: EvolutionRecord): Pr
   return true;
 }
 
-/** Downloads + stores a phone-sent attachment; null if it can't be fetched. */
-async function storePhoneMedia(
-  clinicId: string,
-  conversationId: string,
-  instanceName: string,
-  message: InboundWhatsAppMessage
-): Promise<MediaAttachmentMetadata | null> {
+/**
+ * What a media message carries, without its bytes: the file stays on WhatsApp
+ * until staff open it (see downloadRemoteMedia), so history and phone-sent
+ * media cost no storage until someone needs them.
+ */
+function remoteMedia(message: InboundWhatsAppMessage): MediaAttachmentMetadata | null {
   if (message.kind !== "voice" && message.kind !== "image" && message.kind !== "media") {
     return null;
   }
-  try {
-    const dl = await downloadMessageMedia(instanceName, message.mediaId);
-    const stored = await uploadPatientMedia({
-      clinicId,
-      conversationId,
-      bytes: dl.bytes,
-      contentType: dl.mimeType,
-    });
-    return {
-      kind:
-        message.kind === "media" && message.mediaKind === "sticker"
-          ? "sticker"
-          : outboundMediaKind(stored.contentType),
-      storagePath: stored.path,
-      mimeType: stored.contentType,
-      sizeBytes: dl.bytes.byteLength,
-      ...(message.kind === "media" && message.filename ? { filename: message.filename } : {}),
-      ...(message.kind !== "voice" && message.caption ? { caption: message.caption } : {}),
-    };
-  } catch (err) {
-    console.error("[evolution] failed to store phone-sent media:", err);
-    return null;
-  }
+  return {
+    kind:
+      message.kind === "voice"
+        ? "audio"
+        : message.kind === "image"
+          ? "image"
+          : message.mediaKind === "sticker"
+            ? "sticker"
+            : message.mediaKind === "video"
+              ? "video"
+              : outboundMediaKind(message.mimeType),
+    mimeType: message.mimeType,
+    remote: true,
+    ...(message.kind === "media" && message.filename ? { filename: message.filename } : {}),
+    ...(message.kind !== "voice" && message.caption ? { caption: message.caption } : {}),
+  };
 }
 
 /**
@@ -258,14 +300,21 @@ export async function recordPhoneMessage(
   const content = placeholderContent(envelope.message);
   if (content === null) return; // reactions / bookkeeping
 
-  const conversation = await resolveConversation(clinicId, {
-    phone: envelope.phone,
-    userId: envelope.userId,
-    name: "", // the clinic's own pushName must not become the contact's name
-  });
+  const conversation = await resolveConversation(
+    clinicId,
+    {
+      phone: envelope.phone,
+      userId: envelope.userId,
+      name: "", // the clinic's own pushName must not become the contact's name
+    },
+    {
+      savedNameFor: (p) => findSavedContactName(instanceName, p),
+      phoneForLid: (lid) => findLidChatPhone(instanceName, lid),
+    }
+  );
   if (await claimOwnEcho(conversation.id, record)) return;
 
-  const media = await storePhoneMedia(clinicId, conversation.id, instanceName, envelope.message);
+  const media = remoteMedia(envelope.message);
   const sessionId = await resolveActiveSession(conversation.id, clinicId);
   const caption =
     envelope.message.kind === "image" || envelope.message.kind === "media"
@@ -282,12 +331,15 @@ export async function recordPhoneMessage(
       content: media ? caption : content,
       whatsappMessageId: envelope.messageId,
       whatsappConfigId: configId,
+      branchId: await routedBranchTag(conversation.id, configId),
       metadata: {
         source: "phone",
         ...(media ? { media } : {}),
       } as unknown as Prisma.InputJsonValue,
       isRead: true,
-      ...(record.sentAt ? { createdAt: record.sentAt } : {}),
+      ...(record.envelope.sentAt
+        ? { createdAt: storedAt(record.envelope.sentAt) ?? undefined }
+        : {}),
     },
   });
 

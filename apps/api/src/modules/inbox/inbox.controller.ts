@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   Get,
   HttpCode,
+  HttpException,
   NotFoundException,
   Post,
   Put,
@@ -15,9 +16,15 @@ import { Role } from "@prisma/client";
 import type { Response } from "express";
 import { z } from "zod";
 import { can, type ClinicContext } from "@clinica/core/lib/auth-context";
+import { DEV_TOOLS_ENABLED } from "@clinica/core/lib/dev-tools";
 import { inboxNumberScope } from "@clinica/core/lib/inbox-scope";
 import * as schemas from "@clinica/core/lib/validations/inbox";
 import * as Admin from "@clinica/core/server/screens/admin";
+import { clearAiContext } from "@clinica/core/server/services/agentMemory";
+import {
+  getConversationRouting,
+  routeConversation,
+} from "@clinica/core/server/services/agentRouting";
 import * as Inbox from "@clinica/core/server/services/inbox";
 import * as Writes from "@clinica/core/server/services/inboxWrites";
 import * as Messages from "@clinica/core/server/services/messages";
@@ -36,7 +43,7 @@ const inboxSchema = schemas.conversationFiltersSchema.extend({
 /**
  * The team's inbox: reading conversations, and the tools around them. Writing to the
  * patient is in replies.controller.ts. Members limited to some branches see only what
- * went through those branches' numbers.
+ * went through those branches' numbers, or was routed to them.
  */
 @Controller("inbox")
 @RequirePermission("messages")
@@ -70,10 +77,20 @@ export class InboxController {
     return found;
   }
 
+  /** The newest page of the thread, or the one before a message (`beforeId`,
+   *  `beforeAt`); of one clinic number with `whatsappConfigId`. */
   @Get("conversations/:id/messages")
-  async messages(@Ctx() ctx: ClinicContext, @Id() id: string) {
+  async messages(
+    @Ctx() ctx: ClinicContext,
+    @Id() id: string,
+    @Query(new ZodPipe(schemas.messagePageSchema))
+    { beforeId, beforeAt, whatsappConfigId }: z.infer<typeof schemas.messagePageSchema>
+  ) {
     await this.mustSee(ctx, id);
-    return Messages.getMessages(id, ctx.user.id, await inboxNumberScope(ctx));
+    return Messages.getMessagePage(id, ctx.user.id, await inboxNumberScope(ctx), {
+      before: beforeId && beforeAt ? { id: beforeId, createdAt: beforeAt } : null,
+      whatsappConfigId,
+    });
   }
 
   @Get("conversations/:id/notes")
@@ -127,6 +144,21 @@ export class InboxController {
     const path = await Messages.messageMediaPath(ctx, id);
     if (!path) throw new NotFoundException("not_found");
     await redirectToMedia(res, path);
+  }
+
+  /** Brings an attachment that is still only on WhatsApp into our storage; the route above
+   *  serves it from then on. 410: WhatsApp no longer has it. */
+  @Post("messages/:id/media")
+  @HttpCode(200)
+  @ClinicMember()
+  async downloadMedia(@Ctx() ctx: ClinicContext, @Id() id: string) {
+    if (!can(ctx, "messages") && ctx.role !== Role.DOCTOR) {
+      throw new ForbiddenException("غير مصرح");
+    }
+    const res = await Messages.downloadMessageMedia(ctx, id);
+    if (res.ok) return { ok: true };
+    const status = { not_found: 404, unavailable: 410, failed: 502 }[res.error];
+    throw new HttpException(res.error, status);
   }
 
   // ─── Pins and labels: the member's own ─────────────────────────────────────
@@ -271,6 +303,39 @@ export class InboxController {
   @Post("escalations/:id/resolve")
   async resolveEscalation(@Ctx() ctx: ClinicContext, @Id() id: string) {
     unwrap(await Writes.resolveEscalation(ctx, id));
+  }
+
+  @Post("conversations/:id/escalations/resolve")
+  @HttpCode(200)
+  async resolveEscalations(@Ctx() ctx: ClinicContext, @Id() id: string) {
+    unwrap(await Writes.resolveConversationEscalations(ctx, id));
+  }
+
+  /** Which branch's AI agent holds the chat, and where it can be moved. `enabled: false`
+   *  in a clinic that doesn't route by branch. */
+  @Get("conversations/:id/routing")
+  async routing(@Ctx() ctx: ClinicContext, @Id() id: string) {
+    await this.mustSee(ctx, id);
+    return getConversationRouting(ctx.clinic.id, id);
+  }
+
+  @Put("conversations/:id/routing")
+  async setRouting(
+    @Ctx() ctx: ClinicContext,
+    @Id() id: string,
+    @Body(new ZodPipe(schemas.routeSchema)) { branchId }: z.infer<typeof schemas.routeSchema>
+  ) {
+    await this.mustSee(ctx, id);
+    unwrap(await routeConversation(ctx.clinic.id, id, branchId));
+  }
+
+  /** For testing: the AI forgets this chat and starts over. The messages stay. */
+  @Post("conversations/:id/clear-ai-context")
+  @HttpCode(200)
+  async clearAiContext(@Ctx() ctx: ClinicContext, @Id() id: string) {
+    if (!DEV_TOOLS_ENABLED) throw new NotFoundException("غير متاح");
+    await this.mustSee(ctx, id);
+    await clearAiContext(ctx.clinic.id, id);
   }
 
   @Put("sessions/:id/ai")

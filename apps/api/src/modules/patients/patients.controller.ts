@@ -17,15 +17,17 @@ import {
 import { healthAnswersSchema } from "@clinica/core/lib/validations/booking";
 import * as Admin from "@clinica/core/server/screens/admin";
 import { saveAnswers } from "@clinica/core/server/services/health-profile";
+import { setHomeBranch } from "@clinica/core/server/services/campaigns/audience";
 import { createClinicPatient } from "@clinica/core/server/services/patients";
 import { authorizePatientHistory } from "@clinica/core/server/services/treatmentAccess";
-import { listPatients } from "@clinica/core/server/services/team";
 import * as Users from "@clinica/core/server/services/users";
 import { ClinicMember, Ctx, RequirePermission } from "../auth/access.decorators";
 import { Id } from "../../core/http/id.param";
-import { allowed, unwrap } from "../../core/http/result";
+import { allowed, mustFind, unwrap } from "../../core/http/result";
+import { branchSchema, type BranchQuery } from "../../core/http/schemas";
 import { ZodPipe } from "../../core/http/zod.pipe";
 
+const homeBranchSchema = z.object({ branchId: z.guid("بيانات غير صالحة").nullable() });
 const searchSchema = z.object({ query: z.string("بيانات غير صالحة").max(200) });
 
 /** The clinic's patients, as its team manages them. The services refuse team accounts, so
@@ -44,8 +46,8 @@ export class PatientsController {
   }
 
   @Get()
-  list(@Ctx() ctx: ClinicContext) {
-    return listPatients(ctx.clinic.id);
+  list(@Ctx() ctx: ClinicContext, @Query(new ZodPipe(branchSchema)) { branch }: BranchQuery) {
+    return Admin.patientsPage(ctx, branch);
   }
 
   @Get(":id")
@@ -82,6 +84,16 @@ export class PatientsController {
     @Body(new ZodPipe(patientProfileSchema)) body: z.infer<typeof patientProfileSchema>
   ) {
     unwrap(await Users.updatePatientProfile(id, ctx.clinic.id, body));
+  }
+
+  /** Which branch's number sends them campaigns; null: the one they visit most. */
+  @Put(":id/home-branch")
+  async setHomeBranch(
+    @Ctx() ctx: ClinicContext,
+    @Id() id: string,
+    @Body(new ZodPipe(homeBranchSchema)) { branchId }: z.infer<typeof homeBranchSchema>
+  ) {
+    mustFind(await setHomeBranch(ctx.clinic.id, id, branchId), "المريض أو الفرع غير موجود");
   }
 
   /** Answers whether they were sent a link to set a password (`invited`), rather than one

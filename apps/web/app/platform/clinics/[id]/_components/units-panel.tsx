@@ -2,8 +2,9 @@ import { AiUnitLedgerType } from "@prisma/client";
 import type { clinicUnitsTab } from "@clinica/core/server/screens/platform";
 import { load, route } from "@/lib/api";
 import { Figure, FigureGroup } from "@/app/platform/_components/ai/figures";
-import { count } from "@/app/platform/_components/ai/format";
+import { count, units } from "@/app/platform/_components/ai/format";
 import CreditManager from "./credit-manager";
+import UnitPricesForm from "./unit-prices-form";
 
 const TYPE_LABEL: Record<AiUnitLedgerType, string> = {
   [AiUnitLedgerType.TOPUP]: "إضافة",
@@ -21,17 +22,22 @@ export default async function UnitsPanel({ clinicId }: { clinicId: string }) {
     unitBalance: balance,
     lowUnitsThreshold: threshold,
     aiEnabled,
+    prices,
     movements,
   } = await load<typeof clinicUnitsTab>(route`platform/clinics/${clinicId}/units`);
 
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-      <FigureGroup title="الرصيد" hint="وحدة واحدة لكل رد يرسله المساعد" className="xl:col-span-2">
+      <FigureGroup
+        title="الرصيد"
+        hint="كل رد أو رسالة حملة يخصم سعره من الرصيد"
+        className="xl:col-span-2"
+      >
         <div className="mb-6 grid grid-cols-2 gap-4">
           <Figure
             size="hero"
             label="الوحدات المتبقية"
-            value={count(balance)}
+            value={units(balance)}
             tone={balance <= 0 ? "danger" : balance <= threshold ? "warning" : "default"}
             sub={!aiEnabled ? "المساعد موقوف في هذه العيادة" : undefined}
           />
@@ -42,6 +48,12 @@ export default async function UnitsPanel({ clinicId }: { clinicId: string }) {
           <p className="mt-3 font-sans text-xs text-muted-foreground">
             «إضافة» تمنح وحدات جديدة، و«تعديل» تصحيح بالموجب أو السالب (مثل استرداد ردود فاشلة).
           </p>
+        </div>
+        <div className="mt-5 border-t border-border pt-5">
+          <p className="mb-3 font-sans text-sm font-medium text-foreground">
+            سعر كل عملية بالوحدات
+          </p>
+          <UnitPricesForm clinicId={clinicId} {...prices} />
         </div>
       </FigureGroup>
 
@@ -72,10 +84,10 @@ export default async function UnitsPanel({ clinicId }: { clinicId: string }) {
                     className={`font-semibold tabular-nums ${m.amount >= 0 ? "text-emerald-600" : "text-red-600"}`}
                   >
                     {m.amount > 0 ? "+" : ""}
-                    {count(m.amount)}
+                    {units(m.amount)}
                   </p>
                   <p className="text-xs tabular-nums text-muted-foreground">
-                    → {count(m.balanceAfter)}
+                    → {units(m.balanceAfter)}
                   </p>
                 </div>
               </li>

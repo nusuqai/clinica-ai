@@ -21,6 +21,7 @@ import {
   extractPhoneNumberId,
   parseWebhookPayload,
 } from "@clinica/core/lib/meta/whatsapp-inbound";
+import { parseMetaStatuses, parseMetaUserPreferences } from "@clinica/core/lib/whatsapp/status";
 import { Public } from "../auth/access.decorators";
 import { QueuesService } from "../../core/queue/queues.service";
 import { enqueue } from "./enqueue";
@@ -91,15 +92,24 @@ export class MetaWebhookController {
       );
     }
 
-    // Delivery and read receipts parse to nothing.
-    return enqueue(
-      this.queues,
-      parseWebhookPayload(payload).map((envelope) => ({
-        kind: "patient",
-        clinicId,
-        configId,
+    const number = { clinicId, configId };
+    return enqueue(this.queues, [
+      ...parseMetaStatuses(payload).map((update) => ({
+        ...number,
+        kind: "status" as const,
+        update,
+      })),
+      ...parseMetaUserPreferences(payload).map(({ phone, value }) => ({
+        ...number,
+        kind: "preference" as const,
+        phone,
+        stop: value === "stop",
+      })),
+      ...parseWebhookPayload(payload).map((envelope) => ({
+        ...number,
+        kind: "patient" as const,
         envelope,
-      }))
-    );
+      })),
+    ]);
   }
 }

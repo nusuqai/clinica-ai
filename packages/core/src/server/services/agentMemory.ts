@@ -36,9 +36,14 @@ import { dateStr, timeStr } from "../../agent/tools/shared";
  * messages yesterday just has them replayed today, no summary call needed. A
  * segment covers at most MAX_SEGMENT_INPUT messages; anything older that was
  * never summarized is skipped for good. Each segment is an immutable
- * ConversationSummary row; the same model call refreshes
- * Conversation.memoryProfile. On failure nothing is lost — the messages stay
+ * ConversationSummary row; the same model call refreshes the contact's
+ * ConversationMemory profile. On failure nothing is lost — the messages stay
  * verbatim and the summary is retried next turn.
+ *
+ * PER NUMBER: a patient has one conversation across all the clinic's numbers,
+ * but the agent answering on a number only remembers that number — its
+ * messages, its summaries and its profile (ctx.numberId; null on the website
+ * chat, which has no numbers). So one number's agent never reads another's.
  */
 
 /** Unsummarized messages that trigger a summary. */
@@ -62,6 +67,14 @@ export interface AgentMemory {
   block: string;
 }
 
+async function contextClearedAt(conversationId: string): Promise<Date | null> {
+  const row = await prisma.conversation.findUnique({
+    where: { id: conversationId },
+    select: { contextClearedAt: true },
+  });
+  return row?.contextClearedAt ?? null;
+}
+
 const dt = (d: Date) => d.toISOString().slice(0, 16).replace("T", " ");
 
 /**
@@ -70,11 +83,20 @@ const dt = (d: Date) => d.toISOString().slice(0, 16).replace("T", " ");
  */
 export async function loadAgentMemory(ctx: AgentContext): Promise<AgentMemory> {
   const { conversationId } = ctx;
-  const last = await latestSummary(conversationId);
+  const lane = ctx.numberId ?? null;
+  const [last, cleared] = await Promise.all([
+    latestSummary(conversationId, lane),
+    contextClearedAt(conversationId),
+  ]);
   let boundary = last?.toAt ?? null;
+  // A "clear AI context" (development) hides everything before it; its
+  // summaries and profile were deleted with it.
+  const since =
+    boundary && cleared ? (boundary > cleared ? boundary : cleared) : (boundary ?? cleared);
   let messages = await getConversationMessages(conversationId, {
-    after: boundary,
+    after: since,
     take: LOAD_LIMIT,
+    numberId: lane,
   });
 
   if (messages.length > SEGMENT_MAX_MESSAGES) {
@@ -91,19 +113,21 @@ export async function loadAgentMemory(ctx: AgentContext): Promise<AgentMemory> {
     }
   }
 
-  const [summaries, conv, tail, live] = await Promise.all([
+  const [summaries, profile, tail, live] = await Promise.all([
     prisma.conversationSummary.findMany({
-      where: { conversationId },
+      where: { conversationId, whatsappConfigId: lane },
       orderBy: { toAt: "desc" },
       take: SUMMARIES_IN_CONTEXT,
       select: { fromAt: true, toAt: true, content: true },
     }),
-    prisma.conversation.findUnique({
-      where: { id: conversationId },
-      select: { memoryProfile: true },
-    }),
+    memoryProfile(conversationId, lane),
     boundary
-      ? getConversationMessages(conversationId, { upTo: boundary, take: TAIL_MESSAGES })
+      ? getConversationMessages(conversationId, {
+          after: cleared,
+          upTo: boundary,
+          take: TAIL_MESSAGES,
+          numberId: lane,
+        })
       : Promise.resolve([]),
     buildLiveSnapshot(ctx),
   ]);
@@ -121,7 +145,7 @@ export async function loadAgentMemory(ctx: AgentContext): Promise<AgentMemory> {
   return {
     history: marked.history,
     block: renderBlock({
-      profile: conv?.memoryProfile ?? null,
+      profile,
       summaries: summaries.reverse(),
       hasMarkers: marked.count > 0,
       live,
@@ -154,12 +178,21 @@ function markSessions(
   return { history: out, count };
 }
 
-async function latestSummary(conversationId: string) {
+async function latestSummary(conversationId: string, lane: string | null) {
   return prisma.conversationSummary.findFirst({
-    where: { conversationId },
+    where: { conversationId, whatsappConfigId: lane },
     orderBy: { toAt: "desc" },
     select: { toAt: true, content: true },
   });
+}
+
+/** The contact's long-term profile on this number (lane), or null. */
+async function memoryProfile(conversationId: string, lane: string | null): Promise<string | null> {
+  const row = await prisma.conversationMemory.findFirst({
+    where: { conversationId, whatsappConfigId: lane },
+    select: { profile: true },
+  });
+  return row?.profile ?? null;
 }
 
 // ─── Summarization ──────────────────────────────────────────────────────────
@@ -224,16 +257,14 @@ function textOf(content: unknown): string {
 async function summarizeSegment(ctx: AgentContext, segment: SessionMessage[]): Promise<boolean> {
   if (segment.length === 0) return true;
   const { conversationId, clinicId } = ctx;
+  const lane = ctx.numberId ?? null;
   try {
-    const [conv, prev] = await Promise.all([
-      prisma.conversation.findUnique({
-        where: { id: conversationId },
-        select: { memoryProfile: true },
-      }),
-      latestSummary(conversationId),
+    const [currentProfile, prev] = await Promise.all([
+      memoryProfile(conversationId, lane),
+      latestSummary(conversationId, lane),
     ]);
     const input = [
-      `الملف الدائم الحالي:\n${conv?.memoryProfile ?? "لا شيء"}`,
+      `الملف الدائم الحالي:\n${currentProfile ?? "لا شيء"}`,
       `ملخص الجزء السابق:\n${prev?.content ?? "لا يوجد"}`,
       `رسائل هذا الجزء:\n${renderSegment(segment)}`,
     ].join("\n\n");
@@ -265,6 +296,7 @@ async function summarizeSegment(ctx: AgentContext, segment: SessionMessage[]): P
         data: {
           conversationId,
           clinicId,
+          whatsappConfigId: lane,
           fromMessageId: first.id,
           toMessageId: lastMsg.id,
           fromAt: first.createdAt,
@@ -275,10 +307,17 @@ async function summarizeSegment(ctx: AgentContext, segment: SessionMessage[]): P
         },
       });
       if (profile && profile !== "لا شيء") {
-        await tx.conversation.update({
-          where: { id: conversationId },
-          data: { memoryProfile: profile, memoryProfileUpdatedAt: new Date() },
+        const existing = await tx.conversationMemory.findFirst({
+          where: { conversationId, whatsappConfigId: lane },
+          select: { id: true },
         });
+        if (existing) {
+          await tx.conversationMemory.update({ where: { id: existing.id }, data: { profile } });
+        } else {
+          await tx.conversationMemory.create({
+            data: { conversationId, clinicId, whatsappConfigId: lane, profile },
+          });
+        }
       }
       await logMemoryUsage(tx, {
         clinicId,
@@ -315,6 +354,9 @@ async function buildLiveSnapshot(ctx: AgentContext): Promise<string[]> {
   const patientId = ctx.actorId;
   const { clinicId } = ctx;
   const soft = <T>(p: Promise<T>, fallback: T) => p.catch(() => fallback);
+  // A "this branch only" agent sees its branch's records only.
+  const ownBranchId = ctx.seat?.ownBranchOnly ? (ctx.seat.homeBranch?.id ?? null) : null;
+  const inBranch = ownBranchId ? { branchId: ownBranchId } : {};
 
   const [appts, packages, operations, missing] = await Promise.all([
     soft(
@@ -322,14 +364,14 @@ async function buildLiveSnapshot(ctx: AgentContext): Promise<string[]> {
         patientId,
         clinicId,
         undefined,
-        { upcoming: true },
+        { upcoming: true, ...(ownBranchId && { branchId: ownBranchId }) },
         pageRequest(1, 2)
       ),
       null
     ),
     soft(
       prisma.patientPackage.findMany({
-        where: { clinicId, patientId, status: "ACTIVE" },
+        where: { clinicId, patientId, status: "ACTIVE", ...inBranch },
         select: { name: true, expiresAt: true },
         orderBy: { expiresAt: "asc" },
         take: 3,
@@ -338,7 +380,7 @@ async function buildLiveSnapshot(ctx: AgentContext): Promise<string[]> {
     ),
     soft(
       prisma.operation.findMany({
-        where: { clinicId, patientId, status: { in: OPEN_OPERATION } },
+        where: { clinicId, patientId, status: { in: OPEN_OPERATION }, ...inBranch },
         select: { name: true, status: true, scheduledDate: true },
         take: 3,
       }),
@@ -417,4 +459,27 @@ function renderBlock(args: {
   }
   parts.push("<live>", "بيانات حية من النظام الآن:", ...args.live, "</live>");
   return parts.filter(Boolean).join("\n");
+}
+
+/**
+ * Development tool ("clear AI context" in the inbox): the AI starts this chat
+ * over — it ignores every earlier message (they stay for the staff), its
+ * summaries and memory profiles are deleted, branch routing goes back to the
+ * start, and the open session ends so the next message opens a new one.
+ * Appointments and other records are untouched.
+ */
+export async function clearAiContext(clinicId: string, conversationId: string): Promise<void> {
+  const now = new Date();
+  await prisma.$transaction([
+    prisma.conversationSummary.deleteMany({ where: { conversationId } }),
+    prisma.conversationMemory.deleteMany({ where: { conversationId } }),
+    prisma.chatSession.updateMany({
+      where: { conversationId, expiresAt: { gt: now } },
+      data: { expiresAt: now },
+    }),
+    prisma.conversation.update({
+      where: { id: conversationId, clinicId },
+      data: { contextClearedAt: now, routedBranchId: null, routedAt: null },
+    }),
+  ]);
 }

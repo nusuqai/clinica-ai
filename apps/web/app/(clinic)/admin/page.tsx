@@ -11,7 +11,8 @@ import {
 import { redirect } from "next/navigation";
 import { can, firstPermittedHref, requireClinicMember } from "@/lib/auth";
 import type { dashboardPage } from "@clinica/core/server/screens/admin";
-import { load } from "@/lib/api";
+import { load, withQuery } from "@/lib/api";
+import BranchSelect from "@/components/admin/branch-select";
 import StatCard from "@/components/admin/stat-card";
 import PageHeader from "@/components/admin/page-header";
 import { AppointmentStatusBadge } from "@/components/admin/status-badge";
@@ -33,7 +34,11 @@ function NoSectionsNotice({ roleName }: { roleName: string | null }) {
   );
 }
 
-export default async function AdminHomePage() {
+interface PageProps {
+  searchParams: Promise<{ branch?: string }>;
+}
+
+export default async function AdminHomePage({ searchParams }: PageProps) {
   // The layout already admitted this member (ADMIN or STAFF). The stats are
   // the "reports" section; staff without it are forwarded to the first section
   // their role opens, or shown a plain notice when it opens none.
@@ -44,11 +49,19 @@ export default async function AdminHomePage() {
     return <NoSectionsNotice roleName={ctx.roleName} />;
   }
 
-  const { stats, activity, units } = await load<typeof dashboardPage>("dashboard");
+  // `?branch=` narrows the numbers to one branch, never past the member's own.
+  const { branch } = await searchParams;
+  const { stats, activity, units, branches } = await load<typeof dashboardPage>(
+    withQuery("dashboard", { branch })
+  );
 
   return (
     <div>
-      <PageHeader title="لوحة التحكم" subtitle="نظرة عامة على النظام" />
+      <PageHeader
+        title="لوحة التحكم"
+        subtitle="نظرة عامة على النظام"
+        action={branches.length > 1 ? <BranchSelect branches={branches} /> : null}
+      />
 
       {/* AI units — first, and its own row: when this hits zero the assistant
           stops answering customers, so it should not be one tile among eight. */}

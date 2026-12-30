@@ -42,6 +42,14 @@ services:
       CACHE_REDIS_PREFIX_KEY: clinica_evolution
       CACHE_LOCAL_ENABLED: "false"
 
+      # Link as the WhatsApp desktop app, not a "Chrome" web session: with
+      # syncFullHistory on (lib/evolution/client.ts createInstance), WhatsApp
+      # sends a desktop companion much more chat history on linking. Baileys
+      # only does this for platform "Windows"/"Mac OS" + device "Desktop"
+      # (baileys Utils/validate-connection getWebInfo). The phone's "Linked
+      # devices" list shows it as Windows.
+      CONFIG_SESSION_PHONE_CLIENT: Windows
+      CONFIG_SESSION_PHONE_NAME: Desktop
       QRCODE_LIMIT: 30
       LOG_LEVEL: ERROR,WARN,INFO
       LOG_BAILEYS: error

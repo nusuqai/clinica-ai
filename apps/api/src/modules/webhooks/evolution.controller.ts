@@ -1,6 +1,7 @@
 import { Body, Controller, HttpCode, Logger, NotFoundException, Param, Post } from "@nestjs/common";
 import { getEvolutionConfigByToken } from "@clinica/core/lib/evolution/config";
 import { evolutionEventName, parseEvolutionMessages } from "@clinica/core/lib/evolution/inbound";
+import { parseEvolutionStatuses } from "@clinica/core/lib/whatsapp/status";
 import { Public } from "../auth/access.decorators";
 import { QueuesService } from "../../core/queue/queues.service";
 import { enqueue } from "./enqueue";
@@ -29,10 +30,19 @@ export class EvolutionWebhookController {
       return { ok: true };
     }
 
-    if (evolutionEventName(payload) === "connection_update") {
+    const event = evolutionEventName(payload);
+    if (event === "connection_update") {
       const state = (payload.data as { state?: string } | undefined)?.state;
       this.logger.log(`number ${configId} (clinic ${clinicId}) is now ${state}`);
-      return enqueue(this.queues, state === "open" ? [{ kind: "linked", clinicId, configId }] : []);
+      const kind = state === "open" ? "linked" : state === "close" ? "unlinked" : null;
+      return enqueue(this.queues, kind ? [{ kind, clinicId, configId }] : []);
+    }
+    if (event === "messages_update") {
+      const updates = parseEvolutionStatuses(payload);
+      return enqueue(
+        this.queues,
+        updates.map((update) => ({ kind: "status", clinicId, configId, update }))
+      );
     }
 
     return enqueue(
@@ -40,7 +50,13 @@ export class EvolutionWebhookController {
       parseEvolutionMessages(payload).map((record) =>
         record.fromMe
           ? { kind: "phone", clinicId, configId, record }
-          : { kind: "patient", clinicId, configId, envelope: record.envelope }
+          : {
+              kind: "patient",
+              clinicId,
+              configId,
+              envelope: record.envelope,
+              lidStripped: record.lidStripped,
+            }
       )
     );
   }

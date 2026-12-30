@@ -1,5 +1,6 @@
 import "#server-only";
 import { prisma } from "../../lib/prisma";
+import { routedBranchTag } from "./agentRouting";
 import { Channel, SenderType, MessageDelivery, type Prisma } from "@prisma/client";
 import type { AgentMessageMetadata } from "../../agent/types";
 
@@ -67,12 +68,27 @@ export async function resolveActiveSession(
   });
   if (live) return live.id;
 
+  // A manual pause (staff turned the AI off by hand) sticks across sessions
+  // until someone turns it back on. Automatic pauses (escalation, reply from
+  // the phone) have no toggler and still reset with the new session.
+  const previous = await prisma.chatSession.findFirst({
+    where: { conversationId },
+    orderBy: { startedAt: "desc" },
+    select: { aiEnabled: true, aiToggledById: true, aiToggledAt: true },
+  });
+  const keepPaused = previous && !previous.aiEnabled && previous.aiToggledById !== null;
+
   const session = await prisma.chatSession.create({
     data: {
       conversationId,
       startedAt: now,
       expiresAt: new Date(now.getTime() + SESSION_MINUTES * 60_000),
       clinicId: clinicId,
+      ...(keepPaused && {
+        aiEnabled: false,
+        aiToggledById: previous.aiToggledById,
+        aiToggledAt: previous.aiToggledAt,
+      }),
     },
     select: { id: true },
   });
@@ -131,13 +147,24 @@ export async function getSessionMessages(sessionId: string): Promise<SessionMess
  */
 export async function getConversationMessages(
   conversationId: string,
-  window: { after?: Date | null; upTo?: Date | null; take: number }
+  window: {
+    after?: Date | null;
+    upTo?: Date | null;
+    take: number;
+    /** Only the messages of this clinic number (agent memory is per number);
+     *  null/absent = every message (the website chat has no numbers). */
+    numberId?: string | null;
+  }
 ): Promise<SessionMessage[]> {
   const createdAt: Prisma.DateTimeFilter = {};
   if (window.after) createdAt.gt = window.after;
   if (window.upTo) createdAt.lte = window.upTo;
   const rows = await prisma.message.findMany({
-    where: { conversationId, ...(Object.keys(createdAt).length && { createdAt }) },
+    where: {
+      conversationId,
+      ...(Object.keys(createdAt).length && { createdAt }),
+      ...(window.numberId && { whatsappConfigId: window.numberId }),
+    },
     orderBy: { createdAt: "desc" },
     take: window.take,
     include: MESSAGE_INCLUDE,
@@ -158,12 +185,15 @@ export async function persistUserMessage(
   /** The wamid the patient quoted (WhatsApp `context.id`), linked as replyToId. */
   quotedWamid: string | null = null,
   /** The clinic WhatsApp number it arrived on (WhatsappConfig id). */
-  whatsappConfigId: string | null = null
+  whatsappConfigId: string | null = null,
+  /** When it was sent (WhatsApp's time, see storedAt) — null = now. */
+  sentAt: Date | null = null
 ): Promise<SessionMessage> {
   const m = await prisma.message.create({
     data: {
       conversationId,
       sessionId,
+      ...(sentAt ? { createdAt: sentAt } : {}),
       senderType: SenderType.USER,
       senderId,
       content,
@@ -171,6 +201,7 @@ export async function persistUserMessage(
       metadata: metadata ? (metadata as unknown as Prisma.InputJsonValue) : undefined,
       whatsappMessageId,
       whatsappConfigId,
+      branchId: await routedBranchTag(conversationId, whatsappConfigId),
       replyToId: await resolveReplyToId(conversationId, quotedWamid),
       clinicId,
     },
@@ -219,6 +250,7 @@ export async function persistAgentMessage(
       deliveryStatus,
       aiAgentId,
       whatsappConfigId,
+      branchId: await routedBranchTag(conversationId, whatsappConfigId),
     },
   });
   await touchConversation(conversationId);
@@ -240,11 +272,11 @@ export async function persistAgentMessage(
  */
 export async function getUnprocessedUserMessages(
   conversationId: string
-): Promise<{ id: string; sessionId: string | null }[]> {
+): Promise<{ id: string; sessionId: string | null; whatsappConfigId: string | null }[]> {
   return prisma.message.findMany({
     where: { conversationId, senderType: SenderType.USER, processedAt: null },
     orderBy: { createdAt: "asc" },
-    select: { id: true, sessionId: true },
+    select: { id: true, sessionId: true, whatsappConfigId: true },
   });
 }
 
@@ -259,6 +291,7 @@ export async function findUndeliveredAgentReply(conversationId: string): Promise
   clinicId: string;
   content: string;
   sendAttempts: number;
+  whatsappConfigId: string | null;
 } | null> {
   return prisma.message.findFirst({
     where: {
@@ -267,7 +300,14 @@ export async function findUndeliveredAgentReply(conversationId: string): Promise
       deliveryStatus: { in: [MessageDelivery.QUEUED, MessageDelivery.FAILED] },
     },
     orderBy: { createdAt: "asc" },
-    select: { id: true, sessionId: true, clinicId: true, content: true, sendAttempts: true },
+    select: {
+      id: true,
+      sessionId: true,
+      clinicId: true,
+      content: true,
+      sendAttempts: true,
+      whatsappConfigId: true,
+    },
   });
 }
 

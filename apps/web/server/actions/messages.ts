@@ -86,6 +86,13 @@ export async function resolveMessageEscalation(escalationId: string): Promise<Ap
   return refreshed(await api.post(route`inbox/escalations/${escalationId}/resolve`));
 }
 
+/** Every open escalation of the conversation. The AI stays as it is. */
+export async function resolveConversationEscalations(conversationId: string): Promise<ApiResult> {
+  return refreshed(
+    await api.post(route`inbox/conversations/${conversationId}/escalations/resolve`)
+  );
+}
+
 export async function setSessionAiEnabled(sessionId: string, enabled: boolean): Promise<ApiResult> {
   return refreshed(await api.put(route`inbox/sessions/${sessionId}/ai`, { enabled }));
 }

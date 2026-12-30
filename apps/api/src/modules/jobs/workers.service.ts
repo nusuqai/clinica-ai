@@ -6,6 +6,7 @@ import {
 } from "@nestjs/common";
 import { Worker, type Job } from "bullmq";
 import type { Redis } from "ioredis";
+import { SENDER_TICK_SEC } from "@clinica/core/lib/campaigns/shared";
 import { ProcessorsService } from "./processors.service";
 import { QueuesService, type QueueName, type Sweep } from "../../core/queue/queues.service";
 import { onceUntilReady, redisPrefix, workerConnection } from "../../core/redis/redis";
@@ -16,6 +17,7 @@ const MINUTE = 60 * SECOND;
 const SWEEP_EVERY: Record<Sweep, number> = {
   "sweep-replies": 30 * SECOND,
   "sweep-history": 10 * SECOND,
+  "sweep-campaigns": SENDER_TICK_SEC * SECOND,
   "sweep-alerts": MINUTE,
   "sweep-reports": MINUTE,
   "sweep-appointments": 15 * MINUTE,
@@ -80,6 +82,7 @@ export class WorkersService implements OnApplicationBootstrap, OnModuleDestroy {
     work("history", 3, (job) => p.history(job));
     work("sweep-replies", 1, () => p.overdueReplies());
     work("sweep-history", 1, () => p.pendingHistory());
+    work("sweep-campaigns", 1, () => p.campaigns());
     work("sweep-alerts", 1, () => p.staffAlerts());
     work("sweep-reports", 1, () => p.dataReports());
     work("sweep-appointments", 1, () => p.appointments());

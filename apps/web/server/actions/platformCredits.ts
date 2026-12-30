@@ -3,8 +3,8 @@
 import { api, route, type ApiResult } from "@/lib/api";
 import { revalidatePlatform } from "@/lib/platform/revalidate";
 
-// The AI units a clinic may spend, one per reply: apps/api/src/modules/platform. Counts
-// are sent as typed; the API takes whole numbers only.
+// The units a clinic may spend, and what each action costs it: apps/api/src/modules/platform.
+// Numbers are sent as typed; the API checks them.
 
 type Saved = { ok: true } | { ok: false; message: string };
 
@@ -31,6 +31,17 @@ export async function adjustClinicUnitsAction(input: {
 }): Promise<Saved> {
   const { clinicId, ...body } = input;
   return saved(await api.post<unknown>(route`platform/clinics/${clinicId}/units/adjustment`, body));
+}
+
+/** What one reply to a patient, one to the team and one campaign message each cost it. */
+export async function setClinicUnitPricesAction(input: {
+  clinicId: string;
+  reply: string;
+  staffReply: string;
+  campaign: string;
+}): Promise<Saved> {
+  const { clinicId, ...prices } = input;
+  return saved(await api.put(route`platform/clinics/${clinicId}/units/prices`, prices));
 }
 
 /** The count below which the clinic's admins are warned. */

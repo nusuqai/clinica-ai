@@ -29,6 +29,17 @@ export async function updateClinicAiAgentAction(
   return saved(await api.put(route`platform/clinics/${clinicId}/agents/${agentId}`, input));
 }
 
+/** On: numbers without agents of their own go to the reception agent, which hands patients
+ *  to the branches' agents. */
+export async function setClinicBranchRoutingAction(
+  clinicId: string,
+  enabled: boolean
+): Promise<ActionResult> {
+  return saved(
+    await api.put(route`platform/clinics/${clinicId}/agents/branch-routing`, { enabled })
+  );
+}
+
 export async function deleteClinicAiAgentAction(
   clinicId: string,
   agentId: string

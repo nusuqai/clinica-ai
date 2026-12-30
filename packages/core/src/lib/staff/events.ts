@@ -68,6 +68,33 @@ export const STAFF_EVENT_META: Record<
     personal: false,
     doctors: false,
   },
+  // Campaigns (docs/bulk-messages.md §9). Also always sent to the campaign's
+  // creator and the clinic admins, whether or not they are routed.
+  CAMPAIGN_FINISHED: {
+    label: "انتهاء الحملات",
+    description: "عندما تنتهي حملة رسائل من الإرسال",
+    heading: "حملات انتهت",
+    short: "حملة انتهت",
+    personal: false,
+    doctors: false,
+  },
+  CAMPAIGN_PAUSED: {
+    label: "توقف الحملات",
+    description:
+      "عندما يتوقف رقم في حملة: انقطع الاتصال، أخطاء متتالية، نفاد الوحدات، أو إيقاف القالب",
+    heading: "حملات توقفت",
+    short: "حملة متوقفة",
+    personal: false,
+    doctors: false,
+  },
+  CAMPAIGN_NEEDS_ACTION: {
+    label: "حملات تحتاج إجراء",
+    description: "عندما يوجد مستلمون متوقفون ينتظرون الاستئناف أو النقل لرقم آخر",
+    heading: "حملات تحتاج إجراء",
+    short: "حملة تحتاج إجراء",
+    personal: false,
+    doctors: false,
+  },
   COLLEAGUE_ESCALATION: {
     label: "تصعيد من زميل",
     description: "عندما يصعّد لك زميل محادثة (يصل لك أنت فقط)",
@@ -114,6 +141,9 @@ export const STAFF_EVENTS: StaffEvent[] = [
   StaffEvent.OPERATION_REQUEST,
   StaffEvent.UNITS_LOW,
   StaffEvent.UNITS_OUT,
+  StaffEvent.CAMPAIGN_FINISHED,
+  StaffEvent.CAMPAIGN_PAUSED,
+  StaffEvent.CAMPAIGN_NEEDS_ACTION,
   StaffEvent.COLLEAGUE_ESCALATION,
   StaffEvent.ASSIGNMENT,
   StaffEvent.REMINDER_DUE,

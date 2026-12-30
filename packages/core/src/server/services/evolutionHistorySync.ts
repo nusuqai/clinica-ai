@@ -2,14 +2,14 @@ import "#server-only";
 import { randomUUID } from "node:crypto";
 import { HistorySyncStatus, Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
-import { listDirectChats } from "../../lib/evolution/client";
+import { listDirectChats, listSavedContactNames } from "../../lib/evolution/client";
 import { getWhatsappTransportById } from "../../lib/whatsapp/transport";
-import { HISTORY_IMPORT_DAYS, importChatHistory } from "./evolutionSync";
+import { importChatHistory } from "./evolutionSync";
 
 /**
  * The saved state of a WhatsApp Web number's chat-history import
  * (WhatsappHistorySync, one per number), and the three things staff can do with
- * it: start a fresh 90-day sync, continue a stopped one, or stop the one
+ * it: start a fresh full sync, continue a stopped one, or stop the one
  * running. Every function takes the clinic AND the number, and only acts when
  * the number is that clinic's. Starting one only marks the row RUNNING: the API's
  * jobs (apps/api/src/modules/jobs) pick up every RUNNING row within seconds and call
@@ -68,26 +68,36 @@ export async function getHistorySyncState(
   return row ? toState(row) : null;
 }
 
-/** Whether `configId` is one of the clinic's active (linked) WhatsApp Web numbers. */
-async function isEvolutionNumber(clinicId: string, configId: string): Promise<boolean> {
-  const n = await prisma.whatsappConfig.count({
+/** The number's history-upload state, or null when it isn't an active
+ *  WhatsApp Web number of the clinic. */
+async function evolutionNumber(clinicId: string, configId: string) {
+  return prisma.whatsappConfig.findFirst({
     where: { id: configId, clinicId, provider: "EVOLUTION", unlinkedAt: null },
+    select: { historyLinkedAt: true, historyUploadedAt: true },
   });
-  return n > 0;
 }
 
 /**
- * Starts the import in the background. "fresh" re-plans the last 90 days from
- * now (already-imported messages are still skipped); "resume" continues a
- * stopped/failed sync from the first unfinished chat.
+ * Starts the import in the background. "fresh" re-plans ALL the history the
+ * phone sent, with no date limit (already-imported messages are still
+ * skipped); "resume" continues a stopped/failed sync from the first unfinished
+ * chat. Refused while the phone is still uploading its history to Evolution
+ * (lib/evolution/config.ts trackHistoryUpload): the import reads what
+ * Evolution holds when it starts, so it would miss the rest.
  */
 export async function startHistorySync(
   clinicId: string,
   configId: string,
   mode: HistorySyncMode
 ): Promise<HistorySyncResult> {
-  if (!(await isEvolutionNumber(clinicId, configId))) {
-    return { ok: false, reason: "not_configured" };
+  const number = await evolutionNumber(clinicId, configId);
+  if (!number) return { ok: false, reason: "not_configured" };
+  if (number.historyLinkedAt && !number.historyUploadedAt) {
+    return {
+      ok: false,
+      reason: "error",
+      message: "الهاتف ما زال يرسل سجل المحادثات. انتظر حتى يكتمل ثم ابدأ المزامنة.",
+    };
   }
   const current = await prisma.whatsappHistorySync.findUnique({
     where: { whatsappConfigId: configId },
@@ -113,12 +123,12 @@ export async function startHistorySync(
             whatsappConfigId: configId,
             status: HistorySyncStatus.RUNNING,
             runId,
-            since: new Date(Date.now() - HISTORY_IMPORT_DAYS * 24 * 60 * 60 * 1000),
+            since: new Date(0),
           },
           update: {
             status: HistorySyncStatus.RUNNING,
             runId,
-            since: new Date(Date.now() - HISTORY_IMPORT_DAYS * 24 * 60 * 60 * 1000),
+            since: new Date(0),
             chats: Prisma.DbNull,
             totalChats: 0,
             nextIndex: 0,
@@ -192,7 +202,7 @@ export async function failHistorySync(run: HistorySyncRun, error: string): Promi
 }
 
 /**
- * Imports one WhatsApp Web number's 1:1 chats (last 90 days) into the inbox. A
+ * Imports one WhatsApp Web number's 1:1 chats into the inbox. A
  * patient who already has a conversation with the clinic — through another of its
  * numbers — gets these messages merged into it, ordered by their real time.
  *
@@ -224,6 +234,13 @@ export async function runHistorySync(
     });
   }
 
+  // Names the clinic saved in its phone. Best-effort: without them the sync still
+  // imports, with profile names.
+  const savedNames = await listSavedContactNames(transport.instanceName).catch((err) => {
+    console.error("[wa] could not load saved contact names:", err);
+    return {} as Record<string, string>;
+  });
+
   for (let i = row.nextIndex; i < chats.length; i++) {
     const { written, complete } = await importChatHistory(
       clinicId,
@@ -231,7 +248,8 @@ export async function runHistorySync(
       transport.instanceName,
       chats[i],
       row.since,
-      async () => !interrupted() && (await isHistorySyncActive(configId, runId))
+      async () => !interrupted() && (await isHistorySyncActive(configId, runId)),
+      savedNames[chats[i]] ?? null
     );
     // Count what was written even if stopped mid-chat; only a finished chat moves
     // the resume point forward.
